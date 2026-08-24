@@ -499,6 +499,9 @@ const paint = (html) => { $('#scr').innerHTML = (S.alert ? `<div class="alert">$
 
 function draw() {
   const k = S.screen;
+  // Leaving Settings closes any open detail pane, so coming back lands on the
+  // card grid rather than the table you happened to be reading last time.
+  if (k !== 'set') S.setPane = null;
   // Only Ask locks the viewport and scrolls its transcript; every other screen
   // scrolls the content region normally.
   const c = $('#content');
@@ -1784,35 +1787,48 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL') {
 /* ============================== SETTINGS ============================== */
 async function drawSettings() {
   setHead('set');
+  // A pane is open: render its table instead of the card grid.
+  if (S.setPane) return drawSettingsPane(S.setPane);
   paint('<div class="loading">LOADING SETTINGS…</div>');
   try {
     const s = await api('/settings');
-    const card = (title, tip, desc, tags) => `
-      <div class="rule"><div class="rh"><div>
-        <div class="rt" title="${esc(tip)}">${esc(title)}</div>
-        <div class="rd">${desc}</div></div></div>
+    /**
+     * A settings card. `pane` makes it manageable: the whole card becomes
+     * clickable and grows a ⚙ Manage control that opens the detail table.
+     * Cards without a pane are read-only summaries and stay inert, so the
+     * affordance means something.
+     */
+    const card = (title, tip, desc, tags, pane) => `
+      <div class="rule${pane ? ' manageable' : ''}"${pane ? ` data-pane="${pane}" tabindex="0" role="button"` : ''}>
+        <div class="rh"><div>
+          <div class="rt" title="${esc(tip)}">${esc(title)}</div>
+          <div class="rd">${desc}</div></div>
+          ${pane ? '<button class="managebtn" tabindex="-1">⚙ Manage <span class="ar">→</span></button>' : ''}
+        </div>
         <div class="rb">${tags}</div></div>`;
     paint(`
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px;">
       ${card('Users & Roles',
         'Like an ID card + job title deciding which keys you carry. Change takes effect on the person’s next request. Rule: least privilege.',
-        'Assign the 5 roles; a user may hold several (menus = union). Role→permission-key mapping lives in the DB; every change is audit-logged.',
-        `<span class="tagx usr">${s.users.length} users</span><span class="tagx">${s.roles.length} roles · ${s.permissionKeys.length} permission keys</span>`)}
-      ${card('Departments',
+        'Add and edit users, assign the 5 roles (a user may hold several — menus are the union), '
+        + 'set departments and branch, reset passwords. Role→permission-key mapping is read from the DB '
+        + 'on every request, so a change takes effect immediately. Every edit is audit-logged.',
+        `<span class="tagx usr">${s.users.length} users</span><span class="tagx">${s.roles.length} roles · ${s.permissionKeys.length} permission keys</span>`, 'users')}
+      ${card('Branches & Departments',
         'The org chart on the wall — one list feeding document ownership, scope chips, and manager scoping. Rename once, everywhere follows.',
         'The source for access rules, scope chips, and Doc Manager / Approval Manager scoping.',
-        s.departments.map((d) => `<span class="tagx">${esc(d.name)}</span>`).join(''))}
+        s.departments.map((d) => `<span class="tagx">${esc(d.name)}</span>`).join(''), 'departments')}
       ${card('Document Types & Code Scheme',
         'Colored folders in a paper archive — the color carries rules. A type that forces approval does so for all FUTURE revisions; live documents untouched.',
         'Controls the doc_code prefix and which types FORCE the approval gate regardless of uploader choice.',
-        s.docTypes.map((t) => `<span class="tagx ${t.forces_approval ? 'role' : ''}">${esc(t.prefix)}${t.forces_approval ? ' — approval always required' : ''}</span>`).join(''))}
+        s.docTypes.map((t) => `<span class="tagx ${t.forces_approval ? 'role' : ''}">${esc(t.prefix)}${t.forces_approval ? ' — approval always required' : ''}</span>`).join(''), 'doctypes')}
       ${card('LLM & Embedding',
         'Which expert the bank employs and where they sit. Swapping the EMBEDDING model rebuilds the whole card catalog: every clause re-embedded + golden exam re-taken.',
         'Model and endpoint within the approved network boundary (open point Q1). Changing the embedding model schedules re-evaluation.',
         `<span class="tagx usr">Answer model: ${esc(s.llm.provider)} · ${esc(s.llm.model)}</span>
          <span class="tagx usr">Effort: ${esc(s.llm.effort)}</span>
          <span class="tagx usr">Refusal fallbacks: ${s.llm.fallbacks ? 'on' : 'off'}</span>
-         <span class="tagx">$${s.llm.priceIn} in / $${s.llm.priceOut} out per Mtok</span>`)}
+         <span class="tagx">$${s.llm.priceIn} in / $${s.llm.priceOut} out per Mtok</span>`, 'llm')}
       ${card('Cache & Retention',
         'Front-desk FAQ sheet (cache, rewritten every 30d as a staleness safety net) + record-keeping law (retention). Permission-scoping of cache is a built-in seatbelt — not configurable off.',
         esc(s.cache.note),
@@ -1836,7 +1852,676 @@ async function drawSettings() {
     </div>
     <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:14px;">
       SUPER ADMIN ONLY · EVERY CHANGE HERE IS WRITTEN TO ADMIN ACTIONS IN AUDIT LOGS — NO EXEMPTIONS</p>`);
+
+    // Open a pane by clicking anywhere on a manageable card, or by keyboard.
+    $$('.rule.manageable').forEach((el) => {
+      const open = () => { S.setPane = el.dataset.pane; drawSettings(); };
+      el.onclick = open;
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+    });
   } catch (e) { paint(alertHtml(e)); }
+}
+
+/* ---------------------------------------------------------------- settings panes
+ * The detail table behind one card. Rendered as a sub-screen of Settings with a
+ * back bar, not a modal: these tables are wide (19 departments, 26 permission
+ * keys) and a dialog would force horizontal scrolling for no reason.
+ */
+const SET_PANES = {
+  users: ['Users & Roles', 'Who holds which role, in which department, and what they have actually done. '
+    + 'A user may hold several roles — their menus are the union. Every change here is audit-logged.'],
+  departments: ['Branches & Departments', 'One list feeding document ownership, the Ask-screen scope chips, '
+    + 'and Doc Manager / Approval Manager scoping. Rename once and every reference follows.'],
+  doctypes: ['Document Types & Code Scheme', 'The doc_code prefix and which types FORCE the approval gate '
+    + 'regardless of what the uploader chose. Forcing applies to future revisions; live documents are untouched.'],
+  llm: ['LLM & Embedding', 'Model, endpoint and the widths around them. Changing the EMBEDDING model '
+    + 're-embeds every clause and schedules a golden-set re-run — it is not a like-for-like swap.'],
+};
+
+/* ---------------------------------------------------------------- form modal
+ * One dialog for every administration form.
+ *
+ * The important behaviour is the error path. Every guard in src/admin.js
+ * refuses with a sentence explaining WHY ("this would leave the system with no
+ * active Super Admin — assign the role to somebody else first"). Those
+ * sentences are the most useful thing the screen can show, so they are rendered
+ * inside the form next to the fields, and the form stays open with the user's
+ * input intact. An alert() would throw the input away and lose the reason.
+ */
+const FIELD = {
+  text: (f) => `<input id="f_${f.k}" type="text" value="${esc(f.v ?? '')}" ${f.attrs || ''}>`,
+  email: (f) => `<input id="f_${f.k}" type="email" value="${esc(f.v ?? '')}" ${f.attrs || ''}>`,
+  // Never pre-filled and never echoed back by the API.
+  password: (f) => `<input id="f_${f.k}" type="password" value="" autocomplete="new-password" ${f.attrs || ''}>`,
+  select: (f) => `<select id="f_${f.k}">${f.options.map((o) =>
+    `<option value="${esc(o.value)}"${String(o.value) === String(f.v ?? '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`,
+  toggle: (f) => `<label class="edtog"><input id="f_${f.k}" type="checkbox"${f.v ? ' checked' : ''}> <span>${esc(f.on || 'enabled')}</span></label>`,
+  checks: (f) => `<div class="edchecks" id="f_${f.k}">${f.options.map((o) => `
+    <label class="edcheck${o.disabled ? ' off' : ''}" title="${esc(o.hint || '')}">
+      <input type="checkbox" value="${esc(o.value)}"${f.v?.includes(o.value) ? ' checked' : ''}${o.disabled ? ' disabled' : ''}>
+      <span>${esc(o.label)}</span></label>`).join('')}</div>`,
+  // Department list with a per-row "may manage" box — the two are one decision.
+  depts: (f) => `<div class="edchecks wide" id="f_${f.k}">${f.options.map((o) => {
+    const cur = (f.v || []).find((x) => String(x.deptId) === String(o.value));
+    return `<label class="edcheck dept">
+      <input type="checkbox" data-dept="${esc(o.value)}"${cur ? ' checked' : ''}>
+      <span>${esc(o.label)}</span>
+      <span class="mgr"><input type="checkbox" data-manage="${esc(o.value)}"${cur?.managed ? ' checked' : ''}> manage</span>
+    </label>`;
+  }).join('')}</div>`,
+};
+
+function readField(f) {
+  const el = document.getElementById(`f_${f.k}`);
+  if (!el) return undefined;
+  if (f.type === 'toggle') return el.checked;
+  if (f.type === 'checks') return [...el.querySelectorAll('input:checked')].map((i) => i.value);
+  if (f.type === 'depts') {
+    return [...el.querySelectorAll('input[data-dept]:checked')].map((i) => ({
+      deptId: Number(i.dataset.dept),
+      managed: !!el.querySelector(`input[data-manage="${i.dataset.dept}"]`)?.checked,
+    }));
+  }
+  if (f.type === 'select') return el.value === '' ? null : el.value;
+  return el.value;
+}
+
+/**
+ * @param {object} spec {title, note, fields:[{k,label,type,v,hint,options}],
+ *                       submit, danger, onSave: async(values) => void}
+ */
+function editForm(spec) {
+  let el = document.querySelector('#ed');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ed';
+    el.className = 'ed';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="edbox" role="dialog" aria-modal="true" aria-labelledby="edt">
+    <div class="edhead"><span class="t" id="edt">${esc(spec.title)}</span>
+      <button class="x" id="edX" title="Cancel (Esc)">✕</button></div>
+    ${spec.note ? `<div class="ednote${spec.danger ? ' danger' : ''}">${spec.note}</div>` : ''}
+    <div class="edbody">
+      <div class="ederr" id="edErr" hidden></div>
+      ${spec.fields.map((f) => `<div class="edrow">
+        <label for="f_${f.k}">${esc(f.label)}</label>
+        <div class="edin">${FIELD[f.type](f)}
+          ${f.hint ? `<div class="edhint">${f.hint}</div>` : ''}</div>
+      </div>`).join('')}
+    </div>
+    <div class="edfoot">
+      <button class="btn ghost" id="edCancel">Cancel</button>
+      <button class="btn${spec.danger ? ' danger' : ''}" id="edSave">${esc(spec.submit || 'Save')}</button>
+    </div>
+  </div>`;
+  el.classList.add('open');
+  const close = () => { el.classList.remove('open'); el.innerHTML = ''; };
+  el.onclick = (e) => { if (e.target === el) close(); };
+  $('#edX').onclick = close;
+  $('#edCancel').onclick = close;
+  document.getElementById(`f_${spec.fields[0]?.k}`)?.focus();
+
+  const save = async () => {
+    const btn = $('#edSave');
+    const err = $('#edErr');
+    err.hidden = true;
+    btn.disabled = true;
+    const values = {};
+    for (const f of spec.fields) values[f.k] = readField(f);
+    try {
+      await spec.onSave(values);
+      close();
+    } catch (e) {
+      // The guard's sentence IS the useful content. Keep the form and the input.
+      err.textContent = e.message;
+      err.hidden = false;
+      btn.disabled = false;
+      err.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  $('#edSave').onclick = save;
+  el.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+      e.preventDefault(); save();
+    }
+  };
+}
+
+/** A confirm dialog that states the consequence, not just "are you sure". */
+function confirmAction({ title, note, submit, onSave }) {
+  editForm({ title, note, danger: true, submit, fields: [], onSave });
+}
+
+async function drawSettingsPane(pane) {
+  const [title, blurb] = SET_PANES[pane] || ['Settings', ''];
+  paint(`<div class="backbar"><button class="btn ghost" id="setBack">← Back to Settings</button>
+    <span class="backnote">${esc(title.toUpperCase())}</span></div>
+    <div class="loading">LOADING ${esc(title.toUpperCase())}…</div>`);
+  $('#setBack').onclick = () => { S.setPane = null; drawSettings(); };
+
+  // The two editable panes read from /admin/*, which carries the aggregates AND
+  // the option lists the forms need (roles, departments, branches, permission
+  // keys) in one round trip. The read-only panes keep using /settings/:pane.
+  const SOURCE = { users: '/admin/users', departments: '/admin/departments' };
+  let d;
+  try {
+    d = await api(SOURCE[pane] || `/settings/${pane}`);
+    // Branches and the kind list live on their own route; the departments pane
+    // shows both tables, so it needs them together.
+    if (pane === 'departments') Object.assign(d, await api('/admin/branches'));
+  } catch (e) {
+    paint(`<div class="backbar"><button class="btn ghost" id="setBack2">← Back to Settings</button></div>${alertHtml(e)}`);
+    $('#setBack2').onclick = () => { S.setPane = null; drawSettings(); };
+    return;
+  }
+
+  const count = pane === 'llm' ? `${d.groups.reduce((n, g) => n + g.rows.length, 0)} SETTINGS`
+    : pane === 'users' ? `${d.users.length} USERS · ${d.roles.length} ROLES`
+      : pane === 'departments' ? `${d.branches.length} BRANCHES · ${d.departments.length} DEPARTMENTS`
+        : `${d.rows.length} ROWS`;
+
+  const head = `
+    <div class="backbar">
+      <button class="btn ghost" id="setBack">← Back to Settings</button>
+      <span class="backnote">${esc(title.toUpperCase())} · ${esc(count)}</span>
+    </div>
+    <div class="dochead" style="max-width:1240px">
+      <div><h3>${esc(title)}</h3><div class="dm2">${esc(blurb)}</div></div>
+    </div>`;
+
+  let body = '';
+  // Set by an editable pane to wire its buttons after paint().
+  let after = null;
+
+  if (pane === 'users') {
+    const roleTag = (k) => `<span class="tagx role">◆ ${esc(k.replace(/_/g, ' '))}</span>`;
+    const roleOpts = d.roles.map((r) => ({
+      value: r.key, label: `${r.name} (${r.permCount} keys)`,
+      hint: r.immutable ? 'Permission set is locked' : '',
+    }));
+    // Each department option names the BRANCH it sits under. There is no branch
+    // field on a person — BRANCH > DEPARTMENT > EMPLOYEE means picking the
+    // department IS picking the branch, so it has to be visible while choosing.
+    const deptOpts = d.departments.filter((x) => x.active !== 0)
+      .map((x) => ({ value: x.id,
+        label: `${x.code} — ${x.name}${x.branch_code ? `  ·  ${x.branch_code} ${x.branch_name}` : '  ·  no branch'}` }));
+
+    body = `
+    <div class="panel" style="max-width:1240px">
+      <div class="ph">USERS <span class="r">A USER MAY HOLD SEVERAL ROLES — MENUS ARE THE UNION
+        <button class="addbtn" id="addUser">+ Add user</button></span></div>
+      <table>
+        <thead><tr>
+          <th style="width:15%">USER</th><th style="width:8%">LOGIN</th><th style="width:20%">ROLES</th>
+          <th style="width:10%">DEPARTMENTS</th><th style="width:11%">BRANCH</th>
+          <th style="width:6%">ASKED</th><th style="width:11%">LAST LOGIN</th>
+          <th style="width:6%">STATE</th><th style="width:13%">MANAGE</th>
+        </tr></thead>
+        <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
+          <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
+          <td class="mono">${esc(u.username)}</td>
+          <td>${(u.role_keys || '').split(',').filter(Boolean).map(roleTag).join('')
+    || '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
+          <td class="mono" title="* = may manage that department">${esc(u.dept_codes || '—')}</td>
+          <td class="mono" style="font-size:9.5px" title="Derived from their department — a branch is not set on a person">${
+    u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : '<span style="color:var(--ink-mute)">no department</span>'}</td>
+          <td class="mono">${u.questions}</td>
+          <td class="mono" style="font-size:9.5px">${esc((u.last_login || 'never').slice(0, 10))}</td>
+          <td>${u.active ? '<span class="tagx">active</span>' : '<span class="tagx role">disabled</span>'}</td>
+          <td class="acts">
+            <button data-eu="${u.id}">Edit</button>
+            <button data-er="${u.id}">Roles</button>
+            <button data-ed="${u.id}">Depts</button>
+            <button data-ep="${u.id}">Password</button>
+            <button data-ea="${u.id}" class="${u.active ? 'warn' : ''}">${u.active ? 'Disable' : 'Enable'}</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div class="panel" style="max-width:1240px">
+      <div class="ph">ROLES → PERMISSION KEYS
+        <span class="r">READ FROM THE DATABASE ON EVERY REQUEST — A CHANGE TAKES EFFECT IMMEDIATELY</span></div>
+      <table>
+        <thead><tr><th style="width:16%">ROLE</th><th style="width:6%">KEYS</th>
+          <th style="width:7%">MEMBERS</th><th>PERMISSION KEYS</th><th style="width:11%">MANAGE</th></tr></thead>
+        <tbody>${d.roles.map((r) => {
+    const drift = r.perms.length !== r.defaultPerms.length
+      || r.perms.some((k) => !r.defaultPerms.includes(k));
+    return `<tr>
+          <td><b>${esc(r.name)}</b><br><span class="mono" style="font-size:9px;color:var(--ink-mute)">${esc(r.key)}</span>
+            ${drift ? '<br><span class="tagx role" title="Differs from the set this role ships with">changed from default</span>' : ''}</td>
+          <td class="mono">${r.permCount}</td>
+          <td class="mono">${r.members}</td>
+          <td>${r.perms.map((k) => `<span class="accpill">${esc(k)}</span>`).join(' ')}</td>
+          <td class="acts">${r.immutable
+    ? '<span class="tagx" title="Removing an administrative key from Super Admin would leave the system unadministrable with no way back through the UI">🔒 locked</span>'
+    : `<button data-erp="${esc(r.key)}">Permissions</button>`}</td>
+        </tr>`;
+  }).join('')}</tbody>
+      </table>
+    </div>`;
+
+    after = () => {
+      const byId = (id) => d.users.find((u) => u.id === Number(id));
+      const refresh = () => drawSettingsPane('users');
+
+      $('#addUser').onclick = () => editForm({
+        title: 'Add user',
+        note: 'The account is created active. A user with no role can sign in and see nothing, so at least one is required.',
+        submit: 'Create user',
+        fields: [
+          { k: 'username', label: 'Username', type: 'text', hint: '3–32 chars, lowercase, starts with a letter' },
+          { k: 'fullName', label: 'Full name', type: 'text' },
+          { k: 'email', label: 'Email', type: 'email', hint: 'Optional, must be unique' },
+          { k: 'password', label: 'Password', type: 'password',
+            hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` },
+          { k: 'roles', label: 'Roles', type: 'checks', v: ['STAFF'], options: roleOpts },
+          { k: 'departments', label: 'Departments', type: 'depts', v: [], options: deptOpts,
+            hint: 'The department decides which branch they are in — there is no separate branch to pick. '
+              + 'Tick <b>manage</b> to make them a Doc / Approval Manager for that department.' },
+        ],
+        onSave: async (v) => {
+          await api('/admin/users', { method: 'POST', body: v });
+          toast('User created', `${v.username} — ${v.roles.join(', ')}`);
+          refresh();
+        },
+      });
+
+      $$('button[data-eu]').forEach((b) => { b.onclick = () => {
+        const u = byId(b.dataset.eu);
+        editForm({
+          title: `Edit ${u.full_name}`,
+          note: `Login <b>${esc(u.username)}</b> cannot be changed — it appears in every audit row `
+            + `already written. Branch is <b>${u.branch_code ? esc(`${u.branch_code} ${u.branch_name}`) : 'not set'}</b>, `
+            + 'derived from their department — change it with <b>Depts</b>.',
+          fields: [
+            { k: 'fullName', label: 'Full name', type: 'text', v: u.full_name },
+            { k: 'email', label: 'Email', type: 'email', v: u.email || '' },
+          ],
+          onSave: async (v) => {
+            await api(`/admin/users/${u.id}`, { method: 'PUT', body: v });
+            toast('User updated', u.full_name);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-er]').forEach((b) => { b.onclick = () => {
+        const u = byId(b.dataset.er);
+        editForm({
+          title: `Roles — ${u.full_name}`,
+          note: 'Several roles give the <b>union</b> of their menus and permission keys. '
+            + 'Takes effect on this user’s next request.',
+          fields: [{ k: 'roles', label: 'Roles', type: 'checks',
+            v: (u.role_keys || '').split(',').filter(Boolean), options: roleOpts }],
+          onSave: async (v) => {
+            await api(`/admin/users/${u.id}/roles`, { method: 'PUT', body: { roles: v.roles } });
+            toast('Roles updated', `${u.full_name} — ${v.roles.join(', ')}`);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-ed]').forEach((b) => { b.onclick = () => {
+        const u = byId(b.dataset.ed);
+        const cur = (u.dept_codes || '').split(' ').filter(Boolean).map((c) => {
+          const managed = c.endsWith('*');
+          const code = managed ? c.slice(0, -1) : c;
+          const dep = d.departments.find((x) => x.code === code);
+          return dep ? { deptId: dep.id, managed } : null;
+        }).filter(Boolean);
+        editForm({
+          title: `Departments — ${u.full_name}`,
+          note: 'Departments decide which documents they can reach (BR-04) and, with <b>manage</b>, '
+            + 'which they may revise or approve.',
+          fields: [{ k: 'departments', label: 'Departments', type: 'depts', v: cur, options: deptOpts }],
+          onSave: async (v) => {
+            await api(`/admin/users/${u.id}/departments`, { method: 'PUT', body: { departments: v.departments } });
+            toast('Departments updated', u.full_name);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-ep]').forEach((b) => { b.onclick = () => {
+        const u = byId(b.dataset.ep);
+        editForm({
+          title: `Reset password — ${u.full_name}`,
+          note: 'The password is hashed with scrypt and a fresh salt. It is never stored in plain text, '
+            + 'never returned by the API, and never written to the audit log — only the fact of the reset is.',
+          submit: 'Reset password',
+          fields: [{ k: 'password', label: 'New password', type: 'password',
+            hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` }],
+          onSave: async (v) => {
+            await api(`/admin/users/${u.id}/password`, { method: 'POST', body: { password: v.password } });
+            toast('Password reset', u.full_name);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-ea]').forEach((b) => { b.onclick = () => {
+        const u = byId(b.dataset.ea);
+        const off = !!u.active;
+        confirmAction({
+          title: `${off ? 'Disable' : 'Enable'} ${u.full_name}`,
+          note: off
+            ? 'They will not be able to sign in. Their history, questions and audit rows are kept — '
+              + 'accounts are never deleted, because the audit trail references them permanently (BR-05).'
+            : 'They will be able to sign in again with their existing password.',
+          submit: off ? 'Disable account' : 'Enable account',
+          onSave: async () => {
+            await api(`/admin/users/${u.id}`, { method: 'PUT', body: { active: !off } });
+            toast(off ? 'Account disabled' : 'Account enabled', u.full_name);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-erp]').forEach((b) => { b.onclick = () => {
+        const r = d.roles.find((x) => x.key === b.dataset.erp);
+        editForm({
+          title: `Permission keys — ${r.name}`,
+          note: `<b>${r.members}</b> user(s) hold this role. The backend reads these keys from the database on `
+            + 'every request, so a change takes effect immediately — including for anyone signed in now.',
+          submit: 'Save permission keys',
+          fields: [{ k: 'perms', label: 'Permission keys', type: 'checks', v: r.perms,
+            options: d.permissionKeys.map((k) => ({ value: k, label: k })) }],
+          onSave: async (v) => {
+            await api(`/admin/roles/${r.key}/permissions`, { method: 'PUT', body: { perms: v.perms } });
+            toast('Role updated', `${r.name} — ${v.perms.length} keys`);
+            refresh();
+          },
+        });
+      }; });
+    };
+  }
+
+  if (pane === 'departments') {
+    const deps = d.departments;
+    const brs = d.branches;
+    const unmanaged = deps.filter((r) => !r.managers).length;
+    const unparented = deps.filter((r) => !r.branch_id).length;
+    // The department table reads as the org chart: a branch header, then its units.
+    const byBranch = [];
+    for (const r of deps) {
+      const key = r.branch_id || 'none';
+      const label = r.branch_id ? `${r.branch_code} ${r.branch_name}`
+        : 'NO BRANCH — these predate the org tree and need one assigned';
+      const g = byBranch.find((x) => x.key === key);
+      if (g) g.rows.push(r); else byBranch.push({ key, label, rows: [r] });
+    }
+
+    body = `
+    <div class="panel" style="max-width:1240px">
+      <div class="ph">BRANCHES <span class="r">${brs.length} TOTAL · THE TOP OF THE ORG CHART
+        <button class="addbtn" id="addBranch">+ Add branch</button></span></div>
+      <table>
+        <thead><tr>
+          <th style="width:9%">CODE</th><th style="width:27%">NAME</th><th style="width:13%">KIND</th>
+          <th style="width:10%">DEPARTMENTS</th>
+          <th style="width:10%">STAFF</th><th style="width:9%">STATE</th><th>MANAGE</th>
+        </tr></thead>
+        <tbody>${brs.map((b) => `<tr${b.active ? '' : ' class="dim"'}>
+          <td class="mono"><b>${esc(b.code)}</b></td>
+          <td>${esc(b.name)}</td>
+          <td class="mono" style="font-size:9.5px">${esc(b.kind.replace(/_/g, ' '))}</td>
+          <td class="mono">${b.departments
+    ? `${b.active_departments}${b.departments !== b.active_departments ? ` <span style="color:var(--ink-mute)">of ${b.departments}</span>` : ''}`
+    : '<span class="tagx role" title="A branch with no departments can hold no staff">none</span>'}</td>
+          <td class="mono" title="Counted through this branch&#39;s departments">${b.active_members}${b.members !== b.active_members ? ` <span style="color:var(--ink-mute)">of ${b.members}</span>` : ''}</td>
+          <td>${b.active ? '<span class="tagx">active</span>' : '<span class="tagx role">closed</span>'}</td>
+          <td class="acts"><button data-eb="${b.id}">Edit</button>
+            <button data-xb="${b.id}" class="warn">Delete</button></td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="max-width:1240px">
+      <div class="ph">DEPARTMENTS <span class="r">${deps.length} TOTAL · ${unmanaged} WITH NO MANAGER${
+    unparented ? ` · ${unparented} WITH NO BRANCH` : ''}
+        <button class="addbtn" id="addDept">+ Add department</button></span></div>
+      <table>
+        <thead><tr>
+          <th style="width:7%">CODE</th><th style="width:18%">NAME</th><th style="width:8%">DOCS</th>
+          <th style="width:8%">ACTIVE</th><th style="width:7%">MEMBERS</th>
+          <th style="width:21%">MANAGERS</th><th style="width:14%">ACCESS RULE</th><th>MANAGE</th>
+        </tr></thead>
+        <tbody>${byBranch.map((g) => `
+          <tr class="grouprow"><td colspan="8" class="mono" data-branchgroup="${esc(String(g.key))}">
+            🏛 ${esc(g.label)} — ${g.rows.length} department${g.rows.length === 1 ? '' : 's'}</td></tr>
+          ${g.rows.map((r) => `<tr${r.active === 0 ? ' class="dim"' : ''}>
+            <td class="mono" style="padding-left:22px"><b>${esc(r.code)}</b></td>
+            <td>${esc(r.name)}</td>
+            <td class="mono">${r.documents}</td>
+            <td class="mono">${r.active_revisions}</td>
+            <td class="mono">${r.members}</td>
+            <td>${r.managers ? esc(r.managers) : '<span class="tagx role">none assigned</span>'}</td>
+            <td class="mono" style="font-size:9.5px">${r.granted_by_rule
+    ? `${r.granted_by_rule} doc${r.granted_by_rule === 1 ? '' : 's'} scoped`
+    : '<span style="color:var(--ink-mute)">not used</span>'}</td>
+            <td class="acts"><button data-edp="${r.id}">Edit</button>
+              <button data-xdp="${r.id}" class="warn">Delete</button></td>
+          </tr>`).join('')}`).join('')}</tbody>
+      </table>
+    </div>
+    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);max-width:1240px">
+      THE ORG CHART IS A TREE: BRANCH → DEPARTMENT → EMPLOYEE. A DEPARTMENT SITS UNDER ONE BRANCH, AND A
+      PERSON&rsquo;S BRANCH FOLLOWS THEIR DEPARTMENT — IT IS NOT SET ON THEM, SO IT CANNOT CONTRADICT ITSELF.
+      DEPARTMENTS STILL OWN DOCUMENTS AND DRIVE ACCESS RULES (BR-04); THE BRANCH SAYS WHERE THE DEPARTMENT
+      SITS. A DEPARTMENT WITH NO MANAGER CAN STILL OWN DOCUMENTS, BUT NOBODY CAN REVISE OR APPROVE THEM.<br>
+      DEPARTMENT CODES ARE UNIQUE BANK-WIDE, NOT PER BRANCH: THE CODE IS THE MIDDLE SEGMENT OF EVERY
+      doc_code THE DEPARTMENT ISSUES, AND THOSE ARE PERMANENT (BR-11).<br>
+      BRANCH CODES 0100, 0126 AND 0133 ARE OBSERVED IN THE CBS SCREENSHOTS PPCBANK SUPPLIED;
+      THE OTHERS ARE ASSIGNED IN THE SAME FOUR-DIGIT SHAPE AND AWAIT CONFIRMATION (OPEN POINT Q10).</p>`;
+
+    after = () => {
+      const refresh = () => drawSettingsPane('departments');
+      const kindOpts = d.kinds.map((k) => ({ value: k, label: k.replace(/_/g, ' ') }));
+      // Only OPEN branches can take a department — a closed one would leave its
+      // members with no location.
+      const branchOpts = brs.filter((b) => b.active)
+        .map((b) => ({ value: b.id, label: `${b.code} ${b.name}` }));
+
+      $('#addBranch').onclick = () => editForm({
+        title: 'Add branch',
+        note: 'PPCBank branch codes are four digits. Head office is unique — there can be only one.',
+        submit: 'Create branch',
+        fields: [
+          { k: 'code', label: 'Branch code', type: 'text', hint: 'Four digits, e.g. 0134' },
+          { k: 'name', label: 'Branch name', type: 'text' },
+          { k: 'kind', label: 'Kind', type: 'select', v: 'BRANCH', options: kindOpts },
+        ],
+        onSave: async (v) => {
+          await api('/admin/branches', { method: 'POST', body: v });
+          toast('Branch created', `${v.code} ${v.name}`);
+          refresh();
+        },
+      });
+
+      $$('button[data-eb]').forEach((btn) => { btn.onclick = () => {
+        const b = brs.find((x) => x.id === Number(btn.dataset.eb));
+        editForm({
+          title: `Edit ${b.name}`,
+          fields: [
+            { k: 'code', label: 'Branch code', type: 'text', v: b.code, hint: 'Four digits' },
+            { k: 'name', label: 'Branch name', type: 'text', v: b.name },
+            { k: 'kind', label: 'Kind', type: 'select', v: b.kind, options: kindOpts },
+            { k: 'active', label: 'Open', type: 'toggle', v: !!b.active, on: 'branch is open',
+              hint: 'A branch with active departments cannot be closed — retire or move them first, '
+                + 'or their members would be left with no location' },
+          ],
+          onSave: async (v) => {
+            await api(`/admin/branches/${b.id}`, { method: 'PUT', body: v });
+            toast('Branch updated', b.name);
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-xb]').forEach((btn) => { btn.onclick = () => {
+        const b = brs.find((x) => x.id === Number(btn.dataset.xb));
+        confirmAction({
+          title: `Delete ${b.name}?`,
+          note: b.departments
+            ? `<b>${b.departments} department(s)</b> sit under this branch`
+              + (b.members ? ` with <b>${b.members} member(s)</b> between them` : '')
+              + '. Deletion will be refused — move or delete those departments first, '
+              + 'or close the branch instead.'
+            : 'No department sits under this branch, so it can be removed outright.',
+          submit: 'Delete branch',
+          onSave: async () => {
+            await api(`/admin/branches/${b.id}`, { method: 'DELETE' });
+            toast('Branch deleted', b.name);
+            refresh();
+          },
+        });
+      }; });
+
+      $('#addDept').onclick = () => editForm({
+        title: 'Add department',
+        note: 'A department sits <b>under a branch</b>, and everyone in it is located there — a person&rsquo;s '
+          + 'branch follows their department. The code becomes the middle part of every '
+          + '<span class="mono">doc_code</span> this department issues '
+          + '(<span class="mono">POL-<b>CMP</b>-0001</span>), and those are permanent (BR-11).',
+        submit: 'Create department',
+        fields: [
+          { k: 'branchId', label: 'Under branch', type: 'select',
+            v: branchOpts[0] ? branchOpts[0].value : '', options: branchOpts,
+            hint: 'Only open branches are listed — a closed branch cannot take a new department' },
+          { k: 'code', label: 'Department code', type: 'text',
+            hint: '2–6 letters or digits, e.g. WMG. Unique bank-wide, not per branch' },
+          { k: 'name', label: 'Department name', type: 'text' },
+        ],
+        onSave: async (v) => {
+          await api('/admin/departments', { method: 'POST', body: v });
+          const b = brs.find((x) => x.id === Number(v.branchId));
+          toast('Department created',
+            `${v.code} — ${v.name} under ${b ? `${b.code} ${b.name}` : 'its branch'}`);
+          refresh();
+        },
+      });
+
+      $$('button[data-edp]').forEach((btn) => { btn.onclick = () => {
+        const r = deps.find((x) => x.id === Number(btn.dataset.edp));
+        editForm({
+          title: `Edit ${r.name}`,
+          note: r.documents
+            ? `${r.documents} document code(s) already carry the prefix <b>${esc(r.code)}</b>. `
+              + 'Changing the code does not rewrite them — doc_code is permanent (BR-11).'
+            : '',
+          fields: [
+            { k: 'branchId', label: 'Under branch', type: 'select', v: r.branch_id || '', options: branchOpts,
+              hint: r.members
+                ? `Moving this department moves its ${r.members} member(s) to the new branch with it — `
+                  + 'their branch follows their department'
+                : 'Where this department sits in the org chart' },
+            { k: 'code', label: 'Department code', type: 'text', v: r.code },
+            { k: 'name', label: 'Department name', type: 'text', v: r.name },
+            { k: 'active', label: 'In use', type: 'toggle', v: r.active !== 0, on: 'department is in use',
+              hint: 'A department owning active documents cannot be retired — move or retire them first' },
+          ],
+          onSave: async (v) => {
+            const out = await api(`/admin/departments/${r.id}`, { method: 'PUT', body: v });
+            toast('Department updated', out.warning || r.name, out.warning ? 'warn' : '');
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-xdp]').forEach((btn) => { btn.onclick = () => {
+        const r = deps.find((x) => x.id === Number(btn.dataset.xdp));
+        const refs = r.documents + r.members + r.granted_by_rule;
+        confirmAction({
+          title: `Delete ${r.name}?`,
+          note: refs
+            ? `This department is referenced by <b>${r.documents} document(s)</b>, `
+              + `<b>${r.members} member(s)</b> and <b>${r.granted_by_rule} access rule(s)</b>. `
+              + 'Deletion will be refused so the audit trail stays intact (BR-05) — retire it instead.'
+            : 'Nothing references this department, so it can be removed outright.',
+          submit: 'Delete department',
+          onSave: async () => {
+            await api(`/admin/departments/${r.id}`, { method: 'DELETE' });
+            toast('Department deleted', r.name);
+            refresh();
+          },
+        });
+      }; });
+    };
+  }
+
+  if (pane === 'doctypes') {
+    body = `
+    <div class="panel" style="max-width:1100px">
+      <div class="ph">DOCUMENT TYPES <span class="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER</span></div>
+      <table>
+        <thead><tr>
+          <th style="width:8%">CODE</th><th style="width:22%">NAME</th><th style="width:8%">PREFIX</th>
+          <th style="width:16%">APPROVAL GATE</th><th style="width:9%">DOCUMENTS</th>
+          <th style="width:9%">ACTIVE</th><th style="width:8%">PENDING</th><th>CODE RANGE</th>
+        </tr></thead>
+        <tbody>${d.rows.map((t) => `<tr>
+          <td class="mono"><b>${esc(t.code)}</b></td>
+          <td>${esc(t.name)}</td>
+          <td class="mono">${esc(t.prefix)}</td>
+          <td>${t.forces_approval
+    ? '<span class="tagx role">always required</span>'
+    : '<span class="tagx">uploader chooses</span>'}</td>
+          <td class="mono">${t.documents}</td>
+          <td class="mono">${t.active_revisions}</td>
+          <td class="mono">${t.pending || 0}</td>
+          <td class="mono" style="font-size:9.5px">${t.documents
+    ? `${esc(t.first_code)} … ${esc(t.last_code)}` : '<span style="color:var(--ink-mute)">none yet</span>'}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div class="panel" style="max-width:1100px">
+      <div class="ph">CLAUSE-COVERAGE FLOOR BY TYPE <span class="r">BELOW THIS, INGESTION RAISES CLAUSE_COVERAGE_LOW</span></div>
+      <table>
+        <thead><tr><th style="width:18%">TYPE</th><th style="width:12%">FLOOR</th><th>WHY IT DIFFERS</th></tr></thead>
+        <tbody>${Object.entries(d.coverageFloors).map(([k, v]) => `<tr>
+          <td class="mono"><b>${esc(k)}</b></td><td class="mono">${v}</td>
+          <td>${k === 'default'
+    ? 'A policy puts nearly every sentence inside an Article, so it is held to a high floor.'
+    : 'A circular legitimately carries a salutation, a preamble and a signature block outside any numbered section. '
+      + 'The real PPCBank sample POU-019/0826 scores 0.71 while being perfectly well formed.'}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  }
+
+  if (pane === 'llm') {
+    body = d.groups.map((g) => `
+    <div class="panel" style="max-width:1100px">
+      <div class="ph">${esc(g.group.toUpperCase())}
+        <span class="r">${g.rebuilds
+    ? '⚠ CHANGING THESE RE-EMBEDS THE WHOLE CORPUS'
+    : 'CHANGES TAKE EFFECT ON THE NEXT QUESTION'}</span></div>
+      <table>
+        <thead><tr><th style="width:24%">SETTING</th><th style="width:22%">VALUE</th>
+          <th style="width:18%">ENV VAR</th><th>WHAT IT DOES</th></tr></thead>
+        <tbody>${g.rows.map(([k, v, envv, why]) => `<tr>
+          <td>${esc(k)}</td>
+          <td class="mono"><b>${esc(v)}</b></td>
+          <td class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(envv)}</td>
+          <td${g.rebuilds ? ' style="color:var(--red-ink)"' : ''}>${esc(why)}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`).join('');
+  }
+
+  const editable = pane === 'users' || pane === 'departments';
+  paint(head + body + `
+    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);margin-top:14px;max-width:1240px">
+      ${editable
+    ? 'EVERY CHANGE ON THIS SCREEN IS WRITTEN TO ADMIN ACTIONS IN THE AUDIT LOG, WITH ITS BEFORE AND AFTER '
+      + 'VALUES, IN THE SAME TRANSACTION AS THE CHANGE — NO EXEMPTIONS, NOT EVEN FOR SUPER ADMIN. '
+      + 'ACCOUNTS AND DEPARTMENTS ARE RETIRED, NEVER DELETED, WHILE ANYTHING STILL REFERENCES THEM (BR-05).'
+    : 'READ-ONLY · THESE VALUES COME FROM DEPLOYMENT CONFIGURATION, NOT FROM THIS SCREEN'}</p>`);
+  $('#setBack').onclick = () => { S.setPane = null; drawSettings(); };
+  if (after) after();
 }
 
 /* ============================== PROFILE ============================== */

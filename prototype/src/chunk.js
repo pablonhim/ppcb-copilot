@@ -6,18 +6,95 @@
 import { estimateTokens } from './embed.js';
 import { config } from './config.js';
 
-// Clause openers across the three candidate languages (spec Q2).
+/**
+ * Clause openers across the three candidate languages (spec Q2), plus the
+ * Roman-numeral section form PPCBank actually uses in its Groupware circulars.
+ *
+ * Two corrections came out of testing against the real PPCBank documents:
+ *
+ * 1. Korean was never matching. This pattern used 第 (U+7B2C, the CJK ideograph)
+ *    where Korean legal drafting uses 제 (U+C81C, Hangul) — so `제5조` fell
+ *    through to unstructured text while the comment claimed Korean support. Both
+ *    forms are now accepted, because a Korean-parent bank receives both.
+ *
+ * 2. PPCBank's internal circulars are not Article-numbered at all. They use
+ *    `I. Purpose`, `II. Process Change`, `III. Effective Date` … A real sample
+ *    (POU-019/0826) chunked to ZERO clauses and 0% coverage before this change,
+ *    which would have sent every circular the bank issues straight to the
+ *    CLAUSE_COVERAGE_LOW review queue.
+ */
 const CLAUSE_RE = new RegExp(
   '^\\s*(?:' +
   'Article\\s+([0-9]+[A-Za-z]?(?:\\.[0-9]+)*)' +      // Article 12 / Article 12.3
   '|Art\\.\\s*([0-9]+[A-Za-z]?(?:\\.[0-9]+)*)' +
   '|Section\\s+([0-9]+[A-Za-z]?(?:\\.[0-9]+)*)' +
   '|Clause\\s+([0-9]+[A-Za-z]?(?:\\.[0-9]+)*)' +
-  '|មាត្រា\\s*([0-9]+)' + // Khmer: មាត្រា N
-  '|第\\s*([0-9]+)\\s*条' +                     // Korean/CJK: 제 N 조
+  '|មាត្រា\\s*([0-9]+)' +                      // Khmer: មាត្រា N
+  '|제\\s*([0-9]+)\\s*조' +                     // Korean: 제5조  (Hangul 제)
+  '|第\\s*([0-9]+)\\s*条' +                     // CJK: 第5条 (Japanese / Chinese)
   ')\\s*[.:\\u2014-]?\\s*(.*)$', 'i');
 
+/**
+ * A Roman-numeral section heading, as used in PPCBank Groupware circulars.
+ * Deliberately strict: the numeral must be followed by a period and a capitalised
+ * title on the same line, so it cannot swallow prose that happens to start with
+ * "I " or a list item like "V." in a citation.
+ */
+const ROMAN_SECTION_RE = /^\s*(X{0,3}(?:IX|IV|V?I{0,3}))\.\s+([A-Z][^.]{2,80})\s*:?\s*$/;
+
+const ROMAN_VALUE = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10,
+  XI: 11, XII: 12, XIII: 13, XIV: 14, XV: 15, XVI: 16, XVII: 17, XVIII: 18, XIX: 19, XX: 20 };
+
 const CHAPTER_RE = /^\s*(?:#{1,3}\s*)?(?:(CHAPTER|PART|TITLE)\s+([IVXLC0-9]+)\s*[.:—-]?\s*(.*)|#{1,3}\s*(.+))$/i;
+
+/**
+ * The header block of a PPCBank Groupware circular. These are METADATA, not
+ * body text: counting them as unstructured content depressed coverage on a
+ * document that is otherwise perfectly well structured.
+ */
+// A mandatory colon, and no bare To/From: without the colon requirement this
+// matched the body sentence "To improve the process ..." and filed it as a
+// header field. The field list is the one the real circular actually uses.
+const CIRCULAR_HEADER_RE =
+  /^\s*(Document\s+Number|Receive|Reference|Subject|Attention|Cc|Send|Date)\s*:\s*(.*)$/i;
+// "Document Number POU-019/0826" appears without a colon in the PDF text layer,
+// so that one field is also accepted bare.
+const CIRCULAR_DOCNO_LINE_RE = /^\s*Document\s+Number\s*:?\s*(\S+)/i;
+
+/** PPCBank Groupware document number: POU-019/0826 → unit, sequence, MM/YY. */
+export const CIRCULAR_NO_RE = /\b([A-Z]{2,6})-(\d{2,4})\/(\d{2})(\d{2})\b/;
+
+/**
+ * Read the Groupware header block into structured metadata.
+ * Returns null when the text is not a circular, so ordinary policies are
+ * unaffected.
+ */
+export function circularHeader(text) {
+  const head = text.replace(/\r\n/g, '\n').split('\n').slice(0, 40);
+  const out = {};
+  for (const raw of head) {
+    // Stop at the first numbered section: everything after it is body.
+    if (ROMAN_SECTION_RE.test(raw.trim())) break;
+    const bare = raw.trim().match(CIRCULAR_DOCNO_LINE_RE);
+    if (bare && !out.documentNumber) {
+      const n = bare[1].match(CIRCULAR_NO_RE);
+      out.documentNumber = n ? n[0] : bare[1];
+      if (n) { out.unitCode = n[1]; out.sequence = Number(n[2]); out.issueMonth = `20${n[4]}-${n[3]}`; }
+      continue;
+    }
+    const m = raw.trim().match(CIRCULAR_HEADER_RE);
+    if (!m) continue;
+    const key = m[1].toLowerCase().replace(/\s+/g, '');
+    const val = m[2].trim();
+    if (!val) { if (!(key in out)) out[key] = null; continue; }
+    if (key === 'documentnumber') {
+      const n = val.match(CIRCULAR_NO_RE);
+      out.documentNumber = n ? n[0] : val.split(/\s+/)[0];
+      if (n) { out.unitCode = n[1]; out.sequence = Number(n[2]); out.issueMonth = `20${n[4]}-${n[3]}`; }
+    } else if (!out[key]) out[key] = val;
+  }
+  return out.documentNumber || (out.subject && out.receive) ? out : null;
+}
 
 const isMarkdownHeading = (line) => /^#{1,3}\s+\S/.test(line);
 
@@ -50,6 +127,10 @@ export function structure(text) {
   let clause = null;
   let unstructuredChars = 0;
   let totalChars = 0;
+  // Header-block characters count as neither structured nor unstructured: they
+  // are metadata, and charging them to "unstructured" penalised coverage on a
+  // correctly-formed circular.
+  let headerChars = 0;
 
   const closeClause = () => {
     if (!clause) return;
@@ -74,8 +155,8 @@ export function structure(text) {
     if (cm) {
       closeClause();
       if (!chapter) openChapter('General');
-      const no = cm[1] || cm[2] || cm[3] || cm[4] || cm[5] || cm[6] || '';
-      const heading = (cm[7] || '').trim();
+      const no = cm[1] || cm[2] || cm[3] || cm[4] || cm[5] || cm[6] || cm[7] || '';
+      const heading = (cm[8] || '').trim();
       clause = {
         clauseNo: `Article ${no}`,
         heading,
@@ -86,6 +167,27 @@ export function structure(text) {
       chapter.clauseIdx.push(clauses.length);
       continue;
     }
+
+    // A Groupware circular's numbered section — cited as "Section III", which is
+    // how staff refer to it ("see section III of POU-019").
+    const rm = trimmed.match(ROMAN_SECTION_RE);
+    if (rm && ROMAN_VALUE[rm[1].toUpperCase()]) {
+      closeClause();
+      if (!chapter) openChapter('General');
+      const heading = rm[2].trim();
+      clause = {
+        clauseNo: `Section ${rm[1].toUpperCase()}`,
+        heading,
+        chapterOrdinal: chapter.ordinal,
+        ordinal: clauses.length + 1,
+        lines: [heading],
+      };
+      chapter.clauseIdx.push(clauses.length);
+      continue;
+    }
+
+    // Header-block fields are metadata, not unstructured body text.
+    if (!clause && CIRCULAR_HEADER_RE.test(trimmed)) { headerChars += trimmed.length; continue; }
 
     const chm = trimmed.match(CHAPTER_RE);
     if (chm && (isMarkdownHeading(trimmed) || /^(CHAPTER|PART|TITLE)\b/i.test(trimmed))) {
@@ -109,7 +211,8 @@ export function structure(text) {
     if (ch) ch.clauseIdx.push(i);
   });
 
-  const coverage = totalChars ? 1 - unstructuredChars / totalChars : 0;
+  const body = Math.max(1, totalChars - headerChars);
+  const coverage = totalChars ? 1 - unstructuredChars / body : 0;
   return { chapters, clauses, coverage, languages: detectLanguages(text) };
 }
 
@@ -197,13 +300,25 @@ export function extractiveDocSummary(meta, chapters, clauses) {
 }
 
 /** Quality flag (c): empty / too-small / too-large chunks. */
-export function anomalousChunks(lv3) {
+/**
+ * Section headings that are legitimately terse. A circular's "III. Effective
+ * Date" is one sentence and complete; the real PPCBank sample tripped
+ * TOO_SMALL on Effective Date (11 tokens) and Attachment (14 tokens) and went
+ * to the review queue for being correctly written. A policy Article that short
+ * really is suspicious, so the exemption is by heading, not by a lower floor.
+ */
+const TERSE_OK = /^(effective\s+date|attachment|attachments|reference|references|purpose|scope|distribution|enquir|contact)/i;
+
+export function anomalousChunks(lv3, { docTypeCode = null } = {}) {
   const { clauseMinTokens } = config.pipeline;
   const bad = [];
+  const terseAllowed = docTypeCode === 'CIR';
   for (const c of lv3) {
     if (!c.text.trim()) bad.push({ clause: c.clauseNo, reason: 'EMPTY' });
-    else if (c.tokenCount < clauseMinTokens) bad.push({ clause: c.clauseNo, reason: 'TOO_SMALL', tokens: c.tokenCount });
-    else if (c.tokenCount > 800) bad.push({ clause: c.clauseNo, reason: 'TOO_LARGE', tokens: c.tokenCount });
+    else if (c.tokenCount < clauseMinTokens) {
+      if (terseAllowed && TERSE_OK.test((c.heading || '').trim())) continue;
+      bad.push({ clause: c.clauseNo, reason: 'TOO_SMALL', tokens: c.tokenCount });
+    } else if (c.tokenCount > 800) bad.push({ clause: c.clauseNo, reason: 'TOO_LARGE', tokens: c.tokenCount });
   }
   return bad;
 }

@@ -1,0 +1,270 @@
+/**
+ * Modal, and the declarative form built on it.
+ *
+ * The behaviour that matters is the error path. Every guard in the API refuses
+ * with a sentence explaining why; the form shows that sentence inline and stays
+ * open with the user's input intact. Losing the input to an alert() would also
+ * lose the reason, which is the only useful part.
+ */
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+
+interface ModalProps {
+  title: string;
+  note?: ReactNode;
+  danger?: boolean;
+  wide?: boolean;
+  onClose: () => void;
+  footer?: ReactNode;
+  children?: ReactNode;
+}
+
+export function Modal({ title, note, danger, wide, onClose, footer, children }: ModalProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  // Escape closes, and focus starts inside the dialog rather than wherever the
+  // page happened to have it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    document.addEventListener('keydown', onKey);
+    const first = boxRef.current?.querySelector<HTMLElement>(
+      'input:not([type=hidden]):not([disabled]), select, textarea, button');
+    first?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="ed open" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={boxRef} className={`edbox${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="edhead">
+          <span className="t" id={titleId}>{title}</span>
+          <button className="x" onClick={onClose} title="Cancel (Esc)" aria-label="Cancel">✕</button>
+        </div>
+        {note ? <div className={`ednote${danger ? ' danger' : ''}`}>{note}</div> : null}
+        <div className="edbody">{children}</div>
+        {footer ? <div className="edfoot">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- fields */
+export type FieldValue = string | boolean | string[] | DeptPick[] | null;
+export interface DeptPick { deptId: number; managed: boolean }
+export interface Option { value: string; label: string; hint?: string; disabled?: boolean }
+
+export type Field =
+  | { k: string; label: string; type: 'text' | 'email' | 'password'; v?: string; hint?: ReactNode; placeholder?: string }
+  | { k: string; label: string; type: 'select'; v?: string; options: Option[]; hint?: ReactNode }
+  | { k: string; label: string; type: 'toggle'; v?: boolean; on?: string; hint?: ReactNode }
+  | { k: string; label: string; type: 'checks'; v?: string[]; options: Option[]; hint?: ReactNode }
+  | { k: string; label: string; type: 'depts'; v?: DeptPick[]; options: Option[]; hint?: ReactNode };
+
+const initial = (f: Field): FieldValue => {
+  switch (f.type) {
+    case 'toggle': return f.v ?? false;
+    case 'checks': return f.v ?? [];
+    case 'depts': return f.v ?? [];
+    case 'password': return '';
+    default: return f.v ?? '';
+  }
+};
+
+interface FormModalProps {
+  title: string;
+  note?: ReactNode;
+  submit?: string;
+  danger?: boolean;
+  wide?: boolean;
+  fields: Field[];
+  onClose: () => void;
+  onSave: (values: Record<string, FieldValue>) => Promise<void>;
+}
+
+export function FormModal({ title, note, submit, danger, wide, fields, onClose, onSave }: FormModalProps) {
+  const [values, setValues] = useState<Record<string, FieldValue>>(() =>
+    Object.fromEntries(fields.map((f) => [f.k, initial(f)])));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const set = (k: string, v: FieldValue) => setValues((prev) => ({ ...prev, [k]: v }));
+
+  const save = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onSave(values);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }, [values, onSave, onClose]);
+
+  return (
+    <Modal
+      title={title}
+      {...(note !== undefined ? { note } : {})}
+      {...(danger !== undefined ? { danger } : {})}
+      {...(wide !== undefined ? { wide } : {})}
+      onClose={onClose}
+      footer={(
+        <>
+          <button className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button
+            className={`btn${danger ? ' danger' : ''}`}
+            id="edSave"
+            onClick={save}
+            disabled={busy}
+          >
+            {busy ? 'Saving…' : (submit ?? 'Save')}
+          </button>
+        </>
+      )}
+    >
+      {error ? <div className="ederr" id="edErr">{error}</div> : null}
+      {fields.map((f) => (
+        <div className="edrow" key={f.k}>
+          <label htmlFor={`f_${f.k}`}>{f.label}</label>
+          <div className="edin">
+            <FieldInput
+              field={f}
+              value={values[f.k] ?? initial(f)}
+              onChange={(v) => set(f.k, v)}
+              onEnter={save}
+            />
+            {f.hint ? <div className="edhint">{f.hint}</div> : null}
+          </div>
+        </div>
+      ))}
+    </Modal>
+  );
+}
+
+function FieldInput({ field, value, onChange, onEnter }: {
+  field: Field;
+  value: FieldValue;
+  onChange: (v: FieldValue) => void;
+  onEnter: () => void;
+}) {
+  const id = `f_${field.k}`;
+  const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } };
+
+  switch (field.type) {
+    case 'text':
+    case 'email':
+    case 'password':
+      return (
+        <input
+          id={id}
+          type={field.type}
+          value={typeof value === 'string' ? value : ''}
+          placeholder={field.placeholder ?? ''}
+          autoComplete={field.type === 'password' ? 'new-password' : 'off'}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={enter}
+        />
+      );
+
+    case 'select':
+      return (
+        <select id={id} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)}>
+          {field.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      );
+
+    case 'toggle':
+      return (
+        <label className="edtog">
+          <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+          <span>{field.on ?? 'enabled'}</span>
+        </label>
+      );
+
+    case 'checks': {
+      const list = Array.isArray(value) ? (value as string[]) : [];
+      return (
+        <div className="edchecks" id={id}>
+          {field.options.map((o) => (
+            <label key={o.value} className={`edcheck${o.disabled ? ' off' : ''}`} title={o.hint ?? ''}>
+              <input
+                type="checkbox"
+                value={o.value}
+                checked={list.includes(o.value)}
+                disabled={o.disabled ?? false}
+                onChange={(e) => onChange(e.target.checked
+                  ? [...list, o.value]
+                  : list.filter((x) => x !== o.value))}
+              />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      );
+    }
+
+    case 'depts': {
+      const picks = Array.isArray(value) ? (value as DeptPick[]) : [];
+      const find = (v: string) => picks.find((p) => String(p.deptId) === v);
+      return (
+        <div className="edchecks wide" id={id}>
+          {field.options.map((o) => {
+            const cur = find(o.value);
+            return (
+              <label key={o.value} className="edcheck dept">
+                <input
+                  type="checkbox"
+                  data-dept={o.value}
+                  checked={!!cur}
+                  onChange={(e) => onChange(e.target.checked
+                    ? [...picks, { deptId: Number(o.value), managed: false }]
+                    : picks.filter((p) => String(p.deptId) !== o.value))}
+                />
+                <span>{o.label}</span>
+                <span className="mgr">
+                  <input
+                    type="checkbox"
+                    data-manage={o.value}
+                    checked={cur?.managed ?? false}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      // Ticking "manage" implies membership — the two together
+                      // are one decision, and a manager who is not a member
+                      // would be a state the access model cannot express.
+                      const without = picks.filter((p) => String(p.deptId) !== o.value);
+                      onChange(on || cur
+                        ? [...without, { deptId: Number(o.value), managed: on }]
+                        : without);
+                    }}
+                  /> manage
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      );
+    }
+
+    default:
+      return null;
+  }
+}
+
+/** A confirm that states the consequence rather than asking "are you sure". */
+export function ConfirmModal({ title, note, submit, onClose, onSave }: {
+  title: string; note: ReactNode; submit: string;
+  onClose: () => void; onSave: () => Promise<void>;
+}) {
+  return (
+    <FormModal
+      title={title}
+      note={note}
+      submit={submit}
+      danger
+      fields={[]}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  );
+}

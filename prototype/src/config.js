@@ -43,6 +43,14 @@ export const config = {
   },
 
   // ---- Ingestion pipeline (spec §10.4) ----
+  /* Upload limits taken from PPCBank's own CBS check dialog (see the user
+   * guide it supplied with circular POU-019/0826), so a file the bank's systems
+   * accept is a file this one accepts. */
+  upload: {
+    maxBytes: num(process.env.UPLOAD_MAX_BYTES, 50 * 1024 * 1024),   // 50 MB
+    maxFilenameChars: num(process.env.UPLOAD_MAX_NAME, 100),
+  },
+
   pipeline: {
     stageWeights: { PARSING: 0.10, CHUNKING: 0.10, SUMMARIZING: 0.25, EMBEDDING: 0.45, COMMIT: 0.10 },
     maxAttempts: num(process.env.MAX_ATTEMPTS, 3),
@@ -52,6 +60,12 @@ export const config = {
     clauseMinTokens: num(process.env.CLAUSE_MIN_TOKENS, 20),
     ocrConfidenceFloor: num(process.env.OCR_FLOOR, 0.90),     // quality flag (a)
     clauseCoverageFloor: num(process.env.CLAUSE_COVERAGE_FLOOR, 0.80), // flag (b)
+    /* Per-type override for flag (b). A Groupware CIRCULAR legitimately carries a
+     * salutation, a preamble and a signature block outside any numbered section
+     * (the real PPCBank sample POU-019/0826 scores 0.71 while being perfectly
+     * well formed), so holding it to the policy floor of 0.80 would send every
+     * circular the bank issues to the review queue. */
+    coverageFloorByType: { CIR: num(process.env.CLAUSE_COVERAGE_FLOOR_CIR, 0.60) },
   },
 
   // ---- Answer generation ----

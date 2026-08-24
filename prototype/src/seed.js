@@ -9,7 +9,7 @@ import path from 'node:path';
 import { all, one, run, getDb, closeDb } from './db.js';
 import { config, ROOT } from './config.js';
 import { ROLE_PERMS, ROLE_NAMES, loadPrincipal } from './rbac.js';
-import { makeHash } from './api.js';
+import { makeHash } from './hash.js';
 import { generateBinarySamples } from './make-samples.js';
 import { generateCorpus } from './make-corpus.js';
 import * as lifecycle from './lifecycle.js';
@@ -20,19 +20,32 @@ import { audit } from './audit.js';
 const sample = (f) => path.join(config.samplesDir, f);
 const P = (username) => loadPrincipal(one('SELECT id FROM users WHERE username = ?', username).id);
 
+/* Departments, each UNDER a branch — the org chart is a tree:
+ * BRANCH > DEPARTMENT > EMPLOYEE.
+ *
+ * All nineteen of these are HEAD OFFICE functions (0100). That is what they
+ * were when departments were a bank-wide axis, and it is what their documents
+ * describe: an AML policy is issued by Compliance at head office, not by a
+ * branch. The provincial and city branches therefore start with NO departments
+ * and no staff — the bank decides what units sit under a branch, and that is
+ * open point Q19. */
 const DEPTS = [
-  ['CMP', 'Compliance'], ['FXB', 'FX Business'], ['CRD', 'Card Business'],
-  ['HRM', 'Human Resources'], ['OPS', 'Operations'], ['CRE', 'Credit'],
+  // code, name, parent branch code
+  ['CMP', 'Compliance', '0100'], ['FXB', 'FX Business', '0100'],
+  ['CRD', 'Card Business', '0100'], ['HRM', 'Human Resources', '0100'],
+  ['OPS', 'Operations', '0100'], ['CRE', 'Credit', '0100'],
   // Added with the full corpus, so a hundred-plus documents sit in a realistic
   // org chart rather than six departments.
-  ['ITS', 'IT and Security'], ['RSK', 'Risk Management'], ['FIN', 'Finance'],
-  ['TRE', 'Treasury'], ['BRN', 'Branch Banking'], ['DIG', 'Digital Banking'],
-  ['LEG', 'Legal'], ['PRC', 'Procurement'], ['AUD', 'Internal Audit'],
+  ['ITS', 'IT and Security', '0100'], ['RSK', 'Risk Management', '0100'],
+  ['FIN', 'Finance', '0100'], ['TRE', 'Treasury', '0100'],
+  ['BRN', 'Branch Banking', '0100'], ['DIG', 'Digital Banking', '0100'],
+  ['LEG', 'Legal', '0100'], ['PRC', 'Procurement', '0100'],
+  ['AUD', 'Internal Audit', '0100'],
   // PPCBank presents these four as distinct businesses on ppcbank.com.kh:
   // Trade Finance, FinTech (PPCBank Pay / API Suites), the SME 100–1000
   // programme, and the Korea / Japan / China foreign desks.
-  ['TRF', 'Trade Finance'], ['FTC', 'FinTech'], ['SME', 'SME Banking'],
-  ['FRD', 'Foreign Desk'],
+  ['TRF', 'Trade Finance', '0100'], ['FTC', 'FinTech', '0100'],
+  ['SME', 'SME Banking', '0100'], ['FRD', 'Foreign Desk', '0100'],
 ];
 
 const DOC_TYPES = [
@@ -41,8 +54,42 @@ const DOC_TYPES = [
   ['GDL', 'Guideline', 'GDL', 0],
   ['SOP', 'Standard Operating Procedure', 'SOP', 0],
   ['MAN', 'Manual', 'MAN', 0],
+  // PPCBank's Groupware circular / internal official letter. The real sample
+  // POU-019/0826 carries five signatures, so this type forces the approval
+  // gate — a circular is not issued without its line completed.
+  ['CIR', 'Circular', 'CIR', 1],
 ];
 
+/* Branches — the TOP of the org chart. Departments hang off a branch, and
+ * employees off a department, so this is where a person's location comes from.
+ *
+ * NAMES are PPCBank's own, from the branch list published on ppcbank.com.kh
+ * (recorded in ../PPCBank_Client_Profile.md §4).
+ *
+ * CODES: three are OBSERVED in the CBS screenshots PPCBank supplied with
+ * circular POU-019/0826 — 0100 Head Quarters, 0126 Kandal Provincial, 0133
+ * Chroy Changvar. The rest are ASSIGNED here in the bank's four-digit shape
+ * because the real codes are not public. Marked so nobody mistakes an assigned
+ * code for a confirmed one (open point Q10).
+ */
+const BRANCHES = [
+  // code, name, kind, codeSource
+  ['0100', 'Head Quarters', 'HEAD_OFFICE', 'observed'],
+  ['0101', 'Main Branch', 'BRANCH', 'assigned'],
+  ['0126', 'Kandal Provincial Branch', 'PROVINCIAL', 'observed'],
+  ['0133', 'Chroy Changvar Branch', 'BRANCH', 'observed'],
+  ['0102', 'Heng Ly Market Branch', 'BRANCH', 'assigned'],
+  ['0103', 'Saen Sok Branch', 'BRANCH', 'assigned'],
+  ['0120', 'Battambang Branch', 'PROVINCIAL', 'assigned'],
+  ['0121', 'Siem Reap Branch', 'PROVINCIAL', 'assigned'],
+  ['0122', 'Preah Sihanouk Provincial Branch', 'PROVINCIAL', 'assigned'],
+  ['0123', 'Kampong Thom Branch', 'PROVINCIAL', 'assigned'],
+  ['0124', 'Kampong Cham Branch', 'PROVINCIAL', 'assigned'],
+  ['0125', 'Kampot Branch', 'PROVINCIAL', 'assigned'],
+];
+
+/* Demo staff. No branch column: an employee's branch is DERIVED from their
+ * department, so the department below IS the posting. */
 const USERS = [
   // username, full name, roles, [dept code, manages]
   ['admin', 'System Administrator', ['SUPER_ADMIN'], [['CMP', 1]]],
@@ -219,8 +266,20 @@ export async function seed({ reset = false } = {}) {
   const log = [];
 
   // ---- reference data ----------------------------------------------------
-  for (const [code, name] of DEPTS) {
-    run('INSERT OR IGNORE INTO departments (code, name) VALUES (?,?)', code, name);
+  // Branches first: a department sits UNDER a branch, so the parent has to
+  // exist before the child (BRANCH > DEPARTMENT > EMPLOYEE).
+  for (const [code, name, kind] of BRANCHES) {
+    run('INSERT OR IGNORE INTO branches (code, name, kind) VALUES (?,?,?)', code, name, kind);
+  }
+  const branchId = (code) => (code ? one('SELECT id FROM branches WHERE code = ?', code)?.id : null);
+
+  for (const [code, name, branchCode] of DEPTS) {
+    run('INSERT OR IGNORE INTO departments (code, name, branch_id) VALUES (?,?,?)',
+      code, name, branchId(branchCode));
+    // An existing database gets the parent branch filled in too, so a reseed
+    // without --reset converges on the same tree.
+    run('UPDATE departments SET branch_id = ? WHERE code = ? AND branch_id IS NULL',
+      branchId(branchCode), code);
   }
   for (const [key, perms] of Object.entries(ROLE_PERMS)) {
     run('INSERT OR IGNORE INTO roles (key, name) VALUES (?,?)', key, ROLE_NAMES[key]);
@@ -237,6 +296,9 @@ export async function seed({ reset = false } = {}) {
   // .example is a reserved TLD, so no demo address can ever reach a real
   // mailbox. The demo staff are fictional: PPCBank's actual named officers and
   // directors are deliberately NOT represented as users in the seed data.
+  //
+  // No branch is set on a user: it is derived from their department, so the
+  // department they are given IS their posting.
   for (const [username, fullName, roles, depts] of USERS) {
     run(`INSERT OR IGNORE INTO users (username, full_name, email, password_hash)
          VALUES (?,?,?,?)`, username, fullName, `${username}@ppcbank.example`, pwHash);
@@ -250,7 +312,8 @@ export async function seed({ reset = false } = {}) {
       run('INSERT OR IGNORE INTO user_departments (user_id, dept_id, managed) VALUES (?,?,?)', uid, did, managed);
     }
   }
-  log.push(`reference data: ${DEPTS.length} departments, ${Object.keys(ROLE_PERMS).length} roles, ${USERS.length} users`);
+  log.push(`reference data: ${BRANCHES.length} branches, ${DEPTS.length} departments `
+    + `(all under head office 0100), ${Object.keys(ROLE_PERMS).length} roles, ${USERS.length} users`);
 
   generateBinarySamples();
 
@@ -340,6 +403,36 @@ export async function seed({ reset = false } = {}) {
   lifecycle.setAccess(travel.docId, [{ rule_type: 'ALL_STAFF' }], mealea);
   log.push(`${travel.docCode} Staff Overseas Travel SOP — ${travel.jobState} ` +
     `(flags: ${(travel.qualityFlags || []).map((f) => f.type).join(', ') || 'none'}) — NOT searchable yet`);
+
+  /* ---- 9. Groupware CIRCULAR — a real PPCBank document shape -------------
+   * Structure taken from PPCBank sample POU-019/0826: header block with the
+   * bank's own document number, Roman-numeral sections, a process-change table,
+   * and a FIVE-STEP approval line (Officer, Unit Manager, Unit Manager, Senior
+   * Manager, Senior Manager). It is left mid-line on purpose so the demo shows
+   * an approval line in progress — two signed, three to go. */
+  const circ = await ingestAndPublish({
+    title: 'Implementation New Screen for Operation Request Registration and Approval on CBS',
+    deptCode: 'OPS', typeCode: 'CIR',
+    file: 'CIR-POU-0019_Operation-Request-Registration-Circular_v1.0.md', revision: '1.0',
+    effectiveDate: '2026-08-17', actor: dara, publish: false,
+    changeSummary: 'Five card-information request types move from official letter to CBS' });
+  lifecycle.setAccess(circ.docId, [{ rule_type: 'ALL_STAFF' }], dara);
+  run('UPDATE documents SET bank_doc_no = ? WHERE id = ?', 'POU-019/0826', circ.docId);
+  run(`UPDATE revisions SET distribution = ?, attachment_refs = ? WHERE id = ?`,
+    'Branches and Departments',
+    JSON.stringify([{ name: 'Operation Request Application Registration and Approval Process (User Guide)',
+      kind: 'PDF', pages: 152 }]), circ.revisionId);
+  lifecycle.setApprovalLine(circ.revisionId, [
+    { role: 'Officer', assigneeId: userId('dara') },
+    { role: 'Unit Manager', assigneeId: userId('mealea') },
+    { role: 'Unit Manager', assigneeId: userId('vichea') },
+    { role: 'Senior Manager', assigneeId: userId('thida') },
+    { role: 'Senior Manager', assigneeId: userId('admin') },
+  ], dara);
+  lifecycle.decideStep(circ.revisionId, 'APPROVE', 'Drafted and checked', dara);
+  lifecycle.decideStep(circ.revisionId, 'APPROVE', 'Unit reviewed', mealea);
+  log.push(`${circ.docCode} Groupware circular POU-019/0826 — approval line 2 of 5 signed ` +
+    '(Officer, Unit Manager done; Unit Manager is current)');
 
   // ---- some question history BEFORE the AML revision --------------------
   // This is what makes "SOURCE REVISED SINCE" real: the answer below cites

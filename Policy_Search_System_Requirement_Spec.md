@@ -79,9 +79,42 @@ branch.
 
 ## 3. Scope
 
+### 3.1 Two corrections from PPCBank's supplied samples
+
+Circular **POU-019/0826** and its attachment changed two things in this
+specification. Both are implemented; the full gap analysis is in
+`PPCBank_Document_Format_Analysis.md`.
+
+1. **Clause structure is not only `Article N`.** PPCBank's internal circulars
+   are numbered with **Roman-numeral sections** (`I. Purpose`, `II. Process
+   Change`, …). The supplied sample chunked to **zero clauses at 0.00 coverage**
+   against the original pattern. Roman-numeral sections are now first-class
+   clause units, cited as `Section III`, and the clause-coverage floor is set
+   **per document type** — a circular's salutation, preamble and signature block
+   are legitimately outside any numbered section, so holding it to the policy
+   floor of 0.80 would have sent every circular to the review queue.
+
+2. **BR-13's approval gate is a LINE, not a single approver.** The sample carries
+   **five sequential signatures** (Officer → Unit Manager → Unit Manager →
+   Senior Manager → Senior Manager), and PPCBank's CBS runs the same shape for
+   card operations (Teller → Chief Teller → Branch Manager, statuses
+   `01:Requested` → `02:Approving` → `03:Approve`). BR-13 now models an ordered
+   line in which only the current step may act and only the final signature
+   publishes. Two consequences:
+   - **Four-eyes is re-derived.** In the real document the drafting Officer is
+     also the first signatory, so the rule cannot be "the author may not sign".
+     It is now *no one person may occupy two steps of the same line* (BR-13a).
+   - **A third decision exists.** PPCBank distinguishes `04:Reject` ("cannot be
+     modified and must be processed again") from `05:Cancel to modify` ("can
+     still be modified"). Reject discards the staged index; **Return** keeps both
+     the index and the signatures already given and resubmits to the same step.
+
 ### In Scope
 - Document ingestion (Word `.docx`, PDF) with metadata tagging
-- Clause-preserving chunking (Article/조/មាត្រា level — no arbitrary token truncation)
+- Clause-preserving chunking (`Article N` / `제N조` / `មាត្រា` **and Roman-numeral
+  `I.`–`X.` sections** — no arbitrary token truncation)
+- **Groupware circulars** as a document type, with the bank's own document number
+  (`POU-019/0826`), distribution list, reference field and attachments
 - 3-level hierarchical index (LV1 document summary → LV2 chapter summary → LV3 clause source text 300–500 tokens)
 - Hybrid retrieval: vector search + keyword (BM25) + reranking
 - Chat interface with mandatory source citation (document + clause number)
@@ -698,9 +731,30 @@ Impact: policy questions are highly repetitive (payday, quarter-end), so hit rat
 | Q11 | **Korean-language governance material.** Must Korean-language documents be *searchable in Korean* by the Korea Desk and Korean-speaking staff, or are they always translated into English/Khmer before publication? | Embedding model choice, BM25 tokenizer, whether `제N조` parsing is on the critical path |
 | Q12 | **Today's document inventory.** How many internal policy documents exist now, in what formats, where are they held, and how many carry no text layer (scans)? | Migration effort, OCR licensing, PoC corpus selection |
 
+| Q13 | Should a circular's **attachment** be indexed as its own searchable document, retrieved only alongside its parent, or held as a downloadable artefact? A screenshot walkthrough yields 8–15 indexable words per page | Retrieval quality — indexing them independently risks confident citations of caption text |
+| Q14 | Is the **approval line fixed per document type / issuing unit**, or set per document? PPCBank's CBS configures it per business category (screen `[804019]`) | Whether the line is master data or per-document workflow |
+| Q15 | Are **PPCBank's own document number (`POU-019/0826`) and our `doc_code` both needed**, or should the bank's number be the sole identifier? | The remainder of Q9, now that the bank's real scheme is known |
+| Q16 | How is the circular **`Reference:`** field used — supersession, related reading, or free text? | Whether it drives the version chain or is metadata |
+| Q17 | Is the **distribution list (`Receive:`)** the authoritative access rule, and is its vocabulary controlled? | Whether BR-04 rules can be derived from the document rather than re-entered |
+| Q18 | Do **circulars expire or get superseded** by a later circular on the same subject, and is that recorded today? | Whether BR-08's archive model applies to circulars as to policies |
+| Q19 | **What units sit under a branch?** The org chart is modelled as a strict tree — BRANCH → DEPARTMENT → EMPLOYEE — so a person's branch is derived from their department and cannot contradict it. All nineteen departments we inferred are *head-office functions* (Compliance, HR, Credit, Card Business…), which leaves the eleven city and provincial branches with no departments and therefore no staff. Does each branch run its own units (Branch Credit, Branch Operations), do branch staff belong to a head-office department while being *posted* to a branch, or is there a third arrangement? | Where every employee sits, which documents they can reach (BR-04 dept scoping), and who may approve for a branch |
+
 > Q10–Q12 arise specifically from grounding this proposal in PPCBank's published
 > information (see `PPCBank_Client_Profile.md` §8). They are the points where the
 > public record runs out and the bank has to tell us.
+>
+> **Q13–Q18 arise from the two real documents PPCBank supplied** — circular
+> POU-019/0826 and its 152-page attachment. The full analysis, including twelve
+> gaps between this specification and the bank's actual format and what was
+> changed in response, is in **`PPCBank_Document_Format_Analysis.md`**. Two
+> corrections to this specification follow from it and are recorded in §3.1
+> below.
+>
+> **Q19 is the open end of a decision already taken.** The org chart is now a
+> strict tree, so the prototype cannot represent a person who sits at one branch
+> while belonging to another branch's department — that state is refused rather
+> than stored, which is the point. Whether the bank needs it is Q19. Until it is
+> answered, staffing a branch means first creating a department under it.
 
 ## 14. Suggested Phased Plan
 

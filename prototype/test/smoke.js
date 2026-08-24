@@ -36,6 +36,7 @@ const { seed } = await import('../src/seed.js');
 const { loadPrincipal } = await import('../src/rbac.js');
 const answerSvc = await import('../src/answer.js');
 const lifecycle = await import('../src/lifecycle.js');
+const { saveUpload: apiSaveUpload } = await import('../src/api.js');
 const pipeline = await import('../src/pipeline.js');
 const cache = await import('../src/cache.js');
 const retrieval = await import('../src/retrieval.js');
@@ -247,6 +248,402 @@ section('BR-13 / BR-13a / BR-13b — the approval gate and four eyes');
   eq('the decision is recorded as REJECTED', appr.status, 'REJECTED');
   ok('the mandatory comment is stored', !!appr.comment);
   ok('approver and uploader are different people (DB constraint too)', appr.decided_by !== appr.submitted_by);
+}
+
+section('PPCBank Groupware circular — the real document shape (sample POU-019/0826)');
+{
+  const { structure, circularHeader } = await import('../src/chunk.js');
+
+  // The header block as it appears in the PDF text layer: no colon after
+  // "Document Number", spaced date, a phone extension in the middle.
+  const raw = 'Document Number POU-019/0826 ☎ 22217 Date 11. 08. 2026\n'
+    + 'Receive : Branches and Departments\nReference :\n'
+    + 'Subject : Implementation New Screen for Operation Request Registration\n\n'
+    + 'To improve the process, all branches are informed as follows.\n\n'
+    + 'I. Purpose\nSimplify the operation request process.\n\n'
+    + 'II. Process Change\nFive request types move to CBS.\n\n'
+    + 'III. Effective Date\nEffective from 17-August-2026.';
+  const h = circularHeader(raw);
+  ok('a Groupware header block is recognised as metadata', !!h);
+  eq("PPCBank's own document number is parsed", h.documentNumber, 'POU-019/0826');
+  eq('the issuing unit code is extracted', h.unitCode, 'POU');
+  eq('the sequence number is extracted', h.sequence, 19);
+  eq('the issue month is derived from /MMYY', h.issueMonth, '2026-08');
+  eq('the distribution list is captured', h.receive, 'Branches and Departments');
+  ok('an empty Reference field is recorded as empty, not missing', 'reference' in h);
+  ok('a body sentence starting with "To" is NOT mistaken for a header field',
+    h.to === undefined, JSON.stringify(h.to));
+
+  const st = structure(raw);
+  ok('Roman-numeral sections are chunked as clauses', st.clauses.length === 3, `${st.clauses.length} clauses`);
+  eq('and are cited the way staff cite them', st.clauses[0].clauseNo, 'Section I');
+  eq('with their heading preserved', st.clauses[2].heading, 'Effective Date');
+  // Coverage measured on the full fixture, where the section bodies are real
+  // length. The header block is excluded from the denominator, so a circular is
+  // not penalised for the fields that make it a circular.
+  const fixture = fs.readFileSync(
+    path.join(config.samplesDir, 'CIR-POU-0019_Operation-Request-Registration-Circular_v1.0.md'), 'utf8');
+  const fst = structure(fixture);
+  eq('every numbered section of the real-shape circular is chunked', fst.clauses.length, 8);
+  ok('coverage clears the circular floor of 0.60', fst.coverage >= 0.60, fst.coverage.toFixed(2));
+  ok('but is still below the policy floor of 0.80 — which is why the floor is per type',
+    fst.coverage < 0.80, fst.coverage.toFixed(2));
+
+  // Korean was silently unsupported: the pattern used the CJK ideograph 第
+  // (U+7B2C) where Korean drafting uses the Hangul syllable 제 (U+C81C).
+  // Written as escapes so the distinction survives editing.
+  const KO = '제';   // 제
+  const JO = '조';   // 조
+  const ko = structure(`${KO}5${JO} Loan limit\nThe limit is one hundred million.\n${KO}6${JO} Collateral\nCollateral is required.`);
+  eq(`Korean ${KO}N${JO} clauses are recognised (they were not before)`, ko.clauses.length, 2);
+  eq('and are numbered correctly', ko.clauses[0].clauseNo, 'Article 5');
+  eq('CJK 第N条 still works',
+    structure('第5条 Loan limit\nThe limit applies.').clauses.length, 1);
+
+  const circ = docBy('CIR-OPS-0001');
+  ok('the seeded circular exists', !!circ);
+  eq("it stores PPCBank's own document number alongside our doc_code", circ.bank_doc_no, 'POU-019/0826');
+  const crev = one('SELECT * FROM revisions WHERE document_id = ?', circ.id);
+  eq('its distribution list is stored', crev.distribution, 'Branches and Departments');
+  const att = JSON.parse(crev.attachment_refs || '[]');
+  ok('its 152-page user guide is recorded as an attachment', att.length === 1 && att[0].pages === 152);
+  const cjob = one('SELECT state, quality_flags FROM ingestion_jobs WHERE revision_id = ?', crev.id);
+  eq('a correctly-formed circular reaches INDEXED, not NEEDS_REVIEW', cjob.state, 'INDEXED');
+  ok('with no quality flags: a terse "Effective Date" section is not an anomaly',
+    !cjob.quality_flags || cjob.quality_flags === 'null', cjob.quality_flags);
+}
+
+section('§9.0 administration — validation, lockout guards, referential integrity');
+{
+  const A = await import('../src/admin.js');
+  const uid = (u) => one('SELECT id FROM users WHERE username = ?', u).id;
+  const depId = (c) => one('SELECT id FROM departments WHERE code = ?', c).id;
+  const brId = (c) => one('SELECT id FROM branches WHERE code = ?', c).id;
+  const brIdSafe = (_a, c) => one('SELECT id FROM branches WHERE code = ?', c)?.id ?? null;
+
+  // ---- the claim the Settings screen makes is now true --------------------
+  // permsForRole read the ROLE_PERMS constant while the UI told administrators
+  // the mapping lived in the DB. The table was seeded and never read.
+  const before = P('sophea').perms.includes('DOC.DOWNLOAD');
+  ok('an Auditor starts with DOC.DOWNLOAD', before);
+  const keep = A.listRoles().find((r) => r.key === 'AUDITOR').perms.filter((k) => k !== 'DOC.DOWNLOAD');
+  A.setRolePermissions('AUDITOR', keep, admin);
+  ok('removing a key from a role takes effect on the next request (it previously did nothing)',
+    !P('sophea').perms.includes('DOC.DOWNLOAD'));
+  ok('and the role is flagged as changed from the set it ships with',
+    A.listRoles().find((r) => r.key === 'AUDITOR').perms.length
+      !== A.listRoles().find((r) => r.key === 'AUDITOR').defaultPerms.length);
+  A.setRolePermissions('AUDITOR', [...keep, 'DOC.DOWNLOAD'], admin);   // put it back
+
+  // ---- validation ---------------------------------------------------------
+  await throws('a username shorter than 3 characters is refused',
+    () => A.createUser({ username: 'ab', fullName: 'A B', password: 'Passw0rd1', roles: ['STAFF'] }, admin), '3–32');
+  await throws('a username with a space is refused',
+    () => A.createUser({ username: 'a b', fullName: 'A B', password: 'Passw0rd1', roles: ['STAFF'] }, admin), 'lowercase');
+  await throws('a duplicate username is refused',
+    () => A.createUser({ username: 'sokha', fullName: 'A B', password: 'Passw0rd1', roles: ['STAFF'] }, admin), 'already taken');
+  await throws('a malformed email is refused',
+    () => A.createUser({ username: 'zz1', fullName: 'A B', email: 'nope', password: 'Passw0rd1', roles: ['STAFF'] }, admin), 'not a valid email');
+  await throws('a password under 8 characters is refused',
+    () => A.createUser({ username: 'zz2', fullName: 'A B', password: 'Pass1', roles: ['STAFF'] }, admin), 'at least 8');
+  await throws('a password with no digit is refused',
+    () => A.createUser({ username: 'zz3', fullName: 'A B', password: 'password', roles: ['STAFF'] }, admin), 'letter and one digit');
+  await throws('a user with no role is refused',
+    () => A.createUser({ username: 'zz4', fullName: 'A B', password: 'Passw0rd1', roles: [] }, admin), 'at least one role');
+  await throws('an unknown role is refused',
+    () => A.createUser({ username: 'zz5', fullName: 'A B', password: 'Passw0rd1', roles: ['GOD'] }, admin), 'unknown role');
+  await throws('an unknown permission key is refused',
+    () => A.setRolePermissions('STAFF', ['ASK.QUERY', 'MAKE.ME.KING'], admin), 'unknown permission key');
+  await throws('a role cannot be emptied of every key',
+    () => A.setRolePermissions('STAFF', [], admin), 'no permission keys');
+
+  // ---- no self-lockout, no system-lockout --------------------------------
+  await throws('you cannot deactivate your own account',
+    () => A.updateUser(uid('admin'), { active: false }, admin), 'your own account');
+  await throws('you cannot remove Super Admin from your own account',
+    () => A.setUserRoles(uid('admin'), ['STAFF'], admin), 'your own account');
+  await throws('SUPER_ADMIN permission keys are immutable',
+    () => A.setRolePermissions('SUPER_ADMIN', ['ASK.QUERY'], admin), 'cannot be changed');
+
+  const second = A.createUser({ username: 'admin2', fullName: 'Second Admin',
+    email: 'admin2@ppcbank.example', password: 'Passw0rd1', roles: ['SUPER_ADMIN'] }, admin);
+  ok('a valid user is created', !!second.id);
+  const a2 = P('admin2');
+  ok('the new Super Admin really holds the key', a2.perms.includes('ADMIN.USERS'));
+  // With two Super Admins, demoting one is allowed; the last one is not.
+  A.setUserRoles(uid('admin'), ['AUDITOR'], a2);
+  eq('with two Super Admins, one can be demoted', P('admin').roles.join(), 'AUDITOR');
+  await throws('the LAST active Super Admin cannot be demoted',
+    () => A.setUserRoles(uid('admin2'), ['STAFF'], P('admin')), 'no active Super Admin');
+  await throws('nor deactivated',
+    () => A.updateUser(uid('admin2'), { active: false }, P('admin')), 'no active Super Admin');
+  A.setUserRoles(uid('admin'), ['SUPER_ADMIN'], a2);   // restore
+
+  // ---- a successful update, and the fields it may and may not touch -------
+  const upd = A.updateUser(second.id,
+    { fullName: 'Second  Admin ', email: 'second@ppcbank.example' }, admin);
+  eq('a full name is trimmed and whitespace-collapsed', upd.full_name, 'Second Admin');
+  eq('the email is stored lower-case', upd.email, 'second@ppcbank.example');
+  await throws('a branch cannot be set on a person — it comes from their department',
+    () => A.updateUser(second.id, { branchId: brIdSafe(A, '0101') }, admin),
+    'comes from their department');
+  await throws('an email already used by another account is refused',
+    () => A.updateUser(second.id, { email: 'sokha@ppcbank.example' }, admin), 'already used');
+  ok('the username is not updatable — it is already in every audit row',
+    one('SELECT username FROM users WHERE id = ?', second.id).username === 'admin2');
+
+  // ---- BR-13: an approver on an open line cannot be deactivated ----------
+  await throws('an approver assigned to an open approval step cannot be deactivated',
+    () => A.updateUser(uid('vichea'), { active: false }, admin), 'open approval step');
+  // Somebody on no line can be, and is retired rather than removed.
+  const off = A.updateUser(uid('rathana'), { active: false }, admin);
+  eq('a user not blocking anything can be deactivated', off.active, 0);
+  ok('the row still exists — accounts are retired, never deleted',
+    !!one('SELECT id FROM users WHERE username = ?', 'rathana'));
+  ok('and a deactivated user can no longer be loaded as a principal', P('rathana') === null);
+  A.updateUser(uid('rathana'), { active: true }, admin);
+  ok('reactivating restores them', !!P('rathana'));
+
+  // ---- referential integrity: retire, never delete ----------------------
+  await throws('a department owning active documents cannot be retired',
+    () => A.updateDepartment(depId('CMP'), { active: false }, admin), 'active document');
+  await throws('a referenced department cannot be deleted',
+    () => A.deleteDepartment(depId('CMP'), admin), 'still referenced');
+  const wmg = A.createDepartment(
+    { code: 'wmg', name: 'Wealth Management', branchId: brId('0100') }, admin);
+  eq('a department code is normalised to upper case', wmg.code, 'WMG');
+  await throws('a duplicate department code is refused',
+    () => A.createDepartment({ code: 'CMP', name: 'Other', branchId: brId('0100') }, admin),
+    'already exists');
+  ok('an unreferenced department CAN be deleted', A.deleteDepartment(wmg.id, admin).deleted);
+  const renamed = A.updateDepartment(depId('FRD'), { code: 'FDK' }, admin);
+  ok('changing a code warns that existing doc_codes are permanent',
+    /permanent|BR-11|keep the old prefix/.test(renamed.warning || ''), renamed.warning);
+  A.updateDepartment(depId('FDK'), { code: 'FRD' }, admin);
+
+  // ---- branches ---------------------------------------------------------
+  ok('PPCBank branches are seeded', A.listBranches().length >= 12);
+  await throws('a branch code must be four digits',
+    () => A.createBranch({ code: '999', name: 'Nope' }, admin), 'exactly 4');
+  await throws('a bank gets exactly one head office',
+    () => A.createBranch({ code: '0198', name: 'Other HQ', kind: 'HEAD_OFFICE' }, admin), 'already');
+  await throws('an unknown branch kind is refused',
+    () => A.createBranch({ code: '0197', name: 'Kiosk', kind: 'ATM' }, admin), 'kind must be one of');
+  await throws('a branch with active departments cannot be closed',
+    () => A.updateBranch(brId('0100'), { active: false }, admin), 'active department');
+  // `match` is compiled as a regex, so no literal "(s)" here — it would read as
+  // a capture group and quietly fail to match the parentheses in the message.
+  await throws('a branch with departments cannot be deleted',
+    () => A.deleteBranch(brId('0100'), admin), 'under it');
+  const nb = A.createBranch({ code: '0196', name: 'Toul Kork Branch', kind: 'BRANCH' }, admin);
+  ok('an empty branch CAN be deleted', A.deleteBranch(nb.id, admin).deleted);
+
+  /* ---- the org chart is a TREE: BRANCH > DEPARTMENT > EMPLOYEE -----------
+   *
+   * The consequence worth testing is that an employee's branch is DERIVED, not
+   * stored: there is one place the org chart records where somebody sits, so it
+   * cannot contradict itself. Everything below protects that single answer.
+   */
+  ok('every seeded department sits under a branch',
+    A.listDepartments().every((d) => !!d.branch_id));
+  // The eight SEEDED logins specifically: earlier assertions in this suite
+  // create bare users of their own, and those legitimately have no department
+  // until one is assigned.
+  ok('and every seeded employee is under a department',
+    ['admin', 'sokha', 'dara', 'vichea', 'mealea', 'rathana', 'sophea', 'thida'].every((u) =>
+      one(`SELECT COUNT(*) c FROM user_departments ud JOIN users x ON x.id = ud.user_id
+            WHERE x.username = ?`, u).c > 0));
+  eq('all nineteen seeded departments are head-office functions',
+    A.listDepartments().filter((d) => d.branch_code === '0100').length, 19);
+
+  await throws('a department must name the branch it sits under',
+    () => A.createDepartment({ code: 'ZZA', name: 'No Parent' }, admin), 'choose the branch');
+
+  const ccv = brId('0133');
+  eq('a branch with no departments reports no staff',
+    A.listBranches().find((b) => b.code === '0133').active_members, 0);
+
+  const unit = A.createDepartment(
+    { code: 'CCVX', name: 'Chroy Changvar Service Unit', branchId: ccv }, admin);
+  eq('a department created under a branch reports it',
+    A.listDepartments().find((d) => d.id === unit.id).branch_code, '0133');
+  eq('and the branch now counts it',
+    A.listBranches().find((b) => b.code === '0133').departments, 1);
+
+  const teller = A.createUser({
+    username: 'ccvteller', fullName: 'Reaksa Soem', password: 'demo1234pw',
+    roles: ['STAFF'], departments: [{ deptId: unit.id, managed: false }],
+  }, admin);
+  eq('an employee given only a department is AT that department branch',
+    P('ccvteller').branch.code, '0133');
+  eq('and the branch counts them through the department',
+    A.listBranches().find((b) => b.code === '0133').active_members, 1);
+  eq('the user listing derives the same branch',
+    A.listUsers().find((u) => u.username === 'ccvteller').branch_code, '0133');
+
+  await throws('departments from two different branches cannot be held at once',
+    () => A.setUserDepartments(teller.id,
+      [{ deptId: unit.id }, { deptId: depId('CMP') }], admin), 'different branches');
+  ok('a set within ONE branch is accepted',
+    A.setUserDepartments(teller.id, [{ deptId: unit.id, managed: false }], admin).id === teller.id);
+
+  const movedDept = A.updateDepartment(unit.id, { branchId: brId('0126') }, admin);
+  ok('moving a department warns that its members move with it',
+    /member\(s\) move to 0126/.test(movedDept.warning || ''), movedDept.warning);
+  eq('and the employee is now at the new branch', P('ccvteller').branch.code, '0126');
+
+  await throws('a closed branch cannot take a new department', () => {
+    A.updateBranch(brId('0125'), { active: false }, admin);
+    try {
+      A.createDepartment({ code: 'ZZB', name: 'Into Closed', branchId: brId('0125') }, admin);
+    } finally {
+      A.updateBranch(brId('0125'), { active: true }, admin);
+    }
+  }, 'is closed');
+
+  // Two branches may each run a "Credit" desk; the CODE is what must stay
+  // unique, because it is the middle segment of every permanent doc_code.
+  const dupName = A.createDepartment({ code: 'CCVCR', name: 'Credit', branchId: ccv }, admin);
+  eq('the same department NAME is allowed under a different branch', dupName.name, 'Credit');
+  await throws('but not twice under the same branch',
+    () => A.createDepartment({ code: 'CCVC2', name: 'Credit', branchId: ccv }, admin),
+    'already has a department named');
+  await throws('and a department CODE stays unique bank-wide (BR-11)',
+    () => A.createDepartment({ code: 'CRE', name: 'Third Credit', branchId: ccv }, admin),
+    'already exists');
+  A.deleteDepartment(dupName.id, admin);
+
+  // Put the org chart back as it was seeded, so the demo library is not left
+  // holding a test department. The ACCOUNT stays — accounts are never deleted
+  // (BR-05) — and a person with no department simply has no branch, which is a
+  // valid state and worth asserting on the way out.
+  A.setUserDepartments(teller.id, [], admin);
+  eq('a person with no department has no branch', P('ccvteller').branch, null);
+  ok('and the emptied department can then be deleted',
+    A.deleteDepartment(unit.id, admin).deleted);
+  eq('the org chart is back to its seeded shape', A.listDepartments().length, 19);
+
+  // ---- audit before it takes effect -------------------------------------
+  const acts = all(
+    `SELECT action, COUNT(*) c FROM audit_log WHERE category = 'ADMIN' GROUP BY action`)
+    .reduce((m, r) => ({ ...m, [r.action]: r.c }), {});
+  for (const a of ['USER_CREATED', 'USER_UPDATED', 'USER_ROLES_SET', 'ROLE_PERMISSIONS_SET',
+    'DEPARTMENT_CREATED', 'DEPARTMENT_DELETED', 'BRANCH_CREATED', 'BRANCH_DELETED']) {
+    ok(`${a} is written to the audit log`, !!acts[a], JSON.stringify(acts));
+  }
+  const roleRow = one(
+    `SELECT detail_json FROM audit_log WHERE action = 'ROLE_PERMISSIONS_SET' ORDER BY id DESC LIMIT 1`);
+  const detail = JSON.parse(roleRow.detail_json);
+  ok('a role change records before, after, added and removed',
+    detail.before && detail.after && 'added' in detail && 'removed' in detail);
+  ok('and how many users it affected', typeof detail.members === 'number');
+
+  // A password reset is logged as a FACT, never with the password.
+  A.setUserPassword(uid('rathana'), 'Passw0rd9', admin);
+  const pwRow = one(
+    `SELECT detail_json FROM audit_log WHERE action = 'USER_PASSWORD_RESET' ORDER BY id DESC LIMIT 1`);
+  ok('a password reset is audited', !!pwRow);
+  ok('but the password itself never appears in the audit log',
+    !all(`SELECT detail_json FROM audit_log`).some((r) => /Passw0rd9|demo1234/.test(r.detail_json || '')));
+  const { verifyHash } = await import('../src/hash.js');
+  const stored = one('SELECT password_hash FROM users WHERE username = ?', 'rathana').password_hash;
+  ok('the new password verifies against the stored scrypt hash', verifyHash('Passw0rd9', stored));
+  ok('and the stored value is a salted hash, not the password',
+    !stored.includes('Passw0rd9') && stored.includes(':'));
+}
+
+section("Upload limits match PPCBank's own CBS rules");
+{
+  const big = Buffer.alloc(51 * 1024 * 1024, 0x41).toString('base64');
+  await throws("a file over 50 MB is refused with PPCBank's own limit",
+    () => apiSaveUpload({ filename: 'big.md', contentBase64: big }), 'the limit is 50 MB');
+  await throws('a file name with special characters is refused',
+    () => apiSaveUpload({ filename: 'bad*name?.md', contentBase64: Buffer.from('x').toString('base64') }),
+    'special characters');
+  await throws('a file name over 100 characters is refused',
+    () => apiSaveUpload({ filename: `${'a'.repeat(101)}.md`, contentBase64: Buffer.from('x').toString('base64') }),
+    'the limit is 100');
+  ok('an ordinary name is accepted', !!apiSaveUpload({
+    filename: 'Card Amendment Inquiry (2026-08).md', contentBase64: Buffer.from('# ok').toString('base64') }));
+}
+
+section('Approval LINE — five sequential signatures (real sample POU-019/0826)');
+{
+  const circ = docBy('CIR-OPS-0001');
+  const crev = one('SELECT * FROM revisions WHERE document_id = ?', circ.id);
+  const line = lifecycle.approvalLine(crev.id);
+  ok('a revision can carry an ordered approval line', !!line);
+  eq('the sample line has five steps', line.steps.length, 5);
+  eq('with the roles the real circular is signed by', line.steps.map((s) => s.role_label).join(' > '),
+    'Officer > Unit Manager > Unit Manager > Senior Manager > Senior Manager');
+  eq('two are already signed', line.steps.filter((s) => s.status === 'APPROVED').length, 2);
+  eq('exactly one step is current', line.steps.filter((s) => s.status === 'CURRENT').length, 1);
+  eq('and it is the third', line.current.seq, 3);
+
+  const thida = P('thida');
+  const later = lifecycle.canDecideStep(crev.id, thida);
+  ok('a later signatory cannot sign out of turn', !later.ok, later.why);
+  const dara2 = P('dara');
+  const twice = lifecycle.canDecideStep(crev.id, dara2);
+  ok('one person cannot occupy two steps of the same line (four-eyes)', !twice.ok);
+  ok('and the refusal names the step they already signed', /step 1 \(Officer\)/.test(twice.why), twice.why);
+  ok('the assigned signatory can act', lifecycle.canDecideStep(crev.id, P('vichea')).ok);
+
+  await throws('returning for amendment still requires a comment',
+    () => lifecycle.decideStep(crev.id, 'RETURN', '   ', P('vichea')), 'mandatory');
+
+  // PPCBank code 05 "Cancel to modify": the guide says such an application
+  // "can still be modified", unlike a Reject which "must be processed again".
+  const ret = lifecycle.decideStep(crev.id, 'RETURN', 'Screen number in section IV is wrong', P('vichea'));
+  eq('return-for-amendment sends the revision back to DRAFT', ret.status, 'DRAFT');
+  ok('and keeps the staged index so the content survives', ret.stagingKept);
+  const stagedAfter = one(
+    `SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND level = 3 AND index_kind = 'STAGING'`, crev.id).c;
+  ok('the clauses are still staged after a return', stagedAfter > 0, `${stagedAfter} clauses`);
+  ok('a returned revision is still not searchable', one(
+    `SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND index_kind = 'ACTIVE'`, crev.id).c === 0);
+
+  const back = lifecycle.resubmitToLine(crev.id, P('dara'));
+  eq('resubmission returns to the SAME step, not the start of the line', back.current.seq, 3);
+  eq('the signatures already given are not discarded',
+    back.steps.filter((s) => s.status === 'APPROVED').length, 2);
+
+  eq('signing a middle step advances the line without publishing',
+    lifecycle.decideStep(crev.id, 'APPROVE', 'ok', P('vichea')).decision, 'STEP_APPROVED');
+  ok('the revision is still not ACTIVE at step 4',
+    one('SELECT status FROM revisions WHERE id = ?', crev.id).status !== 'ACTIVE');
+  lifecycle.decideStep(crev.id, 'APPROVE', 'ok', P('thida'));
+  const last = lifecycle.decideStep(crev.id, 'APPROVE', 'ok', P('admin'));
+  eq('only the LAST signature publishes', last.decision, 'APPROVED');
+  eq('and the revision goes ACTIVE', one('SELECT status FROM revisions WHERE id = ?', crev.id).status, 'ACTIVE');
+  const live = one(
+    `SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND index_kind = 'ACTIVE' AND level = 3`, crev.id).c;
+  ok('with its clauses now searchable', live > 0, `${live} clauses`);
+}
+
+section('§10.4 — publishing a revision with an empty index is refused');
+{
+  // Found by driving the approval line: the publish guard checked only the JOB
+  // STATE, so any path that cleared STAGING while the job stayed INDEXED could
+  // publish an ACTIVE document containing nothing at all.
+  // Must be a revision whose job actually reached INDEXED, otherwise the older
+  // state guard fires first and this test proves nothing.
+  const victim = one(
+    `SELECT r.id, d.doc_code FROM revisions r
+       JOIN documents d ON d.id = r.document_id
+       JOIN ingestion_jobs j ON j.revision_id = r.id
+      WHERE r.status = 'PENDING_APPROVAL' AND j.state = 'INDEXED' LIMIT 1`);
+  ok('there is a pending, successfully indexed revision to test with', !!victim);
+  const before = one(
+    `SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND level = 3 AND index_kind = 'STAGING'`, victim.id).c;
+  ok('it has staged clauses', before > 0);
+  run(`DELETE FROM chunks WHERE revision_id = ? AND index_kind = 'STAGING'`, victim.id);
+  eq('its job state is still INDEXED, so the old guard would have passed',
+    one('SELECT state FROM ingestion_jobs WHERE revision_id = ?', victim.id).state, 'INDEXED');
+  await throws('publishing a revision with no indexed clauses is refused',
+    () => lifecycle.publishRevision(victim.id, P('admin'), { viaApproval: true }), 'no indexed clauses');
+  eq('and it did not go ACTIVE', one('SELECT status FROM revisions WHERE id = ?', victim.id).status,
+    'PENDING_APPROVAL');
 }
 
 section('BR-13 routing — all approvers vs specific named approvers');
@@ -591,15 +988,44 @@ section('HTTP layer — the API is the security boundary, not the menu');
   const badRev = await call(`/api/documents/${cardDoc.id}/text?revisionId=999999`, {}, sid);
   eq('an unknown revision id is refused, not silently swapped', badRev.status, 404);
 
-  // ---- two front ends, one API ----
+  // ---- two CLIENTS, four entries, one API ----
+  // The React build owns / and /chat; the dependency-free client stays runnable
+  // at /legacy and /legacy/chat and is what these tests drive. Both clients keep
+  // two separate entries, because a staff member must never be shipped the
+  // admin code (§8.0(4) is enforced server-side, but there is no reason to send
+  // a browser screens it may not use).
   const chatShell = await fetch(`${base}/chat`);
   eq('the staff chat client is served at /chat', chatShell.status, 200);
   const chatHtml = await chatShell.text();
-  ok('it loads its own bundle, not the admin one',
-    /chat\.js\?v=/.test(chatHtml) && !/\/app\.js/.test(chatHtml));
-  ok('both shells carry the build token', /data-build="/.test(chatHtml));
   const adminShell = await (await fetch(`${base}/`)).text();
-  ok('the admin workspace still loads its own bundle', /app\.js\?v=/.test(adminShell));
+
+  const reactBuilt = /\/assets\/.*\.js/.test(adminShell);
+  if (reactBuilt) {
+    ok('/chat loads its own React entry, not the admin one',
+      /\/assets\/chat-[^"]+\.js/.test(chatHtml) && !/\/assets\/index-/.test(chatHtml));
+    ok('/ loads the admin React entry', /\/assets\/index-[^"]+\.js/.test(adminShell));
+    ok('neither React entry pulls in the dependency-free client',
+      !/\/app\.js/.test(adminShell) && !/\/chat\.js/.test(chatHtml));
+  } else {
+    // No build present: the dependency-free client holds the root instead, and
+    // `node server.js` must still work with no toolchain at all.
+    ok('/chat loads its own bundle, not the admin one',
+      /chat\.js\?v=/.test(chatHtml) && !/\/app\.js/.test(chatHtml));
+    ok('/ loads the admin bundle', /app\.js\?v=/.test(adminShell));
+    ok('the shell carries the build token', /data-build="/.test(chatHtml));
+  }
+
+  const legacyAdmin = await fetch(`${base}/legacy`);
+  eq('the dependency-free client is still served at /legacy', legacyAdmin.status, 200);
+  const legacyAdminHtml = await legacyAdmin.text();
+  ok('/legacy loads app.js with the build token', /app\.js\?v=/.test(legacyAdminHtml));
+  ok('/legacy stamps the build token on <body>', /data-build="/.test(legacyAdminHtml));
+  const legacyChatHtml = await (await fetch(`${base}/legacy/chat`)).text();
+  ok('/legacy/chat loads chat.js and not app.js',
+    /chat\.js\?v=/.test(legacyChatHtml) && !/\/app\.js/.test(legacyChatHtml));
+  ok('the dependency-free client still finds its stylesheets at the root',
+    (await fetch(`${base}/styles.css`)).status === 200
+    && (await fetch(`${base}/theme.css`)).status === 200);
 
   const convList = await call('/api/conversations', {}, sid);
   eq('Staff can list their own conversations', convList.status, 200);

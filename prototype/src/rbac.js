@@ -51,6 +51,37 @@ export const LANDING = [
 ];
 
 /** Full principal: roles, permission keys (union across roles), departments. */
+/**
+ * SUPER_ADMIN's key set is not editable at runtime.
+ *
+ * Every other role's permissions are stored in `role_permissions` and can be
+ * adjusted by a Super Admin. Super Admin itself cannot, because the one thing an
+ * administration screen must never be able to do is make the system
+ * unadministrable — remove ADMIN.USERS from SUPER_ADMIN and nobody can put it
+ * back through the UI.
+ */
+export const IMMUTABLE_ROLES = new Set(['SUPER_ADMIN']);
+
+/**
+ * Effective permission keys for a role, read from the DATABASE.
+ *
+ * This used to read the ROLE_PERMS constant while the Settings screen told
+ * administrators that "role→permission-key mapping lives in the DB; every
+ * change is audit-logged". The table existed and was seeded, but nothing ever
+ * read it for authorisation, so the claim was false and any edit would have had
+ * no effect. ROLE_PERMS is now the SEED and the fallback, not the authority.
+ */
+export function permsForRole(roleKey) {
+  if (IMMUTABLE_ROLES.has(roleKey)) return ROLE_PERMS[roleKey] || [];
+  const rows = all(
+    `SELECT rp.perm_key FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+      WHERE r.key = ? ORDER BY rp.perm_key`, roleKey);
+  // An empty row set means the role was never seeded (an older database file),
+  // not that the role has no permissions — falling back is safer than silently
+  // stripping every key from everyone holding it.
+  return rows.length ? rows.map((r) => r.perm_key) : (ROLE_PERMS[roleKey] || []);
+}
+
 export function loadPrincipal(userId) {
   const u = one('SELECT id, username, full_name, email, active FROM users WHERE id = ?', userId);
   if (!u || !u.active) return null;
@@ -59,16 +90,24 @@ export function loadPrincipal(userId) {
     userId).map((r) => r.key);
   // §8.0(2): multiple roles = union of their keys.
   const perms = new Set();
-  for (const r of roles) for (const p of ROLE_PERMS[r] || []) perms.add(p);
+  for (const r of roles) for (const p of permsForRole(r)) perms.add(p);
   const depts = all(
-    `SELECT d.id, d.code, d.name, ud.managed
+    `SELECT d.id, d.code, d.name, d.branch_id, ud.managed
        FROM user_departments ud JOIN departments d ON d.id = ud.dept_id
       WHERE ud.user_id = ?`, userId);
+  /* BRANCH > DEPARTMENT > EMPLOYEE: the branch is derived, never stored on the
+   * user. src/admin.js refuses a department set that spans more than one branch,
+   * so "the first one" is the only one — and a user with no department yet
+   * simply has no branch. */
+  const branchId = depts.find((d) => d.branch_id)?.branch_id ?? null;
+  const branch = branchId
+    ? one('SELECT id, code, name, kind FROM branches WHERE id = ?', branchId) : null;
   return {
     ...u,
     roles,
     perms: [...perms],
     departments: depts,
+    branch,
     deptIds: depts.map((d) => d.id),
     managedDeptIds: depts.filter((d) => d.managed).map((d) => d.id),
     landing: (LANDING.find(([r]) => roles.includes(r)) || [null, 'ask'])[1],

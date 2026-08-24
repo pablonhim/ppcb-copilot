@@ -605,3 +605,110 @@ tr.clickrow { transition: background var(--dur) var(--ease); }
   background: var(--red-soft); color: var(--red-ink);
   border: 1px solid var(--red-line); border-radius: var(--r-sm); white-space: nowrap;
 }
+
+/* ==========================================================================
+   MANAGEABLE SETTINGS CARDS — the four that open a detail table
+   ========================================================================== */
+.rule.manageable { cursor: pointer; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.rule.manageable:hover { border-color: var(--teal); box-shadow: var(--sh-2); }
+.rule.manageable:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--teal); }
+.rule.manageable:hover .rt { color: var(--teal); }
+.rule.manageable .rh { align-items: flex-start; }
+
+/* The gear sits at the top-right of the card header and slides its arrow on
+   hover, so the card reads as an entry point rather than a static summary. */
+.managebtn {
+  margin-left: auto; flex: none; align-self: center;
+  font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .06em;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 5px 10px; color: var(--ink-soft); cursor: pointer; white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.managebtn .ar { display: inline-block; transition: transform var(--dur) var(--ease); }
+.rule.manageable:hover .managebtn { border-color: var(--teal); color: var(--teal); background: var(--teal-soft, var(--paper)); }
+.rule.manageable:hover .managebtn .ar { transform: translateX(3px); }
+
+/* Detail-pane tables are wider than the reading column; let them scroll on
+   their own rather than pushing the page sideways. */
+.panel { overflow-x: auto; }
+.panel table { min-width: 720px; }
+.panel td .accpill { margin: 1px 2px 1px 0; }
+.mono { font-family: 'IBM Plex Mono', monospace; }
+
+/* ==========================================================================
+   ADMINISTRATION — form modal, row actions, add buttons
+   ========================================================================== */
+.ed { position: fixed; inset: 0; z-index: 160; display: none;
+  background: rgba(10, 14, 20, .5); backdrop-filter: blur(2px);
+  align-items: center; justify-content: center; padding: 28px; }
+.ed.open { display: flex; }
+.edbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--sh-4); width: min(620px, 100%); max-height: 88vh;
+  display: flex; flex-direction: column; overflow: hidden; animation: fvin 170ms var(--ease); }
+.edhead { display: flex; align-items: center; gap: 10px; padding: 13px 18px;
+  border-bottom: 1px solid var(--line-soft); }
+.edhead .t { font-family: 'Newsreader', serif; font-size: 16px; font-weight: 600; flex: 1; }
+.edhead .x { background: none; border: 1px solid var(--line); border-radius: var(--r-sm);
+  width: 26px; height: 26px; font-size: 12px; cursor: pointer; color: var(--ink-soft);
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.edhead .x:hover { border-color: var(--red); color: var(--red); }
+.ednote { padding: 10px 18px; font-size: 12px; line-height: 1.6; color: var(--ink-soft);
+  background: var(--paper); border-bottom: 1px solid var(--line-soft); }
+.ednote.danger { background: var(--red-soft); color: var(--red-ink); border-bottom-color: var(--red-line); }
+.edbody { padding: 16px 18px; overflow-y: auto; flex: 1; }
+.ederr { background: var(--red-soft); border: 1px solid var(--red-line); color: var(--red-ink);
+  border-radius: var(--r-md); padding: 10px 13px; font-size: 12.5px; line-height: 1.55; margin-bottom: 14px; }
+.edrow { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; margin-bottom: 14px; }
+.edrow > label { font-size: 12.5px; font-weight: 600; padding-top: 7px; }
+.edin input[type=text], .edin input[type=email], .edin input[type=password], .edin select {
+  width: 100%; padding: 7px 10px; font-size: 13px; font-family: inherit;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-sm); }
+.edin input:focus-visible, .edin select:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--teal); }
+.edhint { font-size: 11px; color: var(--ink-mute); margin-top: 5px; line-height: 1.5; }
+.edtog { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
+.edchecks { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+.edchecks.wide { grid-template-columns: 1fr; }
+.edcheck { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer;
+  padding: 3px 5px; border-radius: var(--r-sm); }
+.edcheck:hover { background: var(--paper); }
+.edcheck.off { opacity: .5; cursor: not-allowed; }
+.edcheck.dept { display: grid; grid-template-columns: 18px 1fr auto; gap: 7px; }
+.edcheck .mgr { font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: var(--ink-mute);
+  display: inline-flex; align-items: center; gap: 4px; }
+.edfoot { display: flex; justify-content: flex-end; gap: 9px; padding: 12px 18px;
+  border-top: 1px solid var(--line-soft); background: var(--paper); }
+.btn.danger { background: var(--red); border-color: var(--red); color: var(--on-dark); }
+.btn.danger:hover { filter: brightness(1.08); }
+
+/* Row actions and the add control in a panel header */
+td.acts { white-space: nowrap; }
+td.acts button {
+  font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: .04em;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 3px 7px; margin: 1px 2px 1px 0; color: var(--ink-soft); cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+td.acts button:hover { border-color: var(--teal); color: var(--teal); }
+td.acts button.warn:hover { border-color: var(--red); color: var(--red); }
+.addbtn {
+  margin-left: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: .05em;
+  background: var(--ink-surface); color: var(--on-ink); border: 1px solid var(--ink-surface);
+  border-radius: var(--r-sm); padding: 4px 10px; cursor: pointer;
+  transition: filter var(--dur) var(--ease); }
+.addbtn:hover { filter: brightness(1.25); }
+tr.dim > td { opacity: .55; }
+
+/* The small brass label that titles a sub-section inside a wrapper (version
+   history, approval history, access change log). The mockup styles it inline in
+   five places; naming it keeps the two front ends from drifting apart. */
+.sectionlbl {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+  color: var(--brass-dark); margin: 0 0 8px; }
+
+/* A branch header inside the departments table. The org chart is a tree
+   (BRANCH > DEPARTMENT > EMPLOYEE) and a flat table cannot show that, so the
+   parent gets its own spanning row and its children are indented under it. */
+tr.grouprow > td {
+  background: var(--ink-surface); color: var(--on-ink);
+  font-size: 9.5px; letter-spacing: .1em; padding: 7px 12px;
+  border-top: 1px solid var(--line); }

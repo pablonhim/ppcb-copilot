@@ -11,8 +11,26 @@ let _db = null;
 export const SCHEMA = `
 PRAGMA foreign_keys = ON;
 
+/* The org chart is a three-level tree: BRANCH > DEPARTMENT > EMPLOYEE.
+ *
+ * A department belongs to exactly one branch, so an employee's branch is
+ * DERIVED from their department rather than stored on the user — there is one
+ * place a person's location is recorded, and it cannot contradict itself.
+ *
+ * The CODE stays UNIQUE BANK-WIDE, not per branch: it is the middle segment of
+ * every doc_code the department issues (POL-CMP-0001) and those are permanent
+ * (BR-11). Two departments called "Credit" under different branches therefore
+ * need distinct codes (CRE and, say, CCV-CRE).
+ *
+ * branch_id is nullable in the DDL but REQUIRED by the application. SQLite
+ * cannot add a NOT NULL column to an existing table, so declaring it NOT NULL
+ * here would give a fresh database a stricter schema than a migrated one — a
+ * trap worth more than the constraint. It is enforced in exactly one place
+ * instead, src/admin.js, and migrate() below backfills any row that predates
+ * the column. */
 CREATE TABLE IF NOT EXISTS departments (
-  id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL);
+  id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+  branch_id INTEGER REFERENCES branches(id));
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, full_name TEXT NOT NULL,
@@ -39,6 +57,23 @@ CREATE TABLE IF NOT EXISTS user_departments (
 CREATE TABLE IF NOT EXISTS doc_types (
   id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
   prefix TEXT NOT NULL, forces_approval INTEGER NOT NULL DEFAULT 0);
+
+/* Branches — the ROOT of the org chart. Departments hang off a branch
+ * (departments.branch_id above) and employees off a department, so this is where
+ * a person's location ultimately comes from.
+ *
+ * PPCBank's own documents use this code space: a teller is "[122122] Reaksa
+ * Soem" at "Chroy Changvar Branch[0133]". Departments still own documents and
+ * drive access rules (BR-04) — the tree adds WHERE a department sits, it does
+ * not move document ownership onto the branch. */
+CREATE TABLE IF NOT EXISTS branches (
+  id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,               -- PPCBank uses four digits: 0100, 0133
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'BRANCH'
+    CHECK (kind IN ('HEAD_OFFICE','BRANCH','PROVINCIAL','SUB_BRANCH')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')));
 
 -- Permanent identity (BR-11 / versioning Part 2 §2.1): doc_code never changes
 CREATE TABLE IF NOT EXISTS documents (
@@ -113,6 +148,33 @@ CREATE TABLE IF NOT EXISTS approvals (
   decided_by INTEGER REFERENCES users(id), decided_at TEXT, comment TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (decided_by IS NULL OR decided_by <> submitted_by));
+
+/* ---------------------------------------------------------------------------
+ * APPROVAL LINE (approval_steps)
+ *
+ * The single-approver model above came from BR-13's "four-eyes" wording. The
+ * real PPCBank circular POU-019/0826 carries FIVE sequential signatures —
+ * Officer, Unit Manager, Unit Manager, Senior Manager, Senior Manager — and the
+ * bank's own CBS runs an ordered line per business category
+ * (Teller -> Chief Teller -> Branch Manager, statuses 01:Requested ->
+ * 02:Approving -> 03:Approve). One approver was never going to be enough.
+ *
+ * A revision with no rows here behaves exactly as before, so the existing
+ * single-approver flow is untouched.
+ * ------------------------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS approval_steps (
+  id INTEGER PRIMARY KEY,
+  approval_id INTEGER NOT NULL REFERENCES approvals(id),
+  seq INTEGER NOT NULL,                    -- 1-based position in the line
+  role_label TEXT NOT NULL,                -- 'Officer', 'Unit Manager', 'Senior Manager'
+  assignee_id INTEGER REFERENCES users(id),-- NULL = anyone holding role_label
+  status TEXT NOT NULL DEFAULT 'WAITING'
+    CHECK (status IN ('WAITING','CURRENT','APPROVED','REJECTED','RETURNED')),
+  decided_by INTEGER REFERENCES users(id),
+  decided_at TEXT, comment TEXT,
+  UNIQUE (approval_id, seq));
+
+CREATE INDEX IF NOT EXISTS idx_steps_approval ON approval_steps(approval_id, seq);
 
 -- BR-05 / BR-12: qa_logs is both the audit record and the user history view
 CREATE TABLE IF NOT EXISTS qa_logs (
@@ -211,10 +273,41 @@ function migrate(db) {
     `ALTER TABLE approvals ADD COLUMN assigned_to TEXT`,
     // Chat grouping (see conversations above).
     `ALTER TABLE qa_logs ADD COLUMN conversation_id INTEGER`,
+    // PPCBank Groupware circular metadata, from the real POU-019/0826 sample:
+    // the bank's own document number, its distribution list, and the document
+    // it references. See src/chunk.js circularHeader().
+    `ALTER TABLE documents ADD COLUMN bank_doc_no TEXT`,
+    `ALTER TABLE revisions ADD COLUMN distribution TEXT`,
+    `ALTER TABLE revisions ADD COLUMN reference_no TEXT`,
+    // A circular carries its user guide as a separate file (152 pages in the
+    // sample). Attachments belong to the revision that issued them.
+    `ALTER TABLE revisions ADD COLUMN attachment_refs TEXT NOT NULL DEFAULT '[]'`,
+    /* Superseded by departments.branch_id: the org chart is now
+     * BRANCH > DEPARTMENT > EMPLOYEE and a person's branch is derived from
+     * their department. The column is left in place on an existing database
+     * because audit rows already written reference the value it held, and BR-05
+     * says history is never rewritten — but nothing reads it any more. */
+    `ALTER TABLE users ADD COLUMN branch_id INTEGER REFERENCES branches(id)`,
+    // Deactivating beats deleting: audit rows and document ownership reference
+    // these rows forever (BR-05), so they are retired, not removed.
+    `ALTER TABLE departments ADD COLUMN active INTEGER NOT NULL DEFAULT 1`,
+    // The parent branch. See the departments DDL above for why it is not
+    // declared NOT NULL.
+    `ALTER TABLE departments ADD COLUMN branch_id INTEGER REFERENCES branches(id)`,
   ];
   for (const sql of adds) {
     try { db.exec(sql); } catch { /* column already present */ }
   }
+
+  /* Backfill: every department that predates the parent-branch column belongs
+   * to head office, which is what it meant when departments were a bank-wide
+   * axis. Done here rather than in the seed so an existing data/policy.db is
+   * consistent without a reseed. */
+  try {
+    const ho = db.prepare(
+      `SELECT id FROM branches WHERE kind = 'HEAD_OFFICE' ORDER BY code LIMIT 1`).get();
+    if (ho) db.prepare('UPDATE departments SET branch_id = ? WHERE branch_id IS NULL').run(ho.id);
+  } catch { /* branches table not created yet on a first run; the seed handles it */ }
 }
 
 export function closeDb() { if (_db) { _db.close(); _db = null; } }

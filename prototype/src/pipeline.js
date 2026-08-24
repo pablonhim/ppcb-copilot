@@ -71,7 +71,7 @@ async function processJob(jobId) {
   if (!job) return;
   const rev = one(
     `SELECT r.*, d.doc_code, d.title, d.language AS declared_language, d.dept_id, d.doc_type_id,
-            dep.name AS dept_name, dt.name AS doc_type_name
+            dep.name AS dept_name, dt.name AS doc_type_name, dt.code AS doc_type_code
        FROM revisions r JOIN documents d ON d.id = r.document_id
        JOIN departments dep ON dep.id = d.dept_id JOIN doc_types dt ON dt.id = d.doc_type_id
       WHERE r.id = ?`, job.revision_id);
@@ -109,13 +109,23 @@ async function processJob(jobId) {
   setStage(jobId, 'CHUNKING', lv3.length, lv3.length || 1);
   await sleep(config.pipeline.tickMs);
 
-  // quality flag (b): clause-pattern coverage
-  if (struct.coverage < config.pipeline.clauseCoverageFloor) {
+  /* quality flag (b): clause-pattern coverage.
+   *
+   * The floor is PER DOCUMENT TYPE. 0.80 is right for a policy, where almost
+   * every sentence sits inside an Article. It is wrong for a circular: the real
+   * PPCBank sample POU-019/0826 opens with a salutation and two paragraphs of
+   * preamble and closes with a signature block, all of it legitimately outside
+   * any numbered section. It scores 0.71 — correctly structured, and it would
+   * have been sent to the review queue on every issue. */
+  const docTypeCode = rev.doc_type_code;
+  const floor = config.pipeline.coverageFloorByType[docTypeCode] ?? config.pipeline.clauseCoverageFloor;
+  if (struct.coverage < floor) {
     flags.push({ type: 'CLAUSE_COVERAGE_LOW', coverage: Number(struct.coverage.toFixed(2)),
-      detail: 'Text could not be mapped to an Article N structure; check the source formatting.' });
+      floor,
+      detail: `Text could not be mapped to a clause structure (${docTypeCode || 'unknown'} floor ${floor}); check the source formatting.` });
   }
   // quality flag (c): anomalous chunks
-  const anomalies = anomalousChunks(lv3);
+  const anomalies = anomalousChunks(lv3, { docTypeCode });
   if (anomalies.length) flags.push({ type: 'ANOMALOUS_CHUNKS', count: anomalies.length, detail: anomalies.slice(0, 25) });
   // quality flag (d): declared vs detected language
   const declared = (rev.declared_language || 'en').split(',').map((s) => s.trim());

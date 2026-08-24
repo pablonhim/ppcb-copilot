@@ -1,0 +1,306 @@
+/**
+ * The admin workspace shell: sidebar, topbar, screen dispatch.
+ *
+ * Screens are state, not URL routes — deliberately, and the same as the
+ * dependency-free client. Adding a router would change browser-back behaviour
+ * on an internal tool that has none today, and would be a behaviour change
+ * dressed up as a migration. The trade-off is that a screen is not
+ * deep-linkable; the ⌘K palette covers navigation instead.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { Api } from '../api';
+import type { Principal } from '../types';
+import { Login } from '../shell/Login';
+import { can, useSession } from '../shell/useSession';
+import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
+import { ToastHost, toast } from '../ui/Toasts';
+import { CommandPalette } from './CommandPalette';
+import { AskScreen } from './screens/Ask';
+import { LibraryScreen } from './screens/Library';
+import { DocumentScreen } from './screens/DocumentDetail';
+import { AccessScreen } from './screens/Access';
+import { UploadScreen } from './screens/Upload';
+import { ApprovalsScreen } from './screens/Approvals';
+import { DashboardScreen } from './screens/Dashboard';
+import { AuditScreen } from './screens/Audit';
+import { SettingsScreen } from './screens/Settings';
+import { ProfileScreen } from './screens/Profile';
+
+export type ScreenKey =
+  | 'ask' | 'lib' | 'det' | 'acc' | 'upl' | 'apr' | 'adm' | 'aud' | 'set' | 'prof';
+
+/** Screen key -> [crumb, title], exactly the mockup's `meta` map. */
+const META: Record<ScreenKey, [string, string]> = {
+  ask: ['WORKSPACE / ASK', 'Ask about internal policies'],
+  lib: ['WORKSPACE / DOCUMENT LIBRARY', 'Document Library'],
+  acc: ['DOCUMENT LIBRARY / ACCESS CONTROL', 'Search Access'],
+  upl: ['DOCUMENT LIBRARY / UPLOAD', 'Upload Document'],
+  det: ['DOCUMENT LIBRARY / DETAIL', 'Document Detail'],
+  apr: ['ADMINISTRATION / APPROVALS', 'Approvals — Pending Revisions'],
+  adm: ['ADMINISTRATION / DASHBOARD', 'Admin Dashboard'],
+  aud: ['ADMINISTRATION / AUDIT LOGS', 'Audit Logs — Append-Only Record'],
+  set: ['ADMINISTRATION / SETTINGS', 'Settings'],
+  prof: ['WORKSPACE / MY PROFILE', 'My Profile'],
+};
+
+// `det`, `acc` and `upl` are reached only from another screen, never from the
+// sidebar, so they are absent from `menu` and from the sidebar's visibility set
+// by design. The server is the one that refuses a screen you may not reach
+// (§8.0(4)); the sidebar only decides what is worth offering.
+
+/** Menu key from the API -> screen key. */
+const SCREEN_OF: Record<string, ScreenKey> = {
+  ask: 'ask', library: 'lib', approvals: 'apr', admin: 'adm',
+  audit: 'aud', settings: 'set', profile: 'prof',
+};
+
+const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
+/** Where the Back control returns to, and what it should say. */
+export interface ReturnTo { screen: ScreenKey; label: string }
+
+export interface Nav {
+  go: (screen: ScreenKey) => void;
+  openDocument: (documentId: number, o?: { clauseNo?: string | null; question?: string | null; from?: ReturnTo }) => void;
+  openAccess: (documentId: number, from?: ReturnTo) => void;
+  newRevision: (documentId: number) => void;
+  openApproval: (revisionId: number) => void;
+  returnTo: ReturnTo | null;
+  back: () => void;
+}
+
+export function AdminApp() {
+  const s = useSession();
+  const [screen, setScreen] = useState<ScreenKey>('ask');
+  const [docId, setDocId] = useState<number | null>(null);
+  const [revId, setRevId] = useState<number | null>(null);
+  const [focus, setFocus] = useState<{ clauseNo: string | null; question: string | null }>(
+    { clauseNo: null, question: null });
+  const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
+  const [theme, setTheme] = useState(readTheme());
+  const [cmdk, setCmdk] = useState(false);
+  const [docsIndexed, setDocsIndexed] = useState(0);
+  const [pending, setPending] = useState(0);
+  const [includeOld, setIncludeOld] = useState(false);
+
+  useEffect(() => onThemeChange(setTheme), []);
+
+  // Land on the screen this role's landing page names.
+  useEffect(() => {
+    if (s.user) setScreen(SCREEN_OF[s.user.landing] ?? 'ask');
+  }, [s.user]);
+
+  const loadCounts = useCallback(async (user: Principal) => {
+    try {
+      const d = await Api.dashboard();
+      setDocsIndexed(d.documents ?? 0);
+    } catch { /* a reduced dashboard is a 403 for some roles; the badge is cosmetic */ }
+    if (can(user, 'APPROVAL.QUEUE.VIEW')) {
+      try { setPending((await Api.approvals()).length); } catch { setPending(0); }
+    }
+  }, []);
+
+  useEffect(() => { if (s.user) void loadCounts(s.user); }, [s.user, loadCounts]);
+
+  // ⌘K / Ctrl+K anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdk((v) => !v);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const go = useCallback((next: ScreenKey) => {
+    setScreen(next);
+    setDocId(null);
+    setRevId(null);
+    setReturnTo(null);
+    setFocus({ clauseNo: null, question: null });
+  }, []);
+
+  const openDocument = useCallback((id: number, o?: {
+    clauseNo?: string | null; question?: string | null; from?: ReturnTo;
+  }) => {
+    setDocId(id);
+    setFocus({ clauseNo: o?.clauseNo ?? null, question: o?.question ?? null });
+    setReturnTo(o?.from ?? { screen, label: screen === 'ask' ? '← Back to answer' : '← Back' });
+    setScreen('det');
+  }, [screen]);
+
+  const openAccess = useCallback((id: number, from?: ReturnTo) => {
+    setDocId(id);
+    setReturnTo(from ?? { screen: 'det', label: '← Back to document' });
+    setScreen('acc');
+  }, []);
+
+  const newRevision = useCallback((id: number) => {
+    setDocId(id);
+    setReturnTo({ screen: 'det', label: '← Back to document' });
+    setScreen('upl');
+  }, []);
+
+  const openApproval = useCallback((id: number) => { setRevId(id); setScreen('apr'); }, []);
+
+  const back = useCallback(() => {
+    const to = returnTo?.screen ?? 'lib';
+    // The Ask thread and the document detail both keep their own docId; every
+    // other destination is a fresh start.
+    if (to !== 'ask' && to !== 'det') setDocId(null);
+    setRevId(null);
+    setReturnTo(null);
+    setScreen(to);
+  }, [returnTo]);
+
+  const nav: Nav = { go, openDocument, openAccess, newRevision, openApproval, returnTo, back };
+
+  if (!s.ready) {
+    return <div className="loginwrap"><div className="loginbox"><div className="tag">LOADING…</div></div></div>;
+  }
+  if (!s.user) return <Login variant="admin" onSignedIn={() => void s.refresh()} />;
+
+  const visible = new Set(s.menu.map((m) => SCREEN_OF[m.key]).filter(Boolean) as ScreenKey[]);
+  const [crumb, title] = META[screen];
+
+  const item = (key: ScreenKey, icon: string, label: string, pill?: { text: string; gold?: boolean }) => {
+    if (!visible.has(key)) return null;
+    return (
+      <a data-s={key} className={screen === key ? 'active' : ''} key={key}
+        onClick={() => go(key)}
+        onKeyDown={(e) => { if (e.key === 'Enter') go(key); }}
+        tabIndex={0} role="link">
+        <span className="ic">{icon}</span> {label}
+        {pill ? <span className="pill" {...(pill.gold ? { style: { background: 'var(--brass)' } } : {})}>{pill.text}</span> : null}
+      </a>
+    );
+  };
+
+  const adminItems = [
+    item('apr', '✔', 'Approvals', pending ? { text: String(pending), gold: true } : undefined),
+    item('adm', '📊', 'Admin Dashboard'),
+    item('aud', '🛡', 'Audit Logs'),
+    item('set', '⚙', 'Settings'),
+  ].filter(Boolean);
+
+  return (
+    <>
+      <div className="app">
+        <aside className="sidebar">
+          <div className="logo">
+            <div className="sys">PPCBank<br />Policy Search</div>
+            <div className="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
+          </div>
+          <nav className="nav">
+            <div className="grp">WORKSPACE</div>
+            {item('ask', '🔍', 'Ask', { text: 'RAG' })}
+            {item('lib', '📚', 'Document Library')}
+            {adminItems.length ? <div className="grp" key="g2">ADMINISTRATION</div> : null}
+            {adminItems}
+            <div className="grp">ACCOUNT</div>
+            {item('prof', '👤', 'My Profile')}
+            <a id="toChat" tabIndex={0} role="link"
+              title="The staff-facing chat client — ask and read sources, no administration."
+              onClick={() => { window.location.href = '/chat'; }}>
+              <span className="ic">💬</span> Policy Assistant (chat)
+            </a>
+            <a id="signout" tabIndex={0} role="link" onClick={() => { void s.signOut(); }}>
+              <span className="ic">⏏</span> Sign out
+            </a>
+          </nav>
+          <div className="userbox">
+            <div className="av">{initials(s.user.full_name)}</div>
+            <div>
+              <div className="nm">{s.user.full_name}</div>
+              <div className="rl">
+                {s.user.roles.join(' + ').replace(/_/g, ' ')} · {s.user.departments.map((d) => d.code).join(',')}
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <div className="main">
+          <div className="topbar">
+            <div>
+              <div className="crumb" id="crumb">{crumb}</div>
+              <h2 id="ttl">{title}</h2>
+            </div>
+            <div className="right">
+              <span className="badge ok">{docsIndexed} DOCS INDEXED</span>
+              {can(s.user, 'ASK.OLDVERSIONS') ? (
+                <span
+                  className={`badge tog${includeOld ? ' on' : ''}`}
+                  id="togOld"
+                  role="button"
+                  tabIndex={0}
+                  title={includeOld
+                    ? 'ON — superseded clauses may be cited, each labelled [OLD — superseded date] with the revision that replaced it (BR-10).'
+                    : 'OFF — only current revisions answer. Superseded matches appear in a separate collapsed list. Turn on for historical or audit questions.'}
+                  onClick={() => setIncludeOld((v) => !v)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIncludeOld((v) => !v); } }}
+                >
+                  ⏱ INCLUDE OLD VERSIONS: {includeOld ? 'ON' : 'OFF'}
+                </span>
+              ) : null}
+              <span className="badge conf">CONFIDENTIAL</span>
+              <button className="badge" id="cmdkbtn" title="Jump to a screen or document (⌘K / Ctrl+K)"
+                style={{ cursor: 'pointer', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-mute)' }}
+                onClick={() => setCmdk(true)}>⌘K</button>
+              <button className="themebtn" id="themebtn" title={themeTitle(theme)}
+                onClick={() => { const t = cycleTheme(); toast('Appearance', themeTitle(t)); }}>
+                {themeIcon(theme)}
+              </button>
+            </div>
+          </div>
+
+          <div className={`content${screen === 'ask' ? ' chat' : ''}`} id="content">
+            <section className="screen on" id="scr">
+              {screen === 'ask' ? (
+                <AskScreen user={s.user} nav={nav} includeOld={includeOld}
+                  onIncludeOldOff={() => setIncludeOld(false)} />
+              ) : null}
+              {screen === 'lib' ? <LibraryScreen user={s.user} nav={nav} /> : null}
+              {screen === 'det' && docId ? (
+                <DocumentScreen
+                  documentId={docId}
+                  focusClause={focus.clauseNo}
+                  focusQuestion={focus.question}
+                  user={s.user}
+                  nav={nav}
+                />
+              ) : null}
+              {screen === 'acc' && docId ? <AccessScreen documentId={docId} nav={nav} /> : null}
+              {screen === 'upl' ? <UploadScreen user={s.user} nav={nav} documentId={docId} /> : null}
+              {screen === 'apr' ? (
+                <ApprovalsScreen
+                  user={s.user}
+                  nav={nav}
+                  revisionId={revId}
+                  onPendingChange={setPending}
+                />
+              ) : null}
+              {screen === 'adm' ? <DashboardScreen user={s.user} /> : null}
+              {screen === 'aud' ? <AuditScreen /> : null}
+              {screen === 'set' ? <SettingsScreen /> : null}
+              {screen === 'prof' ? <ProfileScreen user={s.user} build={s.build} provider={s.provider} /> : null}
+            </section>
+          </div>
+        </div>
+      </div>
+
+      {cmdk ? (
+        <CommandPalette
+          visible={[...visible] as ScreenKey[]}
+          meta={META}
+          onClose={() => setCmdk(false)}
+          onGo={(k) => { setCmdk(false); go(k); }}
+          onOpenDocument={(id) => { setCmdk(false); openDocument(id, { from: { screen: 'lib', label: '← Back to Library' } }); }}
+        />
+      ) : null}
+
+      <ToastHost />
+    </>
+  );
+}

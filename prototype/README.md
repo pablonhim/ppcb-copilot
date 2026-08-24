@@ -11,29 +11,69 @@ Korea/Japan/China desks), sourced in `../PPCBank_Client_Profile.md`. **The claus
 text is generated specimen material, not PPCBank policy** — every document says
 so in its own text and carries a SPECIMEN badge in both UIs. See §4.
 
-**Zero runtime dependencies.** No `npm install`, no Docker, no Postgres, no GPU,
-no API key. It uses Node's built-in SQLite and pure-JS retrieval.
+**The server has zero runtime dependencies.** No Docker, no Postgres, no GPU, no
+API key. It uses Node's built-in SQLite and pure-JS retrieval.
 
 ```bash
 cd prototype
-node src/seed.js --reset     # build the demo bank — 175 documents, users, history (~40s)
+node src/seed.js --reset     # build the demo bank — 176 documents, users, history (~40s)
 node server.js               # http://localhost:4000
-node test/smoke.js           # 186 acceptance tests
+node test/smoke.js           # 324 acceptance tests
+npm test                     # the above, plus the shared-stylesheet class check
 ```
 
 Requires Node 22.5+ (built-in `node:sqlite`). Verified on Node 24.15 / Windows 11.
 
-**Two front ends over one API:**
+### Two front ends over one API
+
+Both clients render **the same approved mockup** and talk to the same API.
 
 | URL | UI | For |
 |---|---|---|
 | `/` | **Admin workspace** — library, upload, approvals, dashboard, audit, settings | Doc Managers, Approval Managers, Auditors, Super Admin |
 | `/chat` | **Policy Assistant** — a chat client: ask, cite, read sources | Staff. In production this is what most of the bank gets |
 
-Both share the session, the API and every server-side guarantee. The chat client
+They share the session, the API and every server-side guarantee. The chat client
 exposes only the staff surface (`ASK.*`, `DOC.VIEW`/`DOC.DOWNLOAD`) — it has no
 document-management or administration screens at all, and the permission keys are
 still checked on every request regardless of which client calls.
+
+### Two implementations of those front ends, and why both are kept
+
+| Client | Stack | Served at | Needs |
+|---|---|---|---|
+| **React** | Vite 7 + React 19 + TypeScript 5.9, strict | `/` and `/chat` | one `npm install && npm run build` in `web/` |
+| **Dependency-free** | one `.js` file per client, no build step | `/legacy` and `/legacy/chat` | nothing |
+
+```bash
+cd web
+npm install
+npm run build            # runs tsc --noEmit first, then vite build
+cd .. && node server.js  # serves web/dist at / and /chat
+npm run dev              # optional: Vite dev server on :5173, /api proxied to :4000
+```
+
+**The server picks whichever exists.** If `web/dist/` is absent, the
+dependency-free client holds `/` and `/chat` and `node server.js` still works with
+no toolchain at all. That is the point of keeping it: it is the fallback that
+needs nothing, and the regression suites drive it.
+
+**The design system is not duplicated.** `theme.css`, `styles.css` and `chat.css`
+stay canonical in `public/` and are imported by the React entries, so the two
+clients cannot drift — the approved mockup is the source of truth for both.
+
+**What TypeScript is here for.** This project had already produced three bugs of
+one kind: a field name that did not match the API (`rule_type = 'DEPARTMENT'`
+where the column holds `'DEPT'` — a silent zero for all 19 departments, no error).
+`web/src/types.ts` states every payload the API returns, and the build fails when
+the client disagrees with it. During the migration that mechanism immediately
+caught five more: `/dashboard` has no `queue` (that is `/jobs`), `/history` has no
+`citations` array (only a count), `/audit` returns category **keys** not objects,
+`/conversations/:id` returns `{conversation, messages}` not `{id, title, turns}`,
+and a `Citation` carries `excerpt`, not `text`. Each of those would have been a
+blank panel or a runtime crash. The types are written against **live responses**,
+not guesses — a type that lies is worse than no type, and the first draft of the
+dashboard type proved it by crashing the screen on render.
 
 ---
 
@@ -101,16 +141,20 @@ library, and different answers** — that is the point of the demo.
 |---|---|---|
 | Epic C, §10.3 | LV1 doc → LV2 chapter → LV3 clause narrowing; hybrid vector + BM25; rerank; ≤5 clauses | `src/retrieval.js`, `src/bm25.js` |
 | BR-01, AC-05 | Citation enforcement **in code**, not in the prompt — model refs are validated against retrieved clauses, unmatched refs are dropped, no citation ⇒ refusal | `src/answer.js` |
-| BR-03 | Clause-preserving chunking on `Article N` / `មាត្រា` / `제N조`; oversized clauses split with the number inherited by every part | `src/chunk.js` |
+| BR-03 | Clause-preserving chunking on `Article N` / `មាត្រា` / `제N조` (the Korean form matched nothing until the supplied samples exposed it) / Roman-numeral `I.`–`X.`; oversized clauses split with the number inherited by every part | `src/chunk.js` |
 | BR-04/04a/04b/04c, §9.1 | Union access rules (all-staff / dept / role / user), enforced as a **pre-filter before retrieval**; restricted docs 404 rather than "no access" | `src/retrieval.js`, `src/lifecycle.js` |
 | BR-08/09/10, AC-08 | Dual index: `index_kind` ACTIVE vs ARCHIVE. Superseded clauses **leave** the active index, so they cannot outrank current content | `src/lifecycle.js` |
 | BR-11 | Permanent `doc_code`, monotonic MAJOR.MINOR, full lifecycle, **one ACTIVE per doc_code** verified inside the publish transaction | `src/lifecycle.js` |
 | BR-12, EC-16/17 | Auto-saved per-user history, searchable, own-only, undeletable, with SOURCE REVISED SINCE detection | `src/answer.js` |
 | BR-13/13a/13b | Optional-but-binding gate; type-forced approval; self-approval blocked in code **and** by a DB `CHECK (decided_by <> submitted_by)`; reject needs a comment | `src/lifecycle.js`, `src/db.js` |
+| BR-13 **line** | Sequential multi-step approval from the real sample POU-019/0826: five signatures, only the CURRENT step may act, only the LAST publishes, and `RETURN` (PPCBank 05:Cancel to modify) keeps the index and the signatures while `REJECT` (04) discards them | `src/lifecycle.js` |
+| BR-03 **circulars** | Roman-numeral sections (`I.`–`X.`) chunked as clauses, Groupware header block read as metadata, per-document-type coverage floor — the supplied sample went from **0 clauses / 0.00 coverage** to **8 sections / 0.71** | `src/chunk.js`, `src/pipeline.js` |
 | §10.4 | Full job state machine, weighted honest progress, four quality-flag families, stale-heartbeat monitor, retry ≤3, verify-before-green, badge precedence | `src/pipeline.js` |
 | §10.5 | Status is computed and has **no setter** anywhere in the API; review screen resolves causes and the system flips the badge | `src/pipeline.js` |
 | §10.6 | Semantic cache with all four walls: permission scope, transactional invalidation, borderline ⇒ miss, 30-day TTL | `src/cache.js` |
 | §9.0 | All 26 permission keys, 5 roles, union across roles, dept scoping, enforced on **every** route | `src/rbac.js`, `src/api.js` |
+| §9.0 **admin** | Add / update users, role assignment, role→permission-key editing, departments and branches. Guards: no self-lockout, no removing the last Super Admin, SUPER_ADMIN keys immutable, retire-never-delete while referenced, approver-on-an-open-line protected, server-side validation, and every change audit-logged with before/after in the same transaction | `src/admin.js` |
+| §9.0 **org chart** | A strict tree — **BRANCH → DEPARTMENT → EMPLOYEE**. A department is created *under* a branch; a person's branch is **derived** from their department and cannot be set on them. Guards: a department must name its branch, a closed branch cannot take one, a person's departments may not span two branches, moving a department moves its members, and a branch with departments can be neither closed nor deleted | `src/admin.js`, `src/rbac.js`, `src/db.js` |
 | BR-05, Wall 7 | Append-only audit — SQLite triggers reject UPDATE/DELETE for everyone incl. Super Admin; watermarked exports | `src/db.js`, `src/audit.js` |
 | §8.1 | Menus rendered from permission keys — hidden, not disabled | `src/api.js` (`menuFor`) |
 | Mockup | UI follows `../policy_search_system_mockup.html`: its `<style>` block is the base stylesheet **verbatim**, and every screen renders live data into its class structure | `public/styles.css`, `public/app.js` |
@@ -121,7 +165,7 @@ library, and different answers** — that is the point of the demo.
 | Formats | `.txt`, `.md`, **`.docx`** (built-in ZIP reader), `.pdf` (text-operator extractor) | `src/parse.js` |
 | B2, §9.0 | **OPEN FILE opens a viewer popup in the app**, not a new browser tab: `ORIGINAL` frames the real file (PDF), `TEXT` shows the text the index extracted with the asked terms highlighted. A *view-in-app-only* document has no download but still opens in `TEXT` | `src/api.js` (`/documents/:id/text`), `public/app.js`, `public/chat.js` |
 
-`node test/smoke.js` proves each of these: **186 assertions, 0 failures**, every
+`node test/smoke.js` proves each of these: **324 assertions, 0 failures**, every
 test named after the rule it verifies.
 
 (The count moves by one or two between corpus revisions: two of the sections
@@ -162,6 +206,69 @@ ones (so the cost chart has as many bars as there are days of data, not six), an
 the mockup's unwired "Filter ▾" button is not shipped — this build has no dead
 controls.
 
+**The React client renders the same markup.** `web/src/**` emits the mockup's own
+class names, and it imports `public/theme.css` / `styles.css` / `chat.css` rather
+than copying them, so a drift in one client shows up as a broken layout instead of
+a subtly different one. Three differences from the dependency-free client are
+intentional:
+
+- **Screens are state, not URL routes** (`web/src/admin/AdminApp.tsx`) — parity
+  with the existing client. Adding a router would change browser-back behaviour on
+  an internal tool that has none today, which is a behaviour change dressed up as
+  a migration. The cost is that a screen is not deep-linkable; ⌘K covers
+  navigation.
+- **Adding an access target opens a real picker**, not `window.prompt()` asking for
+  a list number. The prompt was a shortcut in a dependency-free file, not a design
+  decision worth carrying over.
+- **`--mono` and `.sectionlbl`** were added to the shared stylesheet, because the
+  mono stack and the small brass sub-section label were repeated inline in dozens
+  of places and a React style object cannot hold a literal in step with the rest.
+
+---
+
+## 3b. The org chart is a tree: branch → department → employee
+
+A **department belongs to exactly one branch**, and an **employee belongs to a
+department**. A person's branch is therefore *derived* — it is not a field on the
+user, and no screen offers one. `Settings → Branches & Departments` is where the
+whole chart is edited; the departments table is grouped under its branch, so the
+table has the shape of the chart.
+
+**Why derived rather than stored.** The two together would be two answers to one
+question. The demo data made that concrete before the change: `sokha` was
+recorded at Chroy Changvar Branch while belonging to head-office Credit, so
+"which branch is Sokha in" had two defensible answers and no way to choose. With
+one place recording it, that state cannot be entered at all.
+
+Five guards keep the derivation well defined, each refusing with a sentence that
+says what to do instead:
+
+| Attempt | Refusal |
+|---|---|
+| Create a department with no branch | *a department sits under a branch — choose the branch to create it under* |
+| Create one under a **closed** branch | *0125 Kampot Branch is closed — reopen it, or pick an open branch* |
+| Set a branch on a **person** | *a branch is not set on a person — it comes from their department* |
+| Give somebody departments in **two** branches | *these departments belong to different branches — T4581 is under 0133…, BRN is under 0100…* |
+| Close or delete a branch that still has departments | *…still has 1 active department(s) — retire or move them first, because closing the branch would leave their members with no location* |
+
+Moving a department to another branch is allowed, and **moves its members with
+it** — the save reports how many, because that is the part an admin would
+otherwise discover afterwards.
+
+Two names, two rules: a department **name** is unique *within* a branch (two
+branches may each run a "Credit" desk), while its **code** stays unique
+*bank-wide*, because the code is the middle segment of every `doc_code` the
+department issues and those are permanent (BR-11).
+
+> **What this leaves open — Q19.** All nineteen seeded departments are head-office
+> functions (Compliance, HR, Credit, Card Business…), which is what they describe:
+> an AML policy is issued by head-office Compliance, not by a branch. Under a
+> strict tree that leaves the eleven city and provincial branches with **no
+> departments and therefore no staff**. Staffing one means first creating a
+> department under it. Whether PPCBank runs branch-level units, or posts
+> head-office staff to branches, is spec open point **Q19** — the bank has to tell
+> us, and until it does the prototype refuses to guess.
+
 ## 4. Honest limitations — read this before demoing to the bank
 
 The prototype is faithful about *architecture and rules*. Three components are
@@ -189,7 +296,7 @@ specific observed failure — but it cannot resolve semantics.
 walkthrough runnable end to end. A real PDF with no text layer and no OCR engine
 raises `OCR_REQUIRED` and **fails honestly** rather than inventing text.
 
-### The corpus: 175 documents, built on PPCBank's real product taxonomy
+### The corpus: 176 documents, built on PPCBank's real product taxonomy
 
 `node src/make-corpus.js` generates **167 synthetic documents** across **19
 departments** and four document types, which the seed ingests alongside the 8
@@ -235,7 +342,7 @@ so the one-line SPECIMEN notice does not push any clean document over the gate.
 
 ### Cost per answer: capped, not flat
 
-Measured over all 32 golden questions (offline provider, 175 documents):
+Measured over all 32 golden questions (offline provider, 176 documents):
 
 | | |
 |---|---|
@@ -264,7 +371,7 @@ RAG has no ceiling at all.
 
 ### Measured accuracy — and a correction to what an earlier revision claimed
 
-The golden set scores **62.5% (20/32)** on the 175-document library, **0
+The golden set scores **62.5% (20/32)** on the 176-document library, **0
 fabricated citations**, 2.69 clauses per answer → verdict **NO-GO** against the
 AC-01 target of 90%.
 
@@ -314,7 +421,7 @@ clause selection within a correctly chosen document.
 
 Three further honest caveats on that 62.5%:
 
-- **At 175 documents some questions legitimately have more than one correct
+- **At 176 documents some questions legitimately have more than one correct
   source.** "What is the outward remittance cut-off time?" is answered by both the
   hero FX Remittance Guideline and the generated Foreign Exchange Policy; "what
   approval is needed for an SME 700 facility?" is answered by both the SME 700 /
@@ -461,11 +568,34 @@ prototype/
     eval.js              golden-set runner, GO/NO-GO (D2)
     audit.js             append-only writes + watermarked export
     api.js               every route guarded by one permission key
+    admin.js             user/role/branch/department CRUD + no-self-lockout guards
+    hash.js              scrypt password hashing, constant-time verify
     seed.js              the demo bank
+    make-corpus.js       generates the 176-document PPCBank specimen library
     make-samples.js      generates the .docx and the scanned PDF
   samples/               7 policy documents (+2 generated binaries)
-  public/                UI (mockup design tokens)
-  test/smoke.js          100 acceptance tests
+  public/                the dependency-free client + the SHARED design system
+    theme.css            semantic tokens, dark mode  ← imported by BOTH clients
+    styles.css           the mockup's stylesheet     ← imported by BOTH clients
+    chat.css             the chat client's sheet      ← imported by BOTH clients
+    app.js, chat.js      the dependency-free clients (served at /legacy)
+  web/                   the React client (served at / and /chat once built)
+    index.html           admin entry          chat.html   staff-chat entry
+    vite.config.ts       two entries, /api proxy, ../public allowed for the CSS
+    src/
+      types.ts           every API payload, written against live responses
+      api.ts             the one place this app talks to the server
+      shell/             session, theme, login
+      ui/                Modal + FormModal, Toasts, FileViewer, Highlight, useAsync
+      chat/              the staff Policy Assistant
+      admin/             shell + ⌘K palette
+        screens/         Ask, Library, DocumentDetail, Access, Upload,
+                         Approvals, Dashboard, Audit, Settings, Profile
+        screens/panes/   the four Settings detail panes (Users, Departments,
+                         Doctypes, Llm) with the administration CRUD
+    dist/                build output — absent is fine, see the top of this file
+  test/smoke.js          324 acceptance tests
+  test/classnames.mjs    every React class must exist in the SHARED stylesheets
   data/                  created at runtime (SQLite + uploads)
 ```
 

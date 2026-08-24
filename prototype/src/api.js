@@ -15,21 +15,17 @@ import * as answerSvc from './answer.js';
 import * as evalSvc from './eval.js';
 import { scopeChips, permittedDocumentIds } from './retrieval.js';
 import { providerName } from './llm.js';
+import { verifyHash } from './hash.js';
+import * as admin from './admin.js';
 
 // ---------------------------------------------------------------- auth
-const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
-export const makeHash = (pw) => { const s = crypto.randomBytes(16).toString('hex'); return `${s}:${hash(pw, s)}`; };
-const verify = (pw, stored) => {
-  const [s, h] = String(stored).split(':');
-  if (!s || !h) return false;
-  const a = Buffer.from(h, 'hex');
-  const b = Buffer.from(hash(pw, s), 'hex');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-};
+// Hashing lives in ./hash.js so src/admin.js can use it too (api.js imports
+// admin.js, so the dependency cannot run the other way).
+export { makeHash } from './hash.js';
 
 function login(username, password) {
   const u = one('SELECT * FROM users WHERE username = ? AND active = 1', username);
-  if (!u || !verify(password, u.password_hash)) return null;
+  if (!u || !verifyHash(password, u.password_hash)) return null;
   const token = crypto.randomBytes(24).toString('hex');
   run('INSERT INTO sessions (token, user_id) VALUES (?,?)', token, u.id);
   audit({ id: u.id, full_name: u.full_name }, 'AUTH', 'LOGIN', u.username, null);
@@ -216,18 +212,49 @@ function documentDetail(p, id) {
 }
 
 // ---------------------------------------------------------------- upload
-function saveUpload({ filename, contentBase64, samplePath }) {
+export function saveUpload({ filename, contentBase64, samplePath }) {
   if (samplePath) {
     const p = path.resolve(config.samplesDir, path.basename(samplePath));
     if (!fs.existsSync(p)) throw Object.assign(new Error(`sample not found: ${samplePath}`), { status: 400 });
     return p;
   }
   if (!filename || !contentBase64) throw Object.assign(new Error('filename and contentBase64 (or samplePath) required'), { status: 400 });
+
+  /* PPCBank's own upload rules, quoted verbatim from the CBS check dialog in
+   * the user guide it supplied:
+   *   "File size can't be bigger than 50MB!"
+   *   "File name can't contain special characters!"
+   *   "File name length allow only 100 characters!"
+   *   "File can't be uploaded from network drive!"
+   *
+   * Staff are already trained on these, and enforcing the SAME limits here
+   * means a file the bank's own systems accept is a file this one accepts.
+   * Rejecting early with the bank's own wording beats a generic 413 after the
+   * whole payload has been read. (The network-drive rule is client-side by
+   * nature — the server never sees where the bytes came from — so it is
+   * documented rather than enforced.) */
+  const base = path.basename(filename);
+  if (base.length > config.upload.maxFilenameChars) {
+    throw Object.assign(new Error(
+      `file name is ${base.length} characters — the limit is ${config.upload.maxFilenameChars}`), { status: 400 });
+  }
+  if (/[^\w.\- ()]/.test(base)) {
+    throw Object.assign(new Error(
+      'file name contains special characters — use letters, digits, spaces, dot, hyphen, underscore and brackets only'),
+    { status: 400 });
+  }
+  const bytes = Buffer.from(contentBase64, 'base64');
+  if (bytes.length > config.upload.maxBytes) {
+    throw Object.assign(new Error(
+      `file is ${(bytes.length / 1048576).toFixed(1)} MB — the limit is ${config.upload.maxBytes / 1048576} MB`),
+    { status: 413 });
+  }
+
   const dir = path.join(ROOT, 'data', 'uploads');
   fs.mkdirSync(dir, { recursive: true });
-  const safe = `${Date.now()}_${path.basename(filename).replace(/[^\w.\-]/g, '_')}`;
+  const safe = `${Date.now()}_${base.replace(/[^\w.\-]/g, '_')}`;
   const dest = path.join(dir, safe);
-  fs.writeFileSync(dest, Buffer.from(contentBase64, 'base64'));
+  fs.writeFileSync(dest, bytes);
   return dest;
 }
 
@@ -341,7 +368,10 @@ export async function handleApi(req, res, url, body) {
   if (seg[0] === 'access-targets' && method === 'GET') {
     require_(p, 'DOC.ACCESS.VIEW');
     return json(res, 200, {
-      departments: all('SELECT id, code, name FROM departments ORDER BY name'),
+      departments: all(
+        `SELECT d.id, d.code, d.name, b.code AS branch_code, b.name AS branch_name
+           FROM departments d LEFT JOIN branches b ON b.id = d.branch_id
+          ORDER BY b.code, d.name`),
       roles: all('SELECT id, key, name FROM roles ORDER BY id'),
       users: all(`SELECT u.id, u.username, u.full_name,
                          (SELECT GROUP_CONCAT(d.name) FROM user_departments ud
@@ -593,6 +623,22 @@ export async function handleApi(req, res, url, body) {
     require_(p, 'APPROVAL.DECIDE');
     return json(res, 200, lifecycle.decideApproval(Number(seg[1]), body.decision, body.comment, p));
   }
+  // ---- approval LINE (multi-step, from real sample POU-019/0826) ---------
+  // Reading the line is part of seeing the queue; defining it is a management
+  // act, so it needs DOC.REVISE on top.
+  if (seg[0] === 'approvals' && seg[1] && seg[2] === 'line' && method === 'GET') {
+    require_(p, 'APPROVAL.QUEUE.VIEW');
+    const line = lifecycle.approvalLine(Number(seg[1]));
+    return json(res, 200, { line, canDecide: line ? lifecycle.canDecideStep(Number(seg[1]), p) : null });
+  }
+  if (seg[0] === 'approvals' && seg[1] && seg[2] === 'line' && method === 'PUT') {
+    require_(p, 'DOC.REVISE');
+    return json(res, 200, lifecycle.setApprovalLine(Number(seg[1]), body.steps, p));
+  }
+  if (seg[0] === 'approvals' && seg[1] && seg[2] === 'resubmit' && method === 'POST') {
+    require_(p, 'DOC.REVISE');
+    return json(res, 200, lifecycle.resubmitToLine(Number(seg[1]), p));
+  }
 
   // ---- dashboard / cache / eval ----------------------------------------
   if (seg[0] === 'dashboard' && method === 'GET') {
@@ -670,7 +716,7 @@ export async function handleApi(req, res, url, body) {
   }
 
   // ---- settings ---------------------------------------------------------
-  if (seg[0] === 'settings' && method === 'GET') {
+  if (seg[0] === 'settings' && !seg[1] && method === 'GET') {
     require_(p, 'ADMIN.USERS');
     return json(res, 200, {
       users: all(`SELECT u.id, u.username, u.full_name, u.email, u.active,
@@ -683,7 +729,10 @@ export async function handleApi(req, res, url, body) {
                    GROUP BY u.id ORDER BY u.id`),
       roles: Object.entries(ROLE_PERMS).map(([key, perms]) => ({ key, name: ROLE_NAMES[key], permCount: perms.length, perms })),
       permissionKeys: PERMS,
-      departments: all('SELECT * FROM departments ORDER BY code'),
+      departments: all(
+        `SELECT dep.*, b.code AS branch_code, b.name AS branch_name
+           FROM departments dep LEFT JOIN branches b ON b.id = dep.branch_id
+          ORDER BY b.code, dep.name`),
       docTypes: all('SELECT * FROM doc_types ORDER BY code'),
       llm: { provider: providerName(), model: config.llm.model, effort: config.llm.effort,
         fallbacks: config.llm.fallbacks, priceIn: config.llm.priceIn, priceOut: config.llm.priceOut },
@@ -692,6 +741,180 @@ export async function handleApi(req, res, url, body) {
       retrieval: config.retrieval,
     });
   }
+  /* ---- settings detail panes -------------------------------------------
+   * The cards on the Settings screen show a summary; each of these returns the
+   * full table behind one card. Separate from /settings so the aggregates
+   * (document counts per department, per type) are only computed when someone
+   * actually opens the pane. Same permission key — this is all Super Admin. */
+  if (seg[0] === 'settings' && seg[1] && method === 'GET') {
+    require_(p, 'ADMIN.USERS');
+    const pane = seg[1];
+
+    if (pane === 'users') {
+      return json(res, 200, { pane, rows: all(
+        `SELECT u.id, u.username, u.full_name, u.email, u.active,
+                GROUP_CONCAT(DISTINCT r.key) AS role_keys,
+                (SELECT GROUP_CONCAT(dep.code || CASE WHEN ud2.managed THEN '*' ELSE '' END, ' ')
+                   FROM user_departments ud2 JOIN departments dep ON dep.id = ud2.dept_id
+                  WHERE ud2.user_id = u.id)                                        AS dept_codes,
+                (SELECT COUNT(*) FROM qa_logs q WHERE q.user_id = u.id)            AS questions,
+                (SELECT COUNT(*) FROM audit_log a WHERE a.actor_id = u.id)         AS audit_rows,
+                (SELECT MAX(a.created_at) FROM audit_log a
+                  WHERE a.actor_id = u.id AND a.action = 'LOGIN')                  AS last_login
+           FROM users u
+           LEFT JOIN user_roles ur ON ur.user_id = u.id
+           LEFT JOIN roles r ON r.id = ur.role_id
+          GROUP BY u.id ORDER BY u.username`),
+      roles: Object.entries(ROLE_PERMS).map(([key, perms]) =>
+        ({ key, name: ROLE_NAMES[key], permCount: perms.length, perms })) });
+    }
+
+    if (pane === 'departments') {
+      return json(res, 200, { pane, rows: all(
+        `SELECT dep.id, dep.code, dep.name, dep.branch_id,
+                b.code AS branch_code, b.name AS branch_name,
+                (SELECT COUNT(*) FROM documents d WHERE d.dept_id = dep.id)   AS documents,
+                (SELECT COUNT(*) FROM documents d JOIN revisions rv ON rv.document_id = d.id
+                  WHERE d.dept_id = dep.id AND rv.status = 'ACTIVE')          AS active_revisions,
+                (SELECT COUNT(*) FROM user_departments ud WHERE ud.dept_id = dep.id) AS members,
+                (SELECT GROUP_CONCAT(u.full_name, ', ') FROM user_departments ud
+                   JOIN users u ON u.id = ud.user_id
+                  WHERE ud.dept_id = dep.id AND ud.managed = 1)               AS managers,
+                -- rule_type is 'DEPT', not 'DEPARTMENT'. Getting this wrong
+                -- returned a silent zero for every department rather than an
+                -- error, which is exactly how a wrong column name hides.
+                (SELECT COUNT(*) FROM doc_access da
+                  WHERE da.rule_type = 'DEPT' AND da.target_id = dep.id)      AS granted_by_rule
+           FROM departments dep LEFT JOIN branches b ON b.id = dep.branch_id
+          ORDER BY b.code, dep.name`) });
+    }
+
+    if (pane === 'doctypes') {
+      return json(res, 200, { pane, rows: all(
+        `SELECT dt.id, dt.code, dt.name, dt.prefix, dt.forces_approval,
+                (SELECT COUNT(*) FROM documents d WHERE d.doc_type_id = dt.id) AS documents,
+                (SELECT COUNT(*) FROM documents d JOIN revisions rv ON rv.document_id = d.id
+                  WHERE d.doc_type_id = dt.id AND rv.status = 'ACTIVE')        AS active_revisions,
+                (SELECT COUNT(*) FROM documents d JOIN revisions rv ON rv.document_id = d.id
+                  WHERE d.doc_type_id = dt.id AND rv.status = 'PENDING_APPROVAL') AS pending,
+                (SELECT MIN(d.doc_code) FROM documents d WHERE d.doc_type_id = dt.id) AS first_code,
+                (SELECT MAX(d.doc_code) FROM documents d WHERE d.doc_type_id = dt.id) AS last_code
+           FROM doc_types dt ORDER BY dt.code`),
+      // The per-type coverage floor is a real setting the CIR type needs, so
+      // show it here rather than leaving it invisible in config.
+      coverageFloors: { default: config.pipeline.clauseCoverageFloor,
+        ...config.pipeline.coverageFloorByType } });
+    }
+
+    if (pane === 'llm') {
+      // Grouped so the screen can say which knobs are read-only and which
+      // trigger a re-embed of the whole corpus.
+      const embedded = one(`SELECT COUNT(*) c FROM chunks WHERE embedding IS NOT NULL`).c;
+      return json(res, 200, { pane, groups: [
+        { group: 'Answer model', rebuilds: false, rows: [
+          ['Provider', providerName(), 'LLM_PROVIDER', 'offline needs no network and no key'],
+          ['Model', config.llm.model, 'LLM_MODEL', 'the model that writes the answer from retrieved clauses'],
+          ['Reasoning effort', config.llm.effort, 'LLM_EFFORT', 'higher effort costs more per answer'],
+          ['Refusal fallbacks', config.llm.fallbacks ? 'on' : 'off', 'LLM_FALLBACKS',
+            'server-side fallback when the primary model declines'],
+          ['Price in / out per Mtok', `$${config.llm.priceIn} / $${config.llm.priceOut}`, 'LLM_PRICE_IN / _OUT',
+            'used for the cost figures shown with every answer'],
+        ] },
+        { group: 'Embedding', rebuilds: true, rows: [
+          ['Model', 'lexicon-stub (dependency-free)', 'EMBED_MODEL',
+            'CHANGING THIS RE-EMBEDS EVERY CLAUSE and schedules a golden-set re-run'],
+          ['Dimensions', String(config.embedDims), 'EMBED_DIMS', 'vector width stored per chunk'],
+          ['Clauses currently embedded', String(embedded), '—', 'the work a model change would repeat'],
+        ] },
+        { group: 'Retrieval widths (read-only here)', rebuilds: false, rows: [
+          ['LV1 documents', String(config.retrieval.lv1TopDocs), 'LV1_TOP', 'document shortlist width'],
+          ['LV2 chapters', String(config.retrieval.lv2TopChapters), 'LV2_TOP', 'chapter shortlist width'],
+          ['Clauses to the model', String(config.retrieval.finalChunks), 'FINAL_CHUNKS',
+            'the per-answer cost ceiling (C2 / AC-03)'],
+          ['Hybrid blend', `vector ${config.retrieval.vectorWeight} / BM25 ${config.retrieval.bm25Weight}`,
+            'W_VEC / W_BM25', 'how lexical and semantic scores are combined'],
+          ['Refusal threshold', String(config.retrieval.refusalThreshold), 'REFUSAL_THRESHOLD',
+            'below this the system says "no relevant clause" instead of guessing'],
+        ] },
+      ] });
+    }
+    return json(res, 404, { error: `no settings pane "${pane}"` });
+  }
+
+  /* ---- ADMINISTRATION: users, roles, departments, branches ---------------
+   * Every route below is ADMIN.USERS. The rules (no self-lockout, no orphaned
+   * references, validation, audit-before-effect) live in src/admin.js — this is
+   * routing only, so a rule cannot be bypassed by reaching it another way. */
+  if (seg[0] === 'admin' && seg[1] === 'users' && !seg[2] && method === 'GET') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, { users: admin.listUsers(), roles: admin.listRoles(),
+      departments: admin.listDepartments(), branches: admin.listBranches(),
+      permissionKeys: PERMS, passwordPolicy: { minLength: 8, needsLetterAndDigit: true } });
+  }
+  if (seg[0] === 'admin' && seg[1] === 'users' && !seg[2] && method === 'POST') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 201, admin.createUser(body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'users' && seg[2] && !seg[3] && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.updateUser(Number(seg[2]), body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'users' && seg[2] && seg[3] === 'roles' && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.setUserRoles(Number(seg[2]), body.roles, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'users' && seg[2] && seg[3] === 'departments' && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.setUserDepartments(Number(seg[2]), body.departments, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'users' && seg[2] && seg[3] === 'password' && method === 'POST') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.setUserPassword(Number(seg[2]), body.password, p));
+  }
+
+  if (seg[0] === 'admin' && seg[1] === 'roles' && !seg[2] && method === 'GET') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, { roles: admin.listRoles(), permissionKeys: PERMS });
+  }
+  if (seg[0] === 'admin' && seg[1] === 'roles' && seg[2] && seg[3] === 'permissions' && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.setRolePermissions(seg[2], body.perms, p));
+  }
+
+  if (seg[0] === 'admin' && seg[1] === 'departments' && !seg[2] && method === 'GET') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, { departments: admin.listDepartments() });
+  }
+  if (seg[0] === 'admin' && seg[1] === 'departments' && !seg[2] && method === 'POST') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 201, admin.createDepartment(body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'departments' && seg[2] && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.updateDepartment(Number(seg[2]), body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'departments' && seg[2] && method === 'DELETE') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.deleteDepartment(Number(seg[2]), p));
+  }
+
+  if (seg[0] === 'admin' && seg[1] === 'branches' && !seg[2] && method === 'GET') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, { branches: admin.listBranches(), kinds: admin.BRANCH_KINDS });
+  }
+  if (seg[0] === 'admin' && seg[1] === 'branches' && !seg[2] && method === 'POST') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 201, admin.createBranch(body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'branches' && seg[2] && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.updateBranch(Number(seg[2]), body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'branches' && seg[2] && method === 'DELETE') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.deleteBranch(Number(seg[2]), p));
+  }
+
   if (seg[0] === 'admin' && seg[1] === 'activate-scheduled' && method === 'POST') {
     require_(p, 'ADMIN.USERS');
     return json(res, 200, { activated: lifecycle.activateScheduled(p) });

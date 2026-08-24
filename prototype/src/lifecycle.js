@@ -254,7 +254,178 @@ export function approvalDiff(revisionId) {
   };
 }
 
+/* ===========================================================================
+ * APPROVAL LINE — sequential, multi-step (from real sample POU-019/0826)
+ *
+ * PPCBank's circulars are signed by an ordered line of officers, and its CBS
+ * runs the same shape per business category. Three behaviours follow that the
+ * single-approver model could not express:
+ *
+ *   - Only the CURRENT step can act. Step 3 cannot approve before step 2.
+ *   - The document is published only when the LAST step approves.
+ *   - "Cancel to modify" (PPCBank approval code 05) returns the document for
+ *     amendment WITHOUT discarding it, and is distinct from Reject (code 04)
+ *     which the bank's own guide states "cannot be modified and must be
+ *     processed again".
+ * ========================================================================= */
+
+/** Define the approval line for a pending approval. steps: [{role, assigneeId}] */
+export function setApprovalLine(revisionId, steps, actor) {
+  const appr = one(`SELECT * FROM approvals WHERE revision_id = ? AND status = 'PENDING'`, revisionId);
+  if (!appr) throw new RuleError('no pending approval for this revision', 'BR-13', 404);
+  if (!Array.isArray(steps) || !steps.length) throw new RuleError('an approval line needs at least one step', 'BR-13');
+  const rev = one(`SELECT r.*, d.doc_code FROM revisions r JOIN documents d ON d.id=r.document_id WHERE r.id=?`, revisionId);
+  return tx(() => {
+    run('DELETE FROM approval_steps WHERE approval_id = ?', appr.id);
+    steps.forEach((s, i) => {
+      const role = String(s.role || s.roleLabel || '').trim();
+      if (!role) throw new RuleError(`step ${i + 1} has no role label`, 'BR-13');
+      run(`INSERT INTO approval_steps (approval_id, seq, role_label, assignee_id, status)
+           VALUES (?,?,?,?,?)`, appr.id, i + 1, role, s.assigneeId || null, i === 0 ? 'CURRENT' : 'WAITING');
+    });
+    audit(actor, 'APPROVAL', 'LINE_SET', `${rev.doc_code} rev ${rev.revision}`,
+      { steps: steps.map((s, i) => `${i + 1}. ${s.role || s.roleLabel}`) });
+    return approvalLine(revisionId);
+  });
+}
+
+/** The line as the UI shows it, in order, with the current step marked. */
+export function approvalLine(revisionId) {
+  const appr = one('SELECT * FROM approvals WHERE revision_id = ? ORDER BY id DESC LIMIT 1', revisionId);
+  if (!appr) return null;
+  const steps = all(
+    `SELECT s.*, u.full_name AS assignee_name, d.full_name AS decided_name
+       FROM approval_steps s
+       LEFT JOIN users u ON u.id = s.assignee_id
+       LEFT JOIN users d ON d.id = s.decided_by
+      WHERE s.approval_id = ? ORDER BY s.seq`, appr.id);
+  if (!steps.length) return null;
+  return {
+    approvalId: appr.id,
+    status: appr.status,
+    submittedBy: appr.submitted_by,
+    current: steps.find((s) => s.status === 'CURRENT') || null,
+    steps,
+  };
+}
+
+/** May this actor act on the current step? Returns {ok} or {ok:false, why}. */
+export function canDecideStep(revisionId, actor) {
+  const line = approvalLine(revisionId);
+  if (!line) return { ok: false, why: 'this revision has no approval line' };
+  if (line.status !== 'PENDING') return { ok: false, why: `approval is already ${line.status}` };
+  const step = line.current;
+  if (!step) return { ok: false, why: 'the approval line has no current step' };
+  // Four-eyes still applies, but only above the drafting officer: in the real
+  // sample the preparing Officer IS the first signature, so the rule is that no
+  // ONE person may occupy two steps, not that the drafter cannot sign at all.
+  const already = line.steps.find((s) => s.decided_by === actor.id && s.seq !== step.seq);
+  if (already) {
+    return { ok: false, why: `you already signed step ${already.seq} (${already.role_label}) — one person cannot occupy two steps of the same line`, rule: 'BR-13a' };
+  }
+  if (step.assignee_id && step.assignee_id !== actor.id) {
+    return { ok: false, why: `step ${step.seq} (${step.role_label}) is assigned to ${step.assignee_name}`, rule: 'BR-13' };
+  }
+  const waiting = line.steps.filter((s) => s.seq < step.seq && s.status !== 'APPROVED');
+  if (waiting.length) return { ok: false, why: `step ${waiting[0].seq} has not been decided yet`, rule: 'BR-13' };
+  return { ok: true, step, line };
+}
+
+/**
+ * Decide the CURRENT step. decision: APPROVE | REJECT | RETURN.
+ * RETURN is PPCBank's "05:Cancel to modify" — the revision goes back to DRAFT
+ * but the line is kept, so resubmission does not restart the whole chain.
+ */
+export function decideStep(revisionId, decision, comment, actor) {
+  const gate = canDecideStep(revisionId, actor);
+  if (!gate.ok) throw new RuleError(gate.why, gate.rule || 'BR-13', 403);
+  const { step, line } = gate;
+  const rev = one(`SELECT r.*, d.doc_code FROM revisions r JOIN documents d ON d.id=r.document_id WHERE r.id=?`, revisionId);
+  const text = (comment || '').trim();
+  if ((decision === 'REJECT' || decision === 'RETURN') && !text) {
+    throw new RuleError(`a comment is mandatory when you ${decision === 'REJECT' ? 'reject' : 'return for amendment'}`, 'BR-13a');
+  }
+
+  if (decision === 'APPROVE') {
+    const isLast = step.seq === line.steps.length;
+    const of = line.steps.length;
+
+    // Record this signature. Only the LAST one closes the approval; the
+    // publish itself runs afterwards so BR-11 keeps its own transaction.
+    tx(() => {
+      run(`UPDATE approval_steps SET status='APPROVED', decided_by=?, decided_at=?, comment=? WHERE id=?`,
+        actor.id, nowIso(), text || null, step.id);
+      if (isLast) {
+        run(`UPDATE approvals SET status='APPROVED', decided_by=?, decided_at=?, comment=? WHERE id=?`,
+          actor.id, nowIso(), text || null, line.approvalId);
+      } else {
+        run(`UPDATE approval_steps SET status='CURRENT' WHERE approval_id=? AND seq=?`,
+          line.approvalId, step.seq + 1);
+      }
+      audit(actor, 'APPROVAL', isLast ? 'APPROVED' : 'STEP_APPROVED',
+        `${rev.doc_code} rev ${rev.revision}`,
+        { step: step.seq, of, role: step.role_label, comment: text || null });
+    });
+
+    if (!isLast) {
+      return { decision: 'STEP_APPROVED', step: step.seq, of, next: step.seq + 1, status: 'PENDING' };
+    }
+    // BR-13b: the final signature triggers the same atomic publish as BR-11.
+    return { decision: 'APPROVED', step: step.seq, of,
+      ...publishRevision(revisionId, actor, { viaApproval: true }) };
+  }
+
+  /* REJECT (PPCBank code 04) and RETURN (code 05) both send the revision back to
+   * DRAFT, and they differ exactly as the bank's own guide says they do:
+   *
+   *   "Application with Cancel status can still be modified. However,
+   *    Application with Reject status cannot be modified and must be
+   *    processed again."
+   *
+   * So REJECT closes the line and discards the staged index — the revision must
+   * be re-ingested. RETURN keeps both the line and the staged index, so the
+   * author can amend and resubmit to the same signatories from the same step.
+   * Keeping staging is safe: STAGING chunks are invisible to retrieval by
+   * construction, and discarding them was what made the subsequent publish
+   * produce an empty document. */
+  return tx(() => {
+    run(`UPDATE approval_steps SET status=?, decided_by=?, decided_at=?, comment=? WHERE id=?`,
+      decision === 'REJECT' ? 'REJECTED' : 'RETURNED', actor.id, nowIso(), text, step.id);
+    if (decision === 'REJECT') {
+      run(`UPDATE approvals SET status='REJECTED', decided_by=?, decided_at=?, comment=? WHERE id=?`,
+        actor.id, nowIso(), text, line.approvalId);
+      run(`DELETE FROM chunks WHERE revision_id = ? AND index_kind = 'STAGING'`, revisionId);
+    }
+    run(`UPDATE revisions SET status='DRAFT' WHERE id = ?`, revisionId);
+    audit(actor, 'APPROVAL', decision === 'REJECT' ? 'REJECTED' : 'RETURNED_FOR_AMENDMENT',
+      `${rev.doc_code} rev ${rev.revision}`, { step: step.seq, role: step.role_label, comment: text });
+    return { decision: decision === 'REJECT' ? 'REJECTED' : 'RETURNED', step: step.seq, status: 'DRAFT',
+      stagingKept: decision === 'RETURN' };
+  });
+}
+
+/** Re-open a RETURNED line so the amended revision goes back to the same step. */
+export function resubmitToLine(revisionId, actor) {
+  const line = approvalLine(revisionId);
+  if (!line) throw new RuleError('this revision has no approval line', 'BR-13', 404);
+  if (line.status !== 'PENDING') throw new RuleError(`approval is ${line.status}, not open`, 'BR-13');
+  const returned = line.steps.find((s) => s.status === 'RETURNED');
+  if (!returned) throw new RuleError('nothing was returned for amendment', 'BR-13');
+  const rev = one(`SELECT r.*, d.doc_code FROM revisions r JOIN documents d ON d.id=r.document_id WHERE r.id=?`, revisionId);
+  if (rev.status !== 'DRAFT') throw new RuleError(`revision is ${rev.status}, expected DRAFT`, 'BR-13');
+  return tx(() => {
+    run(`UPDATE approval_steps SET status='CURRENT', decided_by=NULL, decided_at=NULL WHERE id=?`, returned.id);
+    run(`UPDATE revisions SET status='PENDING_APPROVAL' WHERE id=?`, revisionId);
+    audit(actor, 'APPROVAL', 'RESUBMITTED', `${rev.doc_code} rev ${rev.revision}`,
+      { toStep: returned.seq, role: returned.role_label });
+    return approvalLine(revisionId);
+  });
+}
+
 export function decideApproval(revisionId, decision, comment, actor) {
+  // A revision with a defined line uses the sequential path.
+  if (approvalLine(revisionId)) return decideStep(revisionId, decision, comment, actor);
+
   const appr = one(`SELECT * FROM approvals WHERE revision_id = ? AND status = 'PENDING'`, revisionId);
   if (!appr) throw new RuleError('no pending approval for this revision', 'BR-13', 404);
 
@@ -314,6 +485,21 @@ export function publishRevision(revisionId, actor, { viaApproval = false } = {})
   if (!job || job.state !== 'INDEXED') {
     throw new RuleError(
       `revision cannot go live while indexing state is ${job ? job.state : 'MISSING'} — only a verified INDEXED revision may be published`,
+      '§10.4');
+  }
+  /* The job state alone was not enough. Any path that clears STAGING chunks
+   * while leaving the job at INDEXED would publish a document with nothing in
+   * it — ACTIVE, listed in the library, answering nothing. Found by driving the
+   * multi-step approval line: a return-for-amendment discarded staging, and the
+   * next full approval published an empty revision without complaint.
+   * Publishing nothing is worse than failing to publish, so it is now refused. */
+  const staged = one(
+    `SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND level = 3 AND index_kind = 'STAGING'`,
+    revisionId).c;
+  if (!staged) {
+    throw new RuleError(
+      'revision has no indexed clauses to publish — it must be re-ingested before it can go live '
+      + '(publishing it would create an ACTIVE document that answers nothing)',
       '§10.4');
   }
   // BR-13: the gate is optional to choose, binding once chosen.
