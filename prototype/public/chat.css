@@ -178,7 +178,7 @@ button,input,textarea{font-family:inherit;}
 .cls.hit { border-radius: var(--r-sm); }
 
 /* ==========================================================================
-   FILE POPUP — "OPEN FILE" opens here instead of a new browser tab
+   FILE POPUP — "VIEW ORIGIN ATTACHES" opens here instead of a new browser tab
    ========================================================================== */
 .fv{position:fixed;inset:0;background:rgba(28,43,69,.52);display:none;z-index:60;
   padding:28px;align-items:center;justify-content:center;}
@@ -250,3 +250,43 @@ button,input,textarea{font-family:inherit;}
   background: none; border-radius: 0; width: 28px; height: 28px; padding: 0; }
 .rail .brand .bi.mark img { display: block; width: 28px; height: 28px; }
 .lgbox .brandlogo.wide { height: 34px; margin: 0 0 15px; }
+
+/* ==========================================================================
+   SCOPE FILTER — the Ask screen's scope chips, brought to the chat rail.
+
+   Same server contract as the admin workspace (`/api/scope-chips`, then
+   `deptIds` / `docTypeIds` on `/api/ask`): a metadata narrowing over the set the
+   user is ALREADY permitted to see, generated per user (§8.3). It can only make
+   the search narrower, never wider — so it is safe to leave in a staff surface.
+
+   It sits in the rail rather than above the transcript because the chat column
+   is one conversation and the scope belongs to the session, not to a turn. The
+   rail is hidden below 860px; the filter then simply is not offered, and every
+   question runs unnarrowed — the same result as touching nothing.
+   ========================================================================== */
+.scopefil{flex:none;border-top:1px solid var(--rail-line);padding:11px 12px 12px;
+  max-height:34vh;overflow-y:auto;}
+.scopefil .ft{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.14em;
+  color:var(--rail-grp);padding:0 2px 8px;}
+.scopefil .opt{letter-spacing:.08em;color:var(--rail-mute);}
+.scopepill{display:inline-block;background:none;border:1px solid var(--rail-line);
+  color:var(--rail-ink);border-radius:var(--r-pill);padding:4px 10px;font-size:11.5px;
+  line-height:1.3;margin:0 4px 5px 0;cursor:pointer;text-align:left;
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease);}
+.scopepill:hover{border-color:var(--brass);color:var(--on-dark);}
+.scopepill.on{background:var(--brass);border-color:var(--brass);color:var(--on-dark);}
+/* The document-type pills read as a second row of a different kind, so they are
+   dimmed a step rather than given another colour — one accent per rail. */
+.scopepill.type{color:var(--rail-mute);}
+.scopepill.type:hover,.scopepill.type.on{color:var(--on-dark);}
+
+/* What the next question will actually search, above the composer. Shown only
+   when the scope IS narrowed: an "everything" line would be noise on every turn. */
+.scopenow{max-width:760px;margin:0 auto 8px;display:flex;align-items:center;gap:7px;
+  flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.06em;
+  color:var(--ink-mute);}
+.scopenow .sv{background:var(--brass-soft);border:1px solid var(--brass-line);
+  color:var(--brass-dark);border-radius:var(--r-sm);padding:2px 7px;}
+.scopenow .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
+  font-family:inherit;font-size:9px;letter-spacing:.06em;padding:2px 4px;border-radius:var(--r-sm);}
+.scopenow .clr:hover{color:var(--red);background:var(--red-soft);}

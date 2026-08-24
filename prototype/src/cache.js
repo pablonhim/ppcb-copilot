@@ -17,7 +17,7 @@ const plusDays = (d) => new Date(Date.now() + d * 86400000).toISOString().replac
  * @param {Set<number>|number[]} permittedDocIds  documents this asker may see
  * @returns {{hit:boolean, reason?:string, similarity?:number, entry?:object}}
  */
-export function lookup(question, permittedDocIds, { includeOld = false } = {}) {
+export function lookup(question, permittedDocIds, { includeOld = false, scopeKey = '' } = {}) {
   if (!config.cache.enabled) return { hit: false, reason: 'DISABLED' };
   const permitted = permittedDocIds instanceof Set ? permittedDocIds : new Set(permittedDocIds);
   const qv = embed(question);
@@ -26,8 +26,9 @@ export function lookup(question, permittedDocIds, { includeOld = false } = {}) {
     `SELECT * FROM answer_cache
       WHERE invalidated_at IS NULL          -- gate 2: freshness wall (BR-06)
         AND expires_at > ?                  -- gate 4: 30-day TTL
-        AND include_old = ?`,
-    nowIso(), includeOld ? 1 : 0);
+        AND include_old = ?
+        AND scope_key = ?                   -- a narrowed ask is a different question`,
+    nowIso(), includeOld ? 1 : 0, scopeKey);
 
   let best = null;
   let bestSim = -1;
@@ -78,7 +79,7 @@ export function lookup(question, permittedDocIds, { includeOld = false } = {}) {
  * to share.
  */
 export function store({ question, answer, citations, citedChunkIds, citedRevisionIds,
-  citedDocumentIds, olderVersions = [], includeOld = false, refused = false,
+  citedDocumentIds, olderVersions = [], includeOld = false, scopeKey = '', refused = false,
   tokensIn = 0, tokensOut = 0, cost = 0 }) {
   if (!config.cache.enabled || refused) return null;
   if (!citedDocumentIds || !citedDocumentIds.length) return null;
@@ -89,13 +90,13 @@ export function store({ question, answer, citations, citedChunkIds, citedRevisio
   const scope = [...new Set([...citedDocumentIds, ...olderVersions.map((o) => o.documentId).filter(Boolean)])];
   const info = run(
     `INSERT INTO answer_cache (question, question_norm, embedding, answer, citations_json,
-        older_json, cited_chunk_ids, cited_revision_ids, perm_doc_ids, include_old, refused,
-        tokens_in, tokens_out, cost, expires_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        older_json, cited_chunk_ids, cited_revision_ids, perm_doc_ids, include_old, scope_key,
+        refused, tokens_in, tokens_out, cost, expires_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     question, normalize(question), toBlob(embed(question)), answer,
     JSON.stringify(citations), JSON.stringify(olderVersions),
     JSON.stringify(citedChunkIds), JSON.stringify(citedRevisionIds),
-    JSON.stringify(scope), includeOld ? 1 : 0, 0,
+    JSON.stringify(scope), includeOld ? 1 : 0, scopeKey, 0,
     tokensIn, tokensOut, cost, plusDays(config.cache.ttlDays));
   return Number(info.lastInsertRowid);
 }

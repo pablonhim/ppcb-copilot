@@ -13,6 +13,27 @@ import { all, one, run } from './db.js';
 import { config, REFUSAL_TEXT } from './config.js';
 import { retrieve, permittedDocumentIds } from './retrieval.js';
 import * as cache from './cache.js';
+
+/**
+ * The scope filter as a stable cache key.
+ *
+ * The semantic cache keys on the question MEANING, and for a long time that was
+ * the whole key besides include_old — so a question first asked bank-wide was
+ * replayed for the same question asked while narrowed to one department, and the
+ * §8.3 scope chips appeared to do nothing to anyone who asked a popular question
+ * twice. Scope belongs in the key for the same reason include_old does: it
+ * changes which clauses could have been retrieved.
+ *
+ * Sorted, so chips picked in a different order are the same key and still hit.
+ */
+function scopeKeyOf(scope = {}) {
+  const nums = (v) => (Array.isArray(v) && v.length ? [...v].map(Number).sort((a, b) => a - b) : null);
+  const d = nums(scope.deptIds);
+  const t = nums(scope.docTypeIds);
+  const f = scope.effectiveFrom || null;
+  if (!d && !t && !f) return '';   // unnarrowed — the common case
+  return JSON.stringify({ d, t, f });
+}
 import { generateAnswer, priceOf, providerName } from './llm.js';
 import { audit } from './audit.js';
 
@@ -249,7 +270,10 @@ export async function ask(principal, question, {
   // bypassCache is used by the evaluation runner only: an accuracy exam has to
   // measure the retrieval + answer path, and a cached paraphrase would measure
   // the cache instead. It is not reachable from the HTTP API.
-  const hit = bypassCache ? { hit: false, reason: 'BYPASSED' } : cache.lookup(q, permitted, { includeOld });
+  const scopeKey = scopeKeyOf(scope);
+  const hit = bypassCache
+    ? { hit: false, reason: 'BYPASSED' }
+    : cache.lookup(q, permitted, { includeOld, scopeKey });
   if (hit.hit) {
     // The related-documents list is recomputed rather than cached. Retrieval is
     // local and costs no tokens (~10ms), so the same question keeps showing the
@@ -349,7 +373,7 @@ export async function ask(principal, question, {
     citedRevisionIds: [...new Set(citations.map((c) => c.revisionId))],
     citedDocumentIds: [...new Set(citations.map((c) => c.documentId))],
     olderVersions: olderList,
-    includeOld, refused, tokensIn, tokensOut, cost,
+    includeOld, scopeKey, refused, tokensIn, tokensOut, cost,
   });
 
   if (convId) run("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?", convId);

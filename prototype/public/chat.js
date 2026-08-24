@@ -46,6 +46,10 @@ function toast(title, text, kind) {
 const S = {
   me: null, convs: [], convId: null, turns: [], includeOld: false,
   busy: false, canAdmin: false,
+  /* Scope narrowing, same contract as the admin Ask screen: chips come from
+   * /scope-chips (generated per user, §8.3) and ride on /ask as deptIds /
+   * docTypeIds. Empty means "everything I may see" — it can only narrow. */
+  chips: { departments: [], docTypes: [] }, deptIds: [], docTypeIds: [],
 };
 
 async function api(p, o = {}) {
@@ -108,6 +112,7 @@ function shell() {
         <button class="newchat" id="new">＋ New chat</button>
       </div>
       <div class="convs" id="convs"></div>
+      <div id="scope"></div>
       <div class="railfoot">
         <div class="me"><span class="av">${esc(initials(S.me.full_name))}</span>
           <span><span class="nm">${esc(S.me.full_name)}</span><br>
@@ -129,6 +134,7 @@ function shell() {
       </div>
       <div class="stream" id="stream"><div class="col" id="col"></div></div>
       <div class="comp">
+        <div id="scopenow"></div>
         <div class="compin">
           <textarea id="msg" rows="1" placeholder="Ask about a policy, limit, deadline or procedure…"></textarea>
           <button class="send" id="send" title="Send">↑</button>
@@ -155,7 +161,8 @@ function shell() {
   $('#new').onclick = newChat;
   $('#out').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; login(); };
   if ($('#toAdmin')) $('#toAdmin').onclick = () => { window.location.href = '/'; };
-  $('#old').onclick = () => { S.includeOld = !S.includeOld; shell(); paint(); drawConvs(); };
+  // shell() rebuilds the DOM, so the scope block has to be redrawn with it.
+  $('#old').onclick = () => { S.includeOld = !S.includeOld; shell(); drawScope(); paint(); drawConvs(); };
   $('#send').onclick = send;
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
   const ta = $('#msg');
@@ -193,6 +200,60 @@ async function drawConvs() {
   if (!el) return;
   el.innerHTML = html || '<div class="grp">NO CHATS YET</div>';
   $$('.conv', el).forEach((b) => { b.onclick = () => openConv(+b.dataset.c); });
+}
+
+/* ------------------------------------------------ scope filter
+ * Rendered on its own so a pill click repaints the rail and the composer line
+ * WITHOUT rebuilding the shell — rebuilding would discard a half-typed
+ * question, which is exactly when someone reaches for a filter.
+ */
+function drawScope() {
+  const el = $('#scope');
+  if (!el) return;
+  const { departments, docTypes } = S.chips;
+  if (!departments.length && !docTypes.length) { el.className = ''; el.innerHTML = ''; return; }
+
+  const narrowed = S.deptIds.length || S.docTypeIds.length;
+  const pill = (cls, on, label, title, attr) =>
+    `<button class="scopepill ${cls}${on ? ' on' : ''}" ${attr} title="${esc(title)}">${esc(label)}</button>`;
+
+  el.className = 'scopefil';
+  el.innerHTML = '<div class="ft">SCOPE <span class="opt">(OPTIONAL)</span></div>'
+    + pill('', !narrowed, 'All my departments',
+      'Everything you are permitted to search. This is the default — the filters below only narrow it.',
+      'id="scopeAll"')
+    + departments.map((d) => pill('dept', S.deptIds.includes(d.id), d.name,
+      `${d.n} ${d.name} document${d.n === 1 ? '' : 's'} you may see. A department you cannot access never appears here.`,
+      `data-d="${d.id}"`)).join('')
+    + docTypes.map((t) => pill('type', S.docTypeIds.includes(t.id), t.name,
+      `Document type — ${t.n} within your permitted set.`,
+      `data-t="${t.id}"`)).join('');
+
+  const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  $('#scopeAll').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
+  $('.scopepill[data-d]', el).forEach((b) => {
+    b.onclick = () => { S.deptIds = flip(S.deptIds, +b.dataset.d); drawScope(); };
+  });
+  $('.scopepill[data-t]', el).forEach((b) => {
+    b.onclick = () => { S.docTypeIds = flip(S.docTypeIds, +b.dataset.t); drawScope(); };
+  });
+
+  // What the next question will actually search, above the composer. Shown only
+  // when the scope IS narrowed: an "everything" line would be noise every turn.
+  const now = $('#scopenow');
+  if (!now) return;
+  const names = [
+    ...departments.filter((d) => S.deptIds.includes(d.id)).map((d) => d.name),
+    ...docTypes.filter((t) => S.docTypeIds.includes(t.id)).map((t) => t.name),
+  ];
+  now.innerHTML = names.length
+    ? '<div class="scopenow">SCOPE'
+      + names.map((n) => `<span class="sv">${esc(n)}</span>`).join('')
+      + '<button class="clr" id="scopeClear" title="Search everything you are permitted to see again.">✕ CLEAR</button></div>'
+    : '';
+  if ($('#scopeClear')) {
+    $('#scopeClear').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
+  }
 }
 
 function newChat() {
@@ -401,6 +462,8 @@ async function send() {
   try {
     const r = await api('/ask', { method: 'POST', body: {
       question: text, includeOld: S.includeOld,
+      deptIds: S.deptIds.length ? S.deptIds : null,
+      docTypeIds: S.docTypeIds.length ? S.docTypeIds : null,
       conversationId: S.convId, newConversation: isNew } });
     S.turns[S.turns.length - 1].res = r;
     if (r.conversationId && r.conversationId !== S.convId) {
@@ -574,6 +637,10 @@ function markTerms(root, question) {
 /* ------------------------------------------------ boot */
 async function boot() {
   shell();
+  // A convenience, not a guarantee: without chips the composer simply searches
+  // everything the user is permitted to see.
+  try { S.chips = await api('/scope-chips'); } catch { S.chips = { departments: [], docTypes: [] }; }
+  drawScope();
   await drawConvs();
   paint();
   $('#msg')?.focus();

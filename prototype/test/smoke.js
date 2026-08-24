@@ -770,6 +770,53 @@ section('BR-06 / BR-04c / EC-08 — cache invalidation is transactional');
     !again.citations.some((c) => c.documentId === coc.id));
 }
 
+section('§8.3 scope chips — narrowing is real, and the cache keys on it');
+{
+  const deptOf = (documentId) => one('SELECT dept_id FROM documents WHERE id = ?', documentId).dept_id;
+  const codes = (r) => [...new Set((r.citations || []).map((c) => c.docCode))].sort().join(',');
+
+  const chips = retrieval.scopeChips(sokha);
+  ok('chips are generated from the permitted set, never hardcoded',
+    chips.departments.length > 0 && chips.docTypes.length > 0,
+    `${chips.departments.length} departments, ${chips.docTypes.length} document types`);
+
+  const Q = 'What is the maximum cash advance on a credit card?';
+  const wide = await answerSvc.ask(sokha, Q, { bypassCache: true });
+  ok('the unscoped question is answered from somewhere', wide.citations.length > 0, codes(wide));
+  const citedDepts = new Set(wide.citations.map((c) => deptOf(c.documentId)));
+
+  // A department that answered nothing above. Narrowing to it must not return
+  // the clauses that came from the departments that did.
+  const other = chips.departments.find((d) => !citedDepts.has(d.id));
+  const narrow = await answerSvc.ask(sokha, Q, { scope: { deptIds: [other.id] } });
+  ok('narrowing to another department drops the out-of-scope clauses',
+    narrow.refused || narrow.citations.every((c) => deptOf(c.documentId) === other.id),
+    `scoped to ${other.name}, still cited ${codes(narrow)}`);
+
+  /* The bug this guards: scope was not part of the cache key, so a question
+   * first asked bank-wide was replayed verbatim for the same question asked
+   * while narrowed — and the chips looked broken on every popular question. */
+  ok('a narrowed ask is not served the unscoped cached answer', !narrow.cacheHit,
+    `cacheHit=${narrow.cacheHit}, cited ${codes(narrow)}`);
+
+  const narrowAgain = await answerSvc.ask(sokha, Q, { scope: { deptIds: [other.id] } });
+  ok('but the SAME narrowed ask still caches, so the cost ceiling holds',
+    narrow.refused ? !narrowAgain.cacheHit : narrowAgain.cacheHit,
+    `refused=${narrow.refused}, cacheHit=${narrowAgain.cacheHit}`);
+
+  const wideAgain = await answerSvc.ask(sokha, Q);
+  eq('and the unscoped answer is unchanged by the narrowed one', codes(wideAgain), codes(wide));
+
+  // Chip ORDER must not split the cache: the same two chips picked either way
+  // are the same question.
+  const two = chips.departments.slice(0, 2).map((d) => d.id);
+  await answerSvc.ask(sokha, Q, { scope: { deptIds: two } });
+  const flipped = await answerSvc.ask(sokha, Q, { scope: { deptIds: [...two].reverse() } });
+  ok('chips picked in a different order are the same cache key',
+    flipped.cacheHit || flipped.refused,
+    `cacheHit=${flipped.cacheHit}, refused=${flipped.refused}`);
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');

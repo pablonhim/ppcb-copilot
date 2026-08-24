@@ -198,6 +198,12 @@ CREATE TABLE IF NOT EXISTS answer_cache (
   cited_chunk_ids TEXT NOT NULL,
   cited_revision_ids TEXT NOT NULL, perm_doc_ids TEXT NOT NULL,
   include_old INTEGER NOT NULL DEFAULT 0, refused INTEGER NOT NULL DEFAULT 0,
+  /* The scope filter the question was asked under, canonicalised (see
+   * answer.js scopeKeyOf). Part of the cache KEY, exactly like include_old: an
+   * answer found while narrowed to one department is not the answer to the same
+   * question asked bank-wide, and serving one for the other made the scope
+   * chips look broken on every repeated question. '' = unnarrowed. */
+  scope_key TEXT NOT NULL DEFAULT '',
   tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0, cost REAL DEFAULT 0,
   hits INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')),
   expires_at TEXT NOT NULL, invalidated_at TEXT, invalidated_reason TEXT);
@@ -267,6 +273,8 @@ export function getDb() {
 function migrate(db) {
   const adds = [
     `ALTER TABLE answer_cache ADD COLUMN older_json TEXT NOT NULL DEFAULT '[]'`,
+    // Scope is part of the cache key. See the answer_cache DDL above.
+    `ALTER TABLE answer_cache ADD COLUMN scope_key TEXT NOT NULL DEFAULT ''`,
     // Approval routing: NULL = any Approval Manager in the owning department
     // (the BR-13 / E1 default). A JSON array of user ids = routed to those
     // named approvers only.

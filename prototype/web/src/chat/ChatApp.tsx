@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Api } from '../api';
-import type { AskResponse, Citation, Conversation, DocumentDetail, ReferenceDoc, OlderVersion } from '../types';
+import type { AskResponse, Citation, Conversation, DocumentDetail, ReferenceDoc, OlderVersion, ScopeChips } from '../types';
 import { Login } from '../shell/Login';
 import { useSession } from '../shell/useSession';
 import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
@@ -36,6 +36,12 @@ export function ChatApp() {
   const [convId, setConvId] = useState<number | null>(null);
   const [title, setTitle] = useState('New chat');
   const [includeOld, setIncludeOld] = useState(false);
+  /* Scope narrowing, same contract as the admin Ask screen: chips are generated
+   * per user by /scope-chips, and an empty selection means "everything I may
+   * see". It can only narrow, never widen, so no permission check rides on it. */
+  const [chips, setChips] = useState<ScopeChips>({ departments: [], docTypes: [] });
+  const [deptIds, setDeptIds] = useState<number[]>([]);
+  const [docTypeIds, setDocTypeIds] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [theme, setTheme] = useState(readTheme());
@@ -53,6 +59,13 @@ export function ChatApp() {
 
   useEffect(() => { if (s.user) loadConvs(); }, [s.user, loadConvs]);
 
+  useEffect(() => {
+    if (!s.user) return;
+    // A convenience, not a guarantee: if it fails the composer simply searches
+    // everything the user is permitted to see.
+    Api.chips().then(setChips).catch(() => { /* chips are a convenience */ });
+  }, [s.user]);
+
   // Keep the newest turn in view as answers stream in.
   useEffect(() => {
     const el = streamRef.current;
@@ -67,7 +80,14 @@ export function ChatApp() {
     const isNew = convId === null;
     setTurns((prev) => [...prev, { q, res: null, open: false }]);
     try {
-      const r = await Api.ask({ question: q, includeOld, conversationId: convId, newConversation: isNew });
+      const r = await Api.ask({
+        question: q,
+        includeOld,
+        deptIds: deptIds.length ? deptIds : null,
+        docTypeIds: docTypeIds.length ? docTypeIds : null,
+        conversationId: convId,
+        newConversation: isNew,
+      });
       setTurns((prev) => prev.map((t, i) => (i === prev.length - 1 ? { ...t, res: r } : t)));
       if (r.conversationId && r.conversationId !== convId) {
         setConvId(r.conversationId);
@@ -81,7 +101,7 @@ export function ChatApp() {
       setBusy(false);
       taRef.current?.focus();
     }
-  }, [busy, convId, includeOld, loadConvs]);
+  }, [busy, convId, includeOld, deptIds, docTypeIds, loadConvs]);
 
   const openConv = useCallback(async (id: number) => {
     try {
@@ -98,11 +118,22 @@ export function ChatApp() {
 
   const newChat = () => { setConvId(null); setTurns([]); setTitle('New chat'); taRef.current?.focus(); };
 
+  const flip = (list: number[], id: number) =>
+    (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const clearScope = () => { setDeptIds([]); setDocTypeIds([]); };
+
   if (!s.ready) return <div className="lg"><div className="lgbox"><div className="tg">LOADING…</div></div></div>;
   if (!s.user) return <Login variant="chat" onSignedIn={() => void s.refresh()} />;
 
   const canAdmin = ['DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS']
     .some((k) => s.user!.perms.includes(k));
+
+  /* Chip ids resolve to names for the composer line, so a filter is never left
+   * showing as a bare number the reader has to guess at. */
+  const pick = (all: { id: number; name: string }[], ids: number[]) =>
+    all.filter((c) => ids.includes(c.id)).map((c) => c.name);
+  const scopeNames = [...pick(chips.departments, deptIds), ...pick(chips.docTypes, docTypeIds)];
+  const narrowed = scopeNames.length > 0;
 
   const today = new Date().toISOString().slice(0, 10);
   const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
@@ -142,6 +173,41 @@ export function ChatApp() {
               );
             })}
           </div>
+          {chips.departments.length || chips.docTypes.length ? (
+            <div className="scopefil" id="scope">
+              <div className="ft">SCOPE <span className="opt">(OPTIONAL)</span></div>
+              <button
+                className={`scopepill${narrowed ? '' : ' on'}`}
+                title="Everything you are permitted to search. This is the default — the filters below only narrow it."
+                onClick={clearScope}
+              >
+                All my departments
+              </button>
+              {chips.departments.map((d) => (
+                <button
+                  key={`d${d.id}`}
+                  className={`scopepill dept${deptIds.includes(d.id) ? ' on' : ''}`}
+                  data-d={d.id}
+                  title={`${d.n} ${d.name} document${d.n === 1 ? '' : 's'} you may see. A department you cannot access never appears here.`}
+                  onClick={() => setDeptIds((l) => flip(l, d.id))}
+                >
+                  {d.name}
+                </button>
+              ))}
+              {chips.docTypes.map((t) => (
+                <button
+                  key={`t${t.id}`}
+                  className={`scopepill type${docTypeIds.includes(t.id) ? ' on' : ''}`}
+                  data-t={t.id}
+                  title={`Document type — ${t.n} within your permitted set.`}
+                  onClick={() => setDocTypeIds((l) => flip(l, t.id))}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           <div className="railfoot">
             <div className="me">
               <span className="av">{initials(s.user.full_name)}</span>
@@ -214,6 +280,14 @@ export function ChatApp() {
           </div>
 
           <div className="comp">
+            {narrowed ? (
+              <div className="scopenow">
+                SCOPE
+                {scopeNames.map((n) => <span className="sv" key={n}>{n}</span>)}
+                <button className="clr" onClick={clearScope}
+                  title="Search everything you are permitted to see again.">✕ CLEAR</button>
+              </div>
+            ) : null}
             <div className="compin">
               <textarea
                 id="msg"
