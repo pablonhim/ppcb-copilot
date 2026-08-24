@@ -693,7 +693,27 @@ export async function handleApi(req, res, url, body) {
       total: auditCount(filter),
       grandTotal: auditCount({}),
       rows: listAudit({ ...filter, limit: Number(qp.get('limit') || 200) }),
-      categories: ['ALL', 'QA', 'DOC_LIFECYCLE', 'ACCESS', 'APPROVAL', 'ADMIN', 'AUTH', 'EVAL', 'REVIEW', 'FEEDBACK'],
+      /* Category filters, in the order they are shown and with the wording they
+       * are shown with. Both live HERE rather than in each client, because they
+       * had drifted: the two front ends were displaying the same ten filters in
+       * two different orders, one of them calling REVIEW "REVIEW ACTIONS" and
+       * the other "QUALITY REVIEW". One ordered list, one label each.
+       *
+       * The order is the reading order of a bank's day: what staff asked, what
+       * happened to documents, who was let in, who signed off, what was
+       * reviewed — then the administrative and system events. */
+      categories: [
+        { key: 'ALL', label: 'ALL EVENTS' },
+        { key: 'QA', label: 'Q&A LOGS' },
+        { key: 'DOC_LIFECYCLE', label: 'DOCUMENT LIFECYCLE' },
+        { key: 'ACCESS', label: 'ACCESS CHANGES' },
+        { key: 'APPROVAL', label: 'APPROVALS' },
+        { key: 'REVIEW', label: 'QUALITY REVIEW' },
+        { key: 'ADMIN', label: 'ADMIN ACTIONS' },
+        { key: 'AUTH', label: 'SIGN-IN' },
+        { key: 'EVAL', label: 'EVALUATION' },
+        { key: 'FEEDBACK', label: 'FEEDBACK' },
+      ],
       // Outcome filters over the Q&A log, so an auditor can go straight to the
       // questions the system declined to answer.
       outcomes: [

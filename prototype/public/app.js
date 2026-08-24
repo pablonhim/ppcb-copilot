@@ -373,7 +373,8 @@ async function renderLogin(msg) {
   try { users = await api('/demo-users'); } catch { /* ignore */ }
   document.body.innerHTML = `
   <div class="loginwrap"><div class="loginbox">
-    <h1>PPCBank<br>Policy Search</h1>
+    <img class="brandlogo wide" src="/brand/ppcbank-logo.svg" alt="PPCBank" width="170" height="34">
+    <h1>Policy Search</h1>
     <div class="tag">PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE</div>
     <div class="lead">Sign in as one of the seeded roles. Each one sees a different menu, a different
       library and different answers — the permission model is the demo.</div>
@@ -435,7 +436,8 @@ function renderShell() {
   <div class="app">
     <aside class="sidebar">
       <div class="logo">
-        <div class="sys">PPCBank<br>Policy Search</div>
+        <img class="brandlogo" src="/brand/ppcbank-logo-white.svg" alt="PPCBank" width="130" height="26">
+        <div class="sys">Policy Search</div>
         <div class="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
       </div>
       <nav class="nav">
@@ -1701,9 +1703,9 @@ const queuePanel = (jobs) => `<div class="panel">
 </div>`;
 
 /* ============================== AUDIT ============================== */
-const AUDIT_CATS = [['ALL', 'ALL EVENTS'], ['QA', 'Q&A LOGS'], ['DOC_LIFECYCLE', 'DOCUMENT LIFECYCLE'],
-  ['ACCESS', 'ACCESS CHANGES'], ['APPROVAL', 'APPROVALS'], ['REVIEW', 'REVIEW ACTIONS'],
-  ['ADMIN', 'ADMIN ACTIONS'], ['AUTH', 'SIGN-IN'], ['EVAL', 'EVALUATION'], ['FEEDBACK', 'FEEDBACK']];
+// Audit category filters are served ORDERED AND LABELLED by /api/audit. This
+// file used to keep its own copy, which drifted from the React client's: the
+// same ten filters in two different orders, with REVIEW named two ways.
 
 /**
  * Render one audit row's detail. Q&A rows get the mockup's shape —
@@ -1753,7 +1755,8 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL') {
 
     paint(`
     <div class="toolrow">
-      ${AUDIT_CATS.map(([k, label]) => `<span class="chip ${k === cat ? 'sel' : ''}" data-c="${k}">${esc(label)}</span>`).join('')}
+      <span class="scopebar" style="margin:0"><span class="lbl">CATEGORY</span></span>
+      ${(d.categories || []).map((c) => `<span class="chip ${c.key === cat ? 'sel' : ''}" data-c="${esc(c.key)}">${esc(c.label)}</span>`).join('')}
     </div>
     <div class="toolrow">
       <span class="scopebar" style="margin:0"><span class="lbl">Q&amp;A OUTCOME</span></span>

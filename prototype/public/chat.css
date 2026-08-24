@@ -243,3 +243,10 @@ button,input,textarea{font-family:inherit;}
   font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.09em;
   background:var(--red-soft);color:var(--red-ink);border:1px solid var(--red-line);
   border-radius:var(--r-sm);white-space:nowrap;}
+
+/* The rail brand: the real PPCBank mark replaces the placeholder diamond, so it
+   sits in a transparent box rather than the brass tile that framed the glyph. */
+.rail .brand .bi.mark {
+  background: none; border-radius: 0; width: 28px; height: 28px; padding: 0; }
+.rail .brand .bi.mark img { display: block; width: 28px; height: 28px; }
+.lgbox .brandlogo.wide { height: 34px; margin: 0 0 15px; }

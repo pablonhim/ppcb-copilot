@@ -37,7 +37,7 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--ink
 /* ============ ASK / CHAT ============ */
 .scopebar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;}
 .scopebar .lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);letter-spacing:.08em;}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:4px 12px;font-size:12px;color:var(--ink-soft);cursor:pointer;}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:4px 12px;font-size:12px;line-height:16px;color:var(--ink-soft);cursor:pointer;white-space:nowrap;}
 .chip.sel{background:var(--ink-surface);color:var(--on-dark);border-color:var(--ink-surface);}
 .thread{display:flex;flex-direction:column;gap:16px;max-width:760px;}
 .q{align-self:flex-end;background:var(--ink-surface);color:var(--on-ink);padding:11px 16px;border-radius:12px 12px 2px 12px;max-width:80%;font-size:13.5px;line-height:1.55;}
@@ -712,3 +712,21 @@ tr.grouprow > td {
   background: var(--ink-surface); color: var(--on-ink);
   font-size: 9.5px; letter-spacing: .1em; padding: 7px 12px;
   border-top: 1px solid var(--line); }
+
+/* ---------------------------------------------------------------- brand mark
+   PPCBank's own logo, taken from the bank's website (see prototype/README.md
+   §3c for provenance). Three slots, three variants:
+
+     .brandlogo       the WHITE lockup, for the navy sidebar
+     .brandlogo.wide  the COLOUR lockup, for the light login card
+     .brandmark       the square mark on its own, for a rail or a favicon
+
+   Sized by height so the 240x48 artwork keeps its ratio at any scale, and
+   never stretched: width is always auto. */
+.brandlogo { display: block; height: 26px; width: auto; }
+.brandlogo.wide { height: 34px; margin: 0 0 15px; }
+.brandmark { display: block; height: 26px; width: 26px; }
+
+/* The sidebar: the lockup carries the bank, so the line under it names the
+   SYSTEM rather than repeating "PPCBank". */
+.logo .brandlogo { margin-bottom: 11px; }

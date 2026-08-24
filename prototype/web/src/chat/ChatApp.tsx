@@ -115,8 +115,12 @@ export function ChatApp() {
       <div className="wrap">
         <aside className="rail">
           <div className="top">
-            <div className="brand"><span className="bi">◆</span>
-              <span className="bt">PPCBank<br />Assistant</span></div>
+            <div className="brand">
+              <span className="bi mark">
+                <img src="/brand/ppcbank-mark.svg" alt="" width={28} height={28} />
+              </span>
+              <span className="bt">PPCBank<br />Assistant</span>
+            </div>
             <button className="newchat" id="new" onClick={newChat}>＋ New chat</button>
           </div>
           <div className="convs" id="convs">

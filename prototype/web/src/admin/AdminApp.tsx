@@ -189,8 +189,13 @@ export function AdminApp() {
     <>
       <div className="app">
         <aside className="sidebar">
+          {/* The white lockup is PPCBank's own artwork, and it already says
+              "PPCBank" — so the line under it names the SYSTEM rather than
+              repeating the bank. */}
           <div className="logo">
-            <div className="sys">PPCBank<br />Policy Search</div>
+            <img className="brandlogo" src="/brand/ppcbank-logo-white.svg"
+              alt="PPCBank" width={130} height={26} />
+            <div className="sys">Policy Search</div>
             <div className="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
           </div>
           <nav className="nav">

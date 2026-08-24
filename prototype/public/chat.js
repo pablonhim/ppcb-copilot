@@ -67,7 +67,8 @@ async function login(msg) {
   const staff = users.filter((u) => /STAFF/.test(u.roles || ''));
   document.body.innerHTML = `
   <div class="lg"><div class="lgbox">
-    <h1>PPCBank<br>Policy Assistant</h1>
+    <img class="brandlogo wide" src="/brand/ppcbank-logo.svg" alt="PPCBank" width="170" height="34">
+    <h1>Policy Assistant</h1>
     <div class="tg">INTERNAL POLICY &amp; GUIDELINE SEARCH</div>
     <p>Ask about any bank policy, guideline or procedure you are permitted to see.
        Every answer quotes the clause it came from.</p>
@@ -102,7 +103,7 @@ function shell() {
   <div class="wrap">
     <aside class="rail">
       <div class="top">
-        <div class="brand"><span class="bi">◆</span>
+        <div class="brand"><span class="bi mark"><img src="/brand/ppcbank-mark.svg" alt="" width="28" height="28"></span>
           <span class="bt">PPCBank<br>Assistant</span></div>
         <button class="newchat" id="new">＋ New chat</button>
       </div>

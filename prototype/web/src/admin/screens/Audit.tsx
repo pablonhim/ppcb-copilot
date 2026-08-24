@@ -11,15 +11,8 @@ import { Api } from '../../api';
 import type { AuditQaDetail, AuditRow } from '../../types';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 
-/**
- * The label for a raw category key. The API returns keys only — the wording is
- * the client's, and it is the same wording the dependency-free client uses.
- */
-const CATEGORY_LABEL: Record<string, string> = {
-  ALL: 'ALL EVENTS', QA: 'Q&A LOGS', DOC_LIFECYCLE: 'DOCUMENT LIFECYCLE',
-  ACCESS: 'ACCESS CHANGES', APPROVAL: 'APPROVALS', ADMIN: 'ADMIN ACTIONS',
-  AUTH: 'SIGN-IN', EVAL: 'EVALUATION', REVIEW: 'QUALITY REVIEW', FEEDBACK: 'FEEDBACK',
-};
+// Category labels and their order come from the server (see the /audit route),
+// so this client and the dependency-free one cannot disagree about either.
 
 export function AuditScreen() {
   const [category, setCategory] = useState('ALL');
@@ -41,54 +34,57 @@ export function AuditScreen() {
 
   const pickOutcome = (key: string, act: string | null) => { setOutcome(key); setAction(act); };
 
+  const exportHref = `/api/audit/export?category=${encodeURIComponent(category)}`
+    + (action ? `&action=${encodeURIComponent(action)}` : '');
+
+  /* Two `.toolrow`s, which is what the mockup uses for a row of filter chips —
+   * NOT `.rb` inside a `.panel`. `.rb` is styled as `.rule .rb`, so outside a
+   * rule card it has no flex, no gap and no wrapping at all: the chips crammed
+   * together and a two-word label like "QUALITY REVIEW" broke across lines. */
   return (
     <>
-      <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">
-          FILTERS
-          <span className="r">
-            {d.total} OF {d.grandTotal} ROWS · APPEND-ONLY: THE TABLE ITSELF REJECTS UPDATE AND DELETE
-          </span>
-        </div>
-        <div className="rb" style={{ padding: '11px 16px' }}>
-          {d.categories.map((c) => (
-            <span
-              key={c}
-              className={`chip${category === c ? ' sel' : ''}`}
-              data-cat={c}
-              role="button" tabIndex={0}
-              onClick={() => setCategory(c)}
-              onKeyDown={(e) => { if (e.key === 'Enter') setCategory(c); }}
-            >{CATEGORY_LABEL[c] ?? c}</span>
-          ))}
-        </div>
-        <div className="rb" style={{ padding: '0 16px 11px' }}>
-          {d.outcomes.map((o) => (
-            <span
-              key={o.key}
-              className={`chip${outcome === o.key ? ' sel' : ''}`}
-              {...(o.key === 'REFUSED' ? { id: 'noClause' } : {})}
-              data-outcome={o.key}
-              role="button" tabIndex={0}
-              title={o.key === 'REFUSED'
-                ? 'Questions the system refused to answer, with the question that was asked'
-                : ''}
-              onClick={() => pickOutcome(o.key, o.action)}
-              onKeyDown={(e) => { if (e.key === 'Enter') pickOutcome(o.key, o.action); }}
-            >{o.label}</span>
-          ))}
-        </div>
+      <div className="toolrow">
+        <span className="scopebar" style={{ margin: 0 }}><span className="lbl">CATEGORY</span></span>
+        {d.categories.map((c) => (
+          <span
+            key={c.key}
+            className={`chip${category === c.key ? ' sel' : ''}`}
+            data-cat={c.key}
+            role="button" tabIndex={0}
+            onClick={() => setCategory(c.key)}
+            onKeyDown={(e) => { if (e.key === 'Enter') setCategory(c.key); }}
+          >{c.label}</span>
+        ))}
+      </div>
+
+      <div className="toolrow">
+        <span className="scopebar" style={{ margin: 0 }}><span className="lbl">Q&amp;A OUTCOME</span></span>
+        {d.outcomes.map((o) => (
+          <span
+            key={o.key}
+            className={`chip${outcome === o.key ? ' sel' : ''}`}
+            {...(o.key === 'REFUSED' ? { id: 'noClause' } : {})}
+            data-outcome={o.key}
+            role="button" tabIndex={0}
+            title={o.key === 'REFUSED'
+              ? 'Questions the system refused to answer, with the question that was asked'
+              : ''}
+            onClick={() => pickOutcome(o.key, o.action)}
+            onKeyDown={(e) => { if (e.key === 'Enter') pickOutcome(o.key, o.action); }}
+          >{o.label}</span>
+        ))}
+        <div style={{ flex: 1 }} />
+        <a className="btn ghost" href={exportHref}
+          title="Exports the CURRENT filter, watermarked with exporter name + timestamp.">
+          ⬇ Export CSV (watermarked)
+        </a>
       </div>
 
       <div className="panel" style={{ maxWidth: 1240 }}>
         <div className="ph">
           ENTRIES
           <span className="r">
-            <a
-              className="btn ghost"
-              href={`/api/audit/export?category=${encodeURIComponent(category)}`
-                + (action ? `&action=${encodeURIComponent(action)}` : '')}
-            >⬇ Export CSV (watermarked)</a>
+            {d.total} OF {d.grandTotal} ROWS · APPEND-ONLY: THE TABLE ITSELF REJECTS UPDATE AND DELETE
           </span>
         </div>
         {outcome === 'REFUSED' ? (

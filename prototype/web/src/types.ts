@@ -519,16 +519,19 @@ export interface AuditQaDetail {
 }
 
 /**
- * GET /audit. `categories` is a flat list of category KEYS, not objects, and
- * `outcomes` carries the audit `action` filter each choice applies — that is
- * what makes the NO CLAUSE chip work without the client hard-coding the action
- * names.
+ * GET /audit.
+ *
+ * Both filter lists arrive ORDERED AND LABELLED from the server, so the two
+ * front ends cannot show the same filters in two different orders or under two
+ * different names — which is exactly what happened when each client kept its own
+ * copy. `outcomes` also carries the audit `action` each choice filters on, so
+ * the NO CLAUSE chip works without any client hard-coding action names.
  */
 export interface AuditResponse {
   rows: AuditRow[];
   total: number;
   grandTotal: number;
-  categories: string[];
+  categories: { key: string; label: string }[];
   outcomes: { key: string; label: string; action: string | null }[];
 }
 

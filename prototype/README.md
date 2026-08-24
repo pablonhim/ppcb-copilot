@@ -68,12 +68,17 @@ where the column holds `'DEPT'` — a silent zero for all 19 departments, no err
 `web/src/types.ts` states every payload the API returns, and the build fails when
 the client disagrees with it. During the migration that mechanism immediately
 caught five more: `/dashboard` has no `queue` (that is `/jobs`), `/history` has no
-`citations` array (only a count), `/audit` returns category **keys** not objects,
-`/conversations/:id` returns `{conversation, messages}` not `{id, title, turns}`,
-and a `Citation` carries `excerpt`, not `text`. Each of those would have been a
-blank panel or a runtime crash. The types are written against **live responses**,
-not guesses — a type that lies is worse than no type, and the first draft of the
-dashboard type proved it by crashing the screen on render.
+`citations` array (only a count), `/audit` was returning bare category **keys**
+where the type claimed objects, `/conversations/:id` returns
+`{conversation, messages}` not `{id, title, turns}`, and a `Citation` carries
+`excerpt`, not `text`. Each of those would have been a blank panel or a runtime
+crash. The types are written against **live responses**, not guesses — a type
+that lies is worse than no type, and the first draft of the dashboard type proved
+it by crashing the screen on render.
+
+*(The `/audit` one was later resolved the other way round: the route now returns
+`{key, label}` objects in a fixed order, because the two clients had each been
+keeping their own copy of that list and had drifted apart. See §3d.)*
 
 ---
 
@@ -268,6 +273,66 @@ department issues and those are permanent (BR-11).
 > department under it. Whether PPCBank runs branch-level units, or posts
 > head-office staff to branches, is spec open point **Q19** — the bank has to tell
 > us, and until it does the prototype refuses to guess.
+
+## 3c. The PPCBank logo — where it came from
+
+`public/brand/` holds three files. Two are PPCBank's **own artwork, unmodified**,
+downloaded from the bank's website:
+
+| File | What it is | Source |
+|---|---|---|
+| `ppcbank-logo.svg` | full-colour lockup, 240×48 | `ppcbank.com.kh/wp-content/themes/ppcbank/dist/images/logo_23070778.svg` |
+| `ppcbank-logo-white.svg` | white lockup, 240×48 | `…/logo-white_bbe2b081.svg` |
+| `ppcbank-mark.svg` | the square mark alone, 48×48 | **derived** from `ppcbank-logo.svg` — same 17 paths, viewBox narrowed to the mark |
+
+Nothing is redrawn or traced. The mark is the colour lockup with its viewBox
+cropped to the icon and the two wordmark paths dropped, so it is the same
+artwork at a different aspect ratio.
+
+Where each one is used:
+
+| Slot | Variant | Why |
+|---|---|---|
+| Admin sidebar | white lockup | the rail is navy `--ink-surface` |
+| Both login cards | colour lockup | the card is on paper |
+| Chat rail | mark | 28 px beside "PPCBank / Assistant" |
+| Browser tab (all four entries) | mark | square, and legible at 16 px |
+
+The sidebar and login headings now read **"Policy Search"** rather than
+"PPCBank / Policy Search": the lockup already says PPCBank, and saying it twice
+in 40 px of vertical space looked like a mistake.
+
+> **One thing for the bank to confirm.** These are the assets published on
+> ppcbank.com.kh, which is not the same as being handed a brand pack. Before this
+> goes in front of anyone outside the project, ask PPCBank for the official files
+> and their usage rules (minimum sizes, clear space, whether the white lockup is
+> the approved treatment on a dark ground). Dropping in replacements is a
+> file-for-file swap — nothing but `public/brand/` needs to change.
+
+## 3d. Filter lists are served, not duplicated
+
+The audit screen's two rows of filter chips are **ordered and labelled by the
+server** (`GET /api/audit` → `categories`, `outcomes`). Each client used to keep
+its own copy, and they had drifted: the same ten category filters appeared in two
+different orders, and `REVIEW` was called *"REVIEW ACTIONS"* in one client and
+*"QUALITY REVIEW"* in the other. Now there is one ordered list with one label
+each, and a category added server-side shows up in both front ends without either
+being touched.
+
+Three layout faults were fixed with it, all in the shared stylesheet so both
+clients get them:
+
+- **`.chip` never breaks mid-label.** `white-space: nowrap` — without it
+  *"QUALITY REVIEW"* wrapped onto two lines and read as two chips.
+- **`.chip` has an explicit `line-height`.** The chips whose labels start with a
+  mockup glyph (`⊘ ⚡ ✓`) were rendering one pixel taller than their neighbours,
+  so the row sat very slightly uneven.
+- **The filters use `.toolrow`, which is what the mockup uses for a row of
+  chips.** The React screen had them in a `.panel > .rb`; `.rb` is styled as
+  `.rule .rb`, so outside a rule card it had no flex, no gap and no wrapping at
+  all, and the chips were crammed together. `test/classnames.mjs` catches a class
+  that does not exist — it cannot catch one that exists but only under a
+  different parent, which is why this needed the eye.
 
 ## 4. Honest limitations — read this before demoing to the bank
 

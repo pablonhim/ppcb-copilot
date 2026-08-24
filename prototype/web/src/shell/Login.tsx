@@ -50,7 +50,9 @@ export function Login({ variant, message, onSignedIn }: Props) {
   if (variant === 'chat') {
     return (
       <div className="lg"><div className="lgbox">
-        <h1>PPCBank<br />Policy Assistant</h1>
+        <img className="brandlogo wide" src="/brand/ppcbank-logo.svg"
+          alt="PPCBank" width={170} height={34} />
+        <h1>Policy Assistant</h1>
         <div className="tg">INTERNAL POLICY &amp; GUIDELINE SEARCH</div>
         <p>
           Ask about any bank policy, guideline or procedure you are permitted to see.
@@ -82,7 +84,9 @@ export function Login({ variant, message, onSignedIn }: Props) {
 
   return (
     <div className="loginwrap"><div className="loginbox">
-      <h1>PPCBank<br />Policy Search</h1>
+      <img className="brandlogo wide" src="/brand/ppcbank-logo.svg"
+        alt="PPCBank" width={170} height={34} />
+      <h1>Policy Search</h1>
       <div className="tag">PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE</div>
       <div className="lead">
         Sign in as one of the seeded roles. Each one sees a different menu, a different
