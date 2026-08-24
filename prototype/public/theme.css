@@ -68,6 +68,14 @@
   --rail-hover: rgba(255, 255, 255, .06);
   --rail-active: rgba(169, 130, 47, .18);
   --rail-line: rgba(255, 255, 255, .12);
+
+  /* --- role accents (sign-in role groups) --- */
+  --role-super: #a9822f;   --role-super-soft: #f4ecd9;   --role-super-line: #e0d3b0;
+  --role-auditor: #6d4b8f; --role-auditor-soft: #efe8f6;  --role-auditor-line: #d8cbe6;
+  --role-approval: #2f6f62;--role-approval-soft: #e3efeb; --role-approval-line: #c4dcd4;
+  --role-doc: #2b5d92;     --role-doc-soft: #e5eef7;      --role-doc-line: #c3d7ea;
+  --role-staff: #4a5568;   --role-staff-soft: #eceef2;    --role-staff-line: #d3d8e0;
+  --role-none: #8a8f98;    --role-none-soft: #f0f1f3;     --role-none-line: #dcdee2;
   --on-dark: #ffffff;      /* text/icons ON a coloured or dark fill */
   --ink-surface: #1c2b45;  /* a DARK SURFACE (bubbles, primary buttons) */
   --on-ink: #eef0f3;       /* text on --ink-surface */
@@ -154,6 +162,14 @@
     --rail-active: rgba(207, 161, 79, .18);
     --rail-line: rgba(255, 255, 255, .08);
 
+    /* --- role accents --- */
+    --role-super: #cfa14f;   --role-super-soft: #2a2417;   --role-super-line: #453a20;
+    --role-auditor: #b294d6; --role-auditor-soft: #221a2c;  --role-auditor-line: #3a2f49;
+    --role-approval: #46a892;--role-approval-soft: #10241f; --role-approval-line: #1e3d35;
+    --role-doc: #74a8e0;     --role-doc-soft: #14202e;      --role-doc-line: #23384d;
+    --role-staff: #9aa5b8;   --role-staff-soft: #1a1e26;    --role-staff-line: #2c323d;
+    --role-none: #7a808a;    --role-none-soft: #191b1f;     --role-none-line: #2a2d33;
+
     --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
     --sh-2: 0 2px 6px -1px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
     --sh-3: 0 10px 24px -6px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .4);
@@ -221,6 +237,14 @@
   --rail-hover: rgba(255, 255, 255, .05);
   --rail-active: rgba(207, 161, 79, .18);
   --rail-line: rgba(255, 255, 255, .08);
+
+  /* --- role accents --- */
+  --role-super: #cfa14f;   --role-super-soft: #2a2417;   --role-super-line: #453a20;
+  --role-auditor: #b294d6; --role-auditor-soft: #221a2c;  --role-auditor-line: #3a2f49;
+  --role-approval: #46a892;--role-approval-soft: #10241f; --role-approval-line: #1e3d35;
+  --role-doc: #74a8e0;     --role-doc-soft: #14202e;      --role-doc-line: #23384d;
+  --role-staff: #9aa5b8;   --role-staff-soft: #1a1e26;    --role-staff-line: #2c323d;
+  --role-none: #7a808a;    --role-none-soft: #191b1f;     --role-none-line: #2a2d33;
 
   --sh-1: 0 1px 2px rgba(0, 0, 0, .4);
   --sh-2: 0 2px 6px -1px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);

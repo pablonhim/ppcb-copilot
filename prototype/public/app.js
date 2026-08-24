@@ -368,6 +368,35 @@ const alertHtml = (e) => `<div class="alert">${esc(e.message)}` +
   `${e.data?.rule ? ` <span class="k">[${esc(e.data.rule)}]</span>` : ''}</div>`;
 
 /* ============================== LOGIN ============================== */
+/* Consecutive runs of the same primary role. The API sorts the rows
+ * most-privileged-first and marks each one's primary role, so this only has to
+ * notice where the role changes — a ranking here would be a second copy of the
+ * server's, free to drift from it and from the React client's. */
+function groupByRole(users) {
+  const groups = [];
+  for (const u of users) {
+    const last = groups[groups.length - 1];
+    const key = u.primaryRole || null;
+    if (last && last.key === key) last.users.push(u);
+    else groups.push({ key, label: u.primaryRoleLabel || 'No role', users: [u] });
+  }
+  return groups;
+}
+
+const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
+        <span class="av">${esc(initials(u.full_name))}</span>
+        <span><span class="nm">${esc(u.full_name)}</span><br>
+        <span class="rl">${esc(u.username)}</span>
+        <span class="rolechips">${(u.roleKeys || []).map((k, i) =>
+    `<span class="rolechip" data-role="${esc(k)}">${esc((u.roleLabels || [])[i] || k)}</span>`).join('')}</span></span>
+      </button>`;
+
+const roleGroupsHtml = (users) => groupByRole(users).map((g) => `
+      <div class="rolegrp" data-role="${esc(g.key || '')}">
+        <div class="rolehd"><span class="sw"></span>${esc(g.label)}<span class="ct">${g.users.length}</span><span class="ln"></span></div>
+        <div class="rolerow">${g.users.map(personaHtml).join('')}</div>
+      </div>`).join('');
+
 async function renderLogin(msg) {
   let users = [];
   try { users = await api('/demo-users'); } catch { /* ignore */ }
@@ -379,13 +408,7 @@ async function renderLogin(msg) {
     <div class="lead">Sign in as one of the seeded roles. Each one sees a different menu, a different
       library and different answers — the permission model is the demo.</div>
     ${msg ? `<div class="alert">${esc(msg)}</div>` : ''}
-    <div class="personas">
-      ${users.map((u) => `<button class="persona" data-u="${esc(u.username)}">
-        <span class="av">${esc(initials(u.full_name))}</span>
-        <span><span class="nm">${esc(u.full_name)}</span><br>
-        <span class="rl">${esc(u.username)} · ${esc((u.roles || '').replace(/,/g, ' + '))}</span></span>
-      </button>`).join('')}
-    </div>
+    <div class="personas">${roleGroupsHtml(users)}</div>
     <div class="loginform">
       <div class="ffield"><label>USERNAME</label><input id="u" value="sokha"></div>
       <div class="ffield"><label>PASSWORD</label><input id="p" type="password" value="demo1234"></div>

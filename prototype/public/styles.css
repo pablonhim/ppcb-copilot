@@ -730,3 +730,60 @@ tr.grouprow > td {
 /* The sidebar: the lockup carries the bank, so the line under it names the
    SYSTEM rather than repeating "PPCBank". */
 .logo .brandlogo { margin-bottom: 11px; }
+
+/* ==========================================================================
+   SIGN-IN ROLE GROUPS
+
+   The seeded personas used to be one flat grid, which made the screen a list of
+   names when the point of it is the ROLES — the whole demo is that each role
+   sees a different product. They are grouped by role now, most-privileged first
+   (the order the API sends, §8.0(5)), with one accent colour per role.
+
+   Colour never carries the meaning on its own: the group is titled with the
+   role in words and every card repeats it as a badge, so the screen still reads
+   correctly for someone who cannot separate the hues, or in print. The colour
+   is the fast path to "where are the approvers", not the only path.
+
+   A person holding two roles is filed under the higher one and badged with
+   both, rather than listed twice — one card per human, and the second role is
+   still visible on it.
+   ========================================================================== */
+.personas{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;}
+
+.rolegrp{--role:var(--role-none);--role-soft:var(--role-none-soft);--role-line:var(--role-none-line);}
+.rolegrp[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}
+.rolegrp[data-role="AUDITOR"]{--role:var(--role-auditor);--role-soft:var(--role-auditor-soft);--role-line:var(--role-auditor-line);}
+.rolegrp[data-role="APPROVAL_MANAGER"]{--role:var(--role-approval);--role-soft:var(--role-approval-soft);--role-line:var(--role-approval-line);}
+.rolegrp[data-role="DOC_MANAGER"]{--role:var(--role-doc);--role-soft:var(--role-doc-soft);--role-line:var(--role-doc-line);}
+.rolegrp[data-role="STAFF"]{--role:var(--role-staff);--role-soft:var(--role-staff-soft);--role-line:var(--role-staff-line);}
+
+.rolehd{display:flex;align-items:center;gap:8px;padding:0 2px 7px;
+  font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.13em;
+  color:var(--role);text-transform:uppercase;}
+.rolehd .sw{width:9px;height:9px;border-radius:2px;background:var(--role);flex:none;}
+.rolehd .ct{color:var(--ink-mute);letter-spacing:.06em;}
+.rolehd .ln{flex:1;height:1px;background:var(--role-line);}
+
+.rolerow{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:8px;}
+
+/* The card takes the group's accent: a left edge that identifies the role at a
+   glance, and an avatar in the same colour so the two read as one unit. */
+.rolegrp .persona{border-left:3px solid var(--role);}
+.rolegrp .persona:hover{border-color:var(--role);background:var(--role-soft);}
+.rolegrp .persona .av{background:var(--role);}
+
+/* Every role the person holds, in words. The second badge is why a two-role
+   user needs only one card. */
+.rolechips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.rolechip{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.07em;
+  padding:1px 5px;border-radius:var(--r-sm);white-space:nowrap;
+  background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
+
+/* A badge carries ITS OWN role colour, not the group's — otherwise a Document
+   Manager who also approves would show two badges in the approval colour, and
+   the colour would stop meaning "role". */
+.rolechip[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}
+.rolechip[data-role="AUDITOR"]{--role:var(--role-auditor);--role-soft:var(--role-auditor-soft);--role-line:var(--role-auditor-line);}
+.rolechip[data-role="APPROVAL_MANAGER"]{--role:var(--role-approval);--role-soft:var(--role-approval-soft);--role-line:var(--role-approval-line);}
+.rolechip[data-role="DOC_MANAGER"]{--role:var(--role-doc);--role-soft:var(--role-doc-soft);--role-line:var(--role-doc-line);}
+.rolechip[data-role="STAFF"]{--role:var(--role-staff);--role-soft:var(--role-staff-soft);--role-line:var(--role-staff-line);}

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
 import { config } from './config.js';
-import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES } from './rbac.js';
+import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, LANDING } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
@@ -288,11 +288,38 @@ export async function handleApi(req, res, url, body) {
       : { authenticated: false });
   }
   if (seg[0] === 'demo-users' && method === 'GET') {
-    // Prototype convenience only: lets the login screen list the seeded personas.
-    return json(res, 200, all(
+    /* Prototype convenience only: lets the login screen list the seeded personas.
+     *
+     * The ORDER and the primary role are decided here, not in each client. Both
+     * front ends group these cards by role, and a ranking duplicated per client
+     * is a ranking that drifts — the same lesson the audit category list taught.
+     * §8.0(5) already ranks the roles most-privileged-first for the landing
+     * page, so that ranking is reused rather than a second one invented.
+     *
+     * Rows arrive sorted, so a client groups by walking the list and starting a
+     * new group whenever primaryRole changes. It never needs the rank itself. */
+    const rank = LANDING.map(([key]) => key);
+    const rankOf = (key) => { const i = rank.indexOf(key); return i < 0 ? rank.length : i; };
+    const rows = all(
       `SELECT u.username, u.full_name, GROUP_CONCAT(r.key) roles FROM users u
          LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
-        GROUP BY u.id ORDER BY u.id`).map((u) => ({ ...u, password: 'demo1234' })));
+        GROUP BY u.id ORDER BY u.id`)
+      .map((u) => {
+        // Most-privileged first, so roleKeys[0] is the one that decides the group.
+        const roleKeys = (u.roles || '').split(',').filter(Boolean)
+          .sort((a, b) => rankOf(a) - rankOf(b));
+        return {
+          ...u,
+          roleKeys,
+          roleLabels: roleKeys.map((k) => ROLE_NAMES[k] || k),
+          primaryRole: roleKeys[0] || null,
+          primaryRoleLabel: roleKeys.length ? (ROLE_NAMES[roleKeys[0]] || roleKeys[0]) : 'No role',
+          password: 'demo1234',
+        };
+      })
+      .sort((a, b) => rankOf(a.primaryRole) - rankOf(b.primaryRole)
+        || a.full_name.localeCompare(b.full_name));
+    return json(res, 200, rows);
   }
 
   const p = principalFor(req);

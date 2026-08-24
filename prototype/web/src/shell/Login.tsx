@@ -16,6 +16,22 @@ interface Props {
 const initials = (name: string) => String(name || '?')
   .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
+/**
+ * Consecutive runs of the same primary role. The API already sorts the rows
+ * most-privileged-first, so this only has to notice where the role changes —
+ * deliberately NOT a ranking of its own, because the dependency-free client
+ * would then need a second copy of it and the two would drift.
+ */
+function groupByRole(users: DemoUser[]) {
+  const groups: { key: string | null; label: string; users: DemoUser[] }[] = [];
+  for (const u of users) {
+    const last = groups[groups.length - 1];
+    if (last && last.key === (u.primaryRole ?? null)) last.users.push(u);
+    else groups.push({ key: u.primaryRole ?? null, label: u.primaryRoleLabel || 'No role', users: [u] });
+  }
+  return groups;
+}
+
 export function Login({ variant, message, onSignedIn }: Props) {
   const [users, setUsers] = useState<DemoUser[]>([]);
   const [username, setUsername] = useState('');
@@ -93,20 +109,38 @@ export function Login({ variant, message, onSignedIn }: Props) {
         library and different answers — the permission model is the demo.
       </div>
       {error ? <div className="alert">{error}</div> : null}
-      {/* Markup follows the approved mockup exactly — .persona with .av/.nm/.rl,
-          and the two fields inside .ffield. The stylesheet is shared with the
-          dependency-free client, so any drift here shows up as a broken layout
-          rather than a different one. */}
+      {/* Grouped by role, most-privileged first — the API sends the rows in that
+          order and marks each one's primary role, so the grouping is a walk over
+          the list rather than a ranking this client keeps its own copy of. */}
       <div className="personas">
-        {users.map((u) => (
-          <button key={u.username} className="persona" data-u={u.username} disabled={busy}
-            onClick={() => { setUsername(u.username); void go(u.username); }}>
-            <span className="av">{initials(u.full_name)}</span>
-            <span>
-              <span className="nm">{u.full_name}</span><br />
-              <span className="rl">{u.username} · {(u.roles ?? '').replace(/,/g, ' + ')}</span>
-            </span>
-          </button>
+        {groupByRole(users).map((g) => (
+          <div className="rolegrp" key={g.key ?? 'none'} data-role={g.key}>
+            <div className="rolehd">
+              <span className="sw" />
+              {g.label}
+              <span className="ct">{g.users.length}</span>
+              <span className="ln" />
+            </div>
+            <div className="rolerow">
+              {g.users.map((u) => (
+                <button key={u.username} className="persona" data-u={u.username} disabled={busy}
+                  onClick={() => { setUsername(u.username); void go(u.username); }}>
+                  <span className="av">{initials(u.full_name)}</span>
+                  <span>
+                    <span className="nm">{u.full_name}</span><br />
+                    <span className="rl">{u.username}</span>
+                    <span className="rolechips">
+                      {(u.roleKeys ?? []).map((k, i) => (
+                        <span className="rolechip" key={k} data-role={k}>
+                          {u.roleLabels?.[i] ?? k}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
       <div className="loginform">

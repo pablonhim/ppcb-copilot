@@ -66,7 +66,14 @@ export interface SessionResponse {
 export interface DemoUser {
   username: string;
   full_name: string;
+  /** Comma-joined keys, kept as-is for callers that only need to match one. */
   roles: string;
+  /** The same keys, most-privileged first. roleKeys[0] decides the group. */
+  roleKeys: string[];
+  /** Display names for roleKeys, index for index. */
+  roleLabels: string[];
+  primaryRole: string | null;
+  primaryRoleLabel: string;
   departments: string | null;
 }
 

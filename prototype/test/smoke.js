@@ -1016,6 +1016,33 @@ section('HTTP layer — the API is the security boundary, not the menu');
 
   const badLogin = await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'wrong' } });
   eq('a wrong password is rejected', badLogin.status, 401);
+  /* The sign-in screen groups the seeded personas by role and colours each
+   * group. Both front ends do that by walking the list the API returns, so the
+   * ORDER and the primary role are the contract — a ranking kept per client is a
+   * ranking that drifts, which is what the audit filter list already taught. */
+  const demo = await call('/api/demo-users');
+  eq('the persona list is public, so the login screen can show it', demo.status, 200);
+  ok('every persona carries its roles most-privileged-first',
+    demo.body.every((u) => Array.isArray(u.roleKeys) && u.roleKeys.length === u.roleLabels.length),
+    JSON.stringify(demo.body[0]));
+  ok('and a primary role with a human label to group under',
+    demo.body.every((u) => u.primaryRole && u.primaryRoleLabel),
+    demo.body.filter((u) => !u.primaryRole).map((u) => u.username).join());
+  const rankOrder = ['SUPER_ADMIN', 'AUDITOR', 'APPROVAL_MANAGER', 'DOC_MANAGER', 'STAFF'];
+  const seenRanks = demo.body.map((u) => rankOrder.indexOf(u.primaryRole));
+  ok('rows arrive sorted by authority, so grouping is a walk not a sort',
+    seenRanks.every((r, i) => i === 0 || r >= seenRanks[i - 1]),
+    demo.body.map((u) => u.primaryRole).join(','));
+  ok('each role appears in ONE run, so a group is never split in two',
+    new Set(demo.body.map((u) => u.primaryRole)).size
+      === demo.body.filter((u, i) => i === 0 || u.primaryRole !== demo.body[i - 1].primaryRole).length,
+    demo.body.map((u) => u.primaryRole).join(','));
+  ok('a two-role persona is filed under the higher role and keeps both labels',
+    demo.body.filter((u) => u.roleKeys.length > 1)
+      .every((u) => u.primaryRole === u.roleKeys[0]
+        && rankOrder.indexOf(u.roleKeys[0]) < rankOrder.indexOf(u.roleKeys[1])),
+    JSON.stringify(demo.body.filter((u) => u.roleKeys.length > 1).map((u) => u.roleKeys)));
+
 
   const login = await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'demo1234' } });
   eq('login succeeds', login.status, 200);
