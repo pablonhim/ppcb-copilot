@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+
+  "buildCommand": "npm --prefix prototype/web ci && npm --prefix prototype/web run build && node prototype/src/seed.js --reset && mkdir -p vercel-static && printf 'User-agent: *\nDisallow: /\n' > vercel-static/robots.txt",
+
+  "outputDirectory": "vercel-static",
+
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "prototype/**",
+      "excludeFiles": "prototype/web/node_modules/**",
+      "maxDuration": 60
+    }
+  },
+
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index?__p=/$1" }
+  ],
+
+  "env": {
+    "LLM_PROVIDER": "offline"
+  }
+}

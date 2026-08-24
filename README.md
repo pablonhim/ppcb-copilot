@@ -56,6 +56,53 @@ different library and different answers; that is the demonstration.
 | **`Policy_Search_System_Proposal.pptx`** | The proposal deck. |
 | **`prototype/`** | The working implementation. **[Full documentation →](prototype/README.md)** |
 
+## Deploying
+
+```bash
+vercel --prod          # first deploy: accept the detected settings, vercel.json has the rest
+```
+
+| File | What it does |
+|---|---|
+| **`vercel.json`** | Builds the React client, seeds the database, and rewrites **every** path to one function. |
+| **`api/index.js`** | That function. It sets the writable paths, copies the seeded database into `/tmp`, then hands the request to `prototype/server.js`. |
+| **`package.json`** (root) | Pins Node 24 — `node:sqlite` is unflagged there, and behind `--experimental-sqlite` on Node 22. |
+| **`.vercelignore`** | Keeps the proposal documents out of the deployment. The deployment root is served as static files, and these are the bank's internal documents. |
+
+If the platform has no Node 24 available, the fallback is Node 22 with
+`NODE_OPTIONS=--experimental-sqlite` set as an environment variable — `node:sqlite`
+is the same module, just flagged there.
+
+Routing is **not** re-expressed as `vercel.json` rewrites. A single catch-all
+sends everything through the same `handleRequest` that `node server.js` uses, so
+the SPA fallback, the `/legacy` split and the asset cache rules exist once and
+cannot drift between local and deployed. The cost is that static assets are
+served by a function invocation instead of the CDN — the wrong trade for a
+production site, the right one for a demo whose whole value is being identical
+to what runs locally.
+
+### What a serverless deployment cannot do
+
+The prototype keeps its state in a **file-backed SQLite database** and writes
+uploads beside it. A Vercel function gets a read-only bundle and a `/tmp` that
+belongs to one instance and dies with it, so:
+
+- **Writes do not persist.** Approvals, uploads, edits, audit rows and login
+  sessions live as long as the instance that served them; a cold start returns
+  the demo to its seeded state.
+- **Sessions are database rows**, so a second concurrent instance does not
+  recognise a cookie the first one issued — under load, logins appear to drop.
+- **There is no background worker.** The ingestion worker and the §2.4
+  effectivity sweep are `setInterval` timers, and a frozen instance runs no
+  timers; both are driven by API traffic instead (the UI already polls job
+  progress, so each poll is a tick).
+
+None of that is fixable within the serverless model — it is the model. For a
+deployment with real users, run this on a **container host with a persistent
+volume** (Render, Railway, Fly, or the bank's own on-premise target per
+`Infrastructure_Sizing_Estimate.md`): `npm start` on Node 24 with a mounted
+`DATA_DIR` is the whole contract, and every limitation above disappears.
+
 ## The three claims the prototype exists to prove
 
 1. **Every answer cites its clause, or refuses.** Citation enforcement is in

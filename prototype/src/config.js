@@ -9,9 +9,18 @@ export const ROOT = path.resolve(here, '..');
 const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
 
+/* Where MUTABLE state lives, split out from ROOT because a read-only deployment
+ * target (a serverless function, a container built from an immutable image) can
+ * serve the code straight out of the bundle but must put the database and the
+ * uploaded files somewhere writable — /tmp, or a mounted volume. Locally both
+ * still resolve under prototype/data, so `npm start` is unchanged. */
+const dataDir = process.env.DATA_DIR || path.join(ROOT, 'data');
+
 export const config = {
   port: num(process.env.PORT, 4000),
-  dbFile: process.env.DB_FILE || path.join(ROOT, 'data', 'policy.db'),
+  dataDir,
+  uploadsDir: process.env.UPLOADS_DIR || path.join(dataDir, 'uploads'),
+  dbFile: process.env.DB_FILE || path.join(dataDir, 'policy.db'),
   samplesDir: path.join(ROOT, 'samples'),
   publicDir: path.join(ROOT, 'public'),
 

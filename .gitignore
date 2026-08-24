@@ -30,3 +30,7 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 *.bak
+
+# Vercel: local CLI state, and the static output the build creates
+.vercel/
+vercel-static/

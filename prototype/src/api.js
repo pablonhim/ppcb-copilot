@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { all, one, run } from './db.js';
-import { config, ROOT } from './config.js';
+import { config } from './config.js';
 import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
@@ -250,7 +250,7 @@ export function saveUpload({ filename, contentBase64, samplePath }) {
     { status: 413 });
   }
 
-  const dir = path.join(ROOT, 'data', 'uploads');
+  const dir = config.uploadsDir;
   fs.mkdirSync(dir, { recursive: true });
   const safe = `${Date.now()}_${base.replace(/[^\w.\-]/g, '_')}`;
   const dest = path.join(dir, safe);

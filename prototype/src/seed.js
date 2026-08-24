@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run, getDb, closeDb } from './db.js';
-import { config, ROOT } from './config.js';
+import { config } from './config.js';
 import { ROLE_PERMS, ROLE_NAMES, loadPrincipal } from './rbac.js';
 import { makeHash } from './hash.js';
 import { generateBinarySamples } from './make-samples.js';
@@ -119,7 +119,7 @@ function resetDb() {
       throw e;
     }
   }
-  const up = path.join(ROOT, 'data', 'uploads');
+  const up = config.uploadsDir;
   if (fs.existsSync(up)) fs.rmSync(up, { recursive: true, force: true });
   getDb();
 }

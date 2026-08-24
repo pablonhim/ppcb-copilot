@@ -173,29 +173,38 @@ function serveStatic(res, urlPath) {
   return serveReact(res, rel);
 }
 
+/**
+ * The whole application as ONE request listener. Kept separate from
+ * createServer() so a host that owns the listening socket itself — a serverless
+ * function, a platform adapter — can mount the identical routing rather than
+ * reimplementing them; the deployed app and `node server.js` are then the same
+ * code path, and cannot drift.
+ */
+export async function handleRequest(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  try {
+    if (url.pathname.startsWith('/api')) {
+      const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req) : {};
+      await handleApi(req, res, url, body);
+      return;
+    }
+    serveStatic(res, url.pathname);
+  } catch (err) {
+    if (res.headersSent) { try { res.end(); } catch {} return; }
+    if (err instanceof PermissionError) return json(res, 403, { error: err.message, permissionKey: err.permKey });
+    if (err instanceof RuleError) return json(res, err.status || 400, { error: err.message, rule: err.rule });
+    // Administration guards (no self-lockout, referential integrity, validation)
+    // carry their own status: 409 for a refused conflict, 400 for bad input.
+    if (err instanceof AdminError) return json(res, err.status || 400, { error: err.message, rule: err.rule });
+    const status = err.status || 500;
+    if (status >= 500) console.error('[server]', err);
+    return json(res, status, { error: err.message, code: err.code || undefined });
+  }
+}
+
 export function createServer() {
   getDb();
-  return http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    try {
-      if (url.pathname.startsWith('/api')) {
-        const body = ['POST', 'PUT', 'PATCH'].includes(req.method) ? await readBody(req) : {};
-        await handleApi(req, res, url, body);
-        return;
-      }
-      serveStatic(res, url.pathname);
-    } catch (err) {
-      if (res.headersSent) { try { res.end(); } catch {} return; }
-      if (err instanceof PermissionError) return json(res, 403, { error: err.message, permissionKey: err.permKey });
-      if (err instanceof RuleError) return json(res, err.status || 400, { error: err.message, rule: err.rule });
-      // Administration guards (no self-lockout, referential integrity, validation)
-      // carry their own status: 409 for a refused conflict, 400 for bad input.
-      if (err instanceof AdminError) return json(res, err.status || 400, { error: err.message, rule: err.rule });
-      const status = err.status || 500;
-      if (status >= 500) console.error('[server]', err);
-      return json(res, status, { error: err.message, code: err.code || undefined });
-    }
-  });
+  return http.createServer(handleRequest);
 }
 
 // Run directly: node server.js
