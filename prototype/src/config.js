@@ -92,6 +92,16 @@ export const config = {
   // ---- Quality loop (spec §10.5.5) ----
   feedback: { downvoteThreshold: num(process.env.DOWNVOTE_THRESHOLD, 3), windowDays: num(process.env.DOWNVOTE_WINDOW_DAYS, 7) },
 
+  /* ---- Sessions (src/session.js) ----
+   * Signed and self-contained so any instance can verify a token without a
+   * shared session store. SESSION_SECRET is the right answer for a real
+   * deployment; without it the key is generated once and kept in the database.
+   * The lifetime is short BECAUSE a stateless token cannot be revoked. */
+  session: {
+    secret: process.env.SESSION_SECRET || null,
+    ttlHours: num(process.env.SESSION_TTL_HOURS, 12),
+  },
+
   embedDims: num(process.env.EMBED_DIMS, 256),
 };
 

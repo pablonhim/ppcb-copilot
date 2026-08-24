@@ -11,6 +11,7 @@ import { config } from './config.js';
 import { ROLE_PERMS, ROLE_NAMES, loadPrincipal } from './rbac.js';
 import { makeHash } from './hash.js';
 import { generateBinarySamples } from './make-samples.js';
+import { ensureStoredSecret } from './session.js';
 import { generateCorpus } from './make-corpus.js';
 import * as lifecycle from './lifecycle.js';
 import { drainQueue } from './pipeline.js';
@@ -557,6 +558,13 @@ export async function seed({ reset = false } = {}) {
     }
   }
   log.push(`golden evaluation set: ${one('SELECT COUNT(*) c FROM eval_items WHERE set_id = ?', setId).c} items`);
+
+  /* The session signing key. Created HERE, not on first request: an instance
+   * that generated its own would reject every token minted by another one,
+   * which is the whole bug signed sessions exist to fix. Overridden by
+   * SESSION_SECRET wherever that is set. */
+  ensureStoredSecret();
+  log.push('session signing key: ready');
 
   audit(admin, 'ADMIN', 'SEED_COMPLETED', null, { documents: one('SELECT COUNT(*) c FROM documents').c });
   return log;

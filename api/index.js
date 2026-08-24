@@ -14,11 +14,17 @@
  * SQLite database and writes uploads next to it. A serverless function gets a
  * read-only bundle plus a /tmp that belongs to one instance and dies with it, so:
  *
- *   - Writes (approvals, uploads, edits, audit rows, logins) live only as long
- *     as the instance that served them. A cold start resets to the seeded state.
- *   - Sessions are DB rows, so a second concurrent instance does not recognise a
- *     cookie issued by the first — under load, logins appear to drop.
+ *   - Writes (approvals, uploads, edits, audit rows) live only as long as the
+ *     instance that served them. A cold start resets to the seeded state.
  *   - There is no background worker; see the drain below.
+ *
+ * Sessions used to be on that list — a cookie issued by one instance was
+ * unknown to the next, and the user was thrown back to the login screen at
+ * random. src/session.js fixed it by signing the token instead of storing it,
+ * so any instance holding the same key accepts it. Set SESSION_SECRET in the
+ * project settings to own that key; without it the seed generates one into the
+ * database, which is baked into the bundle and therefore still identical across
+ * instances — fine for a demo, but rotated on every rebuild.
  *
  * That is fine for showing the system, and wrong for anything with real users.
  * A container host with a persistent volume (Render, Railway, Fly) runs this
@@ -76,6 +82,11 @@ async function boot() {
     await seed({ reset: true });
   }
   console.log('[vercel] database %s at %s', origin, process.env.DB_FILE);
+  if (!process.env.SESSION_SECRET) {
+    console.warn('[vercel] SESSION_SECRET is not set — signing with the key the '
+      + 'seed put in the bundled database. Sessions work across instances, but '
+      + 'every rebuild rotates the key and signs everyone out.');
+  }
 
   const { drainQueue } = await import('../prototype/src/pipeline.js');
   const { activateScheduled } = await import('../prototype/src/lifecycle.js');

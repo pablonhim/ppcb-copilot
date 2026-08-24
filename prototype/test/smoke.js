@@ -39,6 +39,7 @@ const lifecycle = await import('../src/lifecycle.js');
 const { saveUpload: apiSaveUpload } = await import('../src/api.js');
 const pipeline = await import('../src/pipeline.js');
 const cache = await import('../src/cache.js');
+const sessionSvc = await import('../src/session.js');
 const retrieval = await import('../src/retrieval.js');
 const evalSvc = await import('../src/eval.js');
 const { createServer } = await import('../server.js');
@@ -951,6 +952,46 @@ section('AC-01 / AC-03 / AC-05 — the golden evaluation set produces a verdict'
   ok('the run produces an explicit GO / NO-GO verdict', ['GO', 'NO-GO'].includes(out.verdict));
   ok('a run below target is reported as NO-GO rather than quietly passing',
     out.accuracy >= 0.9 ? out.verdict === 'GO' : out.verdict === 'NO-GO');
+}
+
+section('Sessions are signed, not stored — any instance can verify one (§8.0)');
+{
+  const uid = sokha.id;
+  const tok = sessionSvc.issue(uid);
+  eq('a freshly issued token resolves to its user', sessionSvc.verify(tok), uid);
+  ok('and it carries only an id and an expiry, never the permitted set',
+    !/perm|role|dept/i.test(Buffer.from(tok.split('.')[1], 'base64url').toString('utf8')),
+    Buffer.from(tok.split('.')[1], 'base64url').toString('utf8'));
+
+  /* The point of signing: there is no row to look up, so a SECOND process with
+   * the same key accepts the first one's token. This is what the /tmp-per-
+   * instance Vercel deployment needs — a stored session could not do it. */
+  const parts = tok.split('.');
+  eq('the token is versioned so the format can change later', parts[0], 'v1');
+
+  eq('a token with a tampered payload is refused',
+    sessionSvc.verify(`v1.${Buffer.from(`${uid + 1}.${Math.floor(Date.now() / 1000) + 60}`, 'utf8').toString('base64url')}.${parts[2]}`), null);
+  eq('a token with a tampered signature is refused',
+    sessionSvc.verify(`${parts[0]}.${parts[1]}.${'A'.repeat(parts[2].length)}`), null);
+  eq('an unsigned bearer of the old hex shape is refused',
+    sessionSvc.verify('a'.repeat(48)), null);
+  eq('junk does not throw, it is simply anonymous', sessionSvc.verify('not-a-token'), null);
+  eq('an absent token is anonymous', sessionSvc.verify(null), null);
+  eq('an expired token is refused', sessionSvc.verify(sessionSvc.issue(uid, { ttlHours: -1 })), null);
+
+  // The signing key must survive a restart, or every deploy signs everyone out.
+  ok('the signing key is persisted, so a restart does not invalidate sessions',
+    !!one("SELECT value FROM settings WHERE key = 'session_secret'"));
+
+  // EC-09 again, from the other side: nothing about authority is in the token,
+  // so deactivating an account takes effect on the very next request.
+  const spare = one("SELECT id FROM users WHERE username = 'thida'").id;
+  const spareTok = sessionSvc.issue(spare);
+  eq('a live account resolves', sessionSvc.verify(spareTok), spare);
+  run('UPDATE users SET active = 0 WHERE id = ?', spare);
+  eq('the token still verifies (it is only a signature)', sessionSvc.verify(spareTok), spare);
+  eq('but the principal is gone, so the request is anonymous', loadPrincipal(spare), null);
+  run('UPDATE users SET active = 1 WHERE id = ?', spare);
 }
 
 // ================================================================

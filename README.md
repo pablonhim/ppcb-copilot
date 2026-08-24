@@ -87,17 +87,37 @@ The prototype keeps its state in a **file-backed SQLite database** and writes
 uploads beside it. A Vercel function gets a read-only bundle and a `/tmp` that
 belongs to one instance and dies with it, so:
 
-- **Writes do not persist.** Approvals, uploads, edits, audit rows and login
-  sessions live as long as the instance that served them; a cold start returns
-  the demo to its seeded state.
-- **Sessions are database rows**, so a second concurrent instance does not
-  recognise a cookie the first one issued — under load, logins appear to drop.
+- **Writes do not persist.** Approvals, uploads, edits and audit rows live as
+  long as the instance that served them; a cold start returns the demo to its
+  seeded state.
+- **Sign-out cannot revoke.** Sessions are signed rather than stored (see
+  below), so clearing the cookie is all sign-out does — a token copied out of
+  the browser stays valid until it expires. Hence the short
+  `SESSION_TTL_HOURS` (12).
 - **There is no background worker.** The ingestion worker and the §2.4
   effectivity sweep are `setInterval` timers, and a frozen instance runs no
   timers; both are driven by API traffic instead (the UI already polls job
   progress, so each poll is a tick).
 
-None of that is fixable within the serverless model — it is the model. For a
+### Sessions, and why they are signed
+
+A cookie issued by one instance was unknown to the next, because the session was
+a row in that instance's own `/tmp` copy of the database — which is what put
+`not authenticated` and `0 DOCS INDEXED` on a screen that had just logged in
+successfully. [`prototype/src/session.js`](prototype/src/session.js) removes the
+lookup: the token is an HMAC-signed `user id + expiry`, so any instance holding
+the same key verifies it with no shared storage.
+
+Set **`SESSION_SECRET`** in the Vercel project settings to own that key. Without
+it the seed generates one into the database, which the build bakes into the
+bundle — identical across instances, so the demo works, but rotated on every
+rebuild, which signs everyone out.
+
+The token carries an id and an expiry and nothing else, so §8.0/EC-09 still
+holds: permissions are re-resolved from the database on every request, and a
+deactivated account stops working immediately rather than at token expiry.
+
+None of the rest is fixable within the serverless model — it is the model. For a
 deployment with real users, run this on a **container host with a persistent
 volume** (Render, Railway, Fly, or the bank's own on-premise target per
 `Infrastructure_Sizing_Estimate.md`): `npm start` on Node 24 with a mounted

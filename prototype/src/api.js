@@ -3,7 +3,6 @@
 // hiding is convenience; the API check is the real security boundary."
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { all, one, run } from './db.js';
 import { config } from './config.js';
 import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES } from './rbac.js';
@@ -17,6 +16,7 @@ import { scopeChips, permittedDocumentIds } from './retrieval.js';
 import { providerName } from './llm.js';
 import { verifyHash } from './hash.js';
 import * as admin from './admin.js';
+import * as session from './session.js';
 
 // ---------------------------------------------------------------- auth
 // Hashing lives in ./hash.js so src/admin.js can use it too (api.js imports
@@ -26,20 +26,20 @@ export { makeHash } from './hash.js';
 function login(username, password) {
   const u = one('SELECT * FROM users WHERE username = ? AND active = 1', username);
   if (!u || !verifyHash(password, u.password_hash)) return null;
-  const token = crypto.randomBytes(24).toString('hex');
-  run('INSERT INTO sessions (token, user_id) VALUES (?,?)', token, u.id);
+  // Signed, not stored: see src/session.js for why there is no longer a row.
+  const token = session.issue(u.id);
   audit({ id: u.id, full_name: u.full_name }, 'AUTH', 'LOGIN', u.username, null);
   return { token, principal: loadPrincipal(u.id) };
 }
 
 function principalFor(req) {
-  const cookie = /(?:^|;\s*)sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
-  const token = req.headers['x-session'] || (cookie ? cookie[1] : null);
-  if (!token) return null;
-  const s = one('SELECT user_id FROM sessions WHERE token = ?', token);
-  // EC-09: the permitted set is resolved per REQUEST, never cached in a session,
-  // so a department transfer takes effect on the next question.
-  return s ? loadPrincipal(s.user_id) : null;
+  const userId = session.verify(session.tokenFrom(req));
+  if (!userId) return null;
+  /* EC-09: the permitted set is resolved per REQUEST, never carried in the
+   * token, so a department transfer takes effect on the next question — and
+   * loadPrincipal returns null for a deactivated account, so a token issued
+   * before the account was switched off stops working immediately. */
+  return loadPrincipal(userId);
 }
 
 // ---------------------------------------------------------------- menu (§8.1)
@@ -274,7 +274,7 @@ export async function handleApi(req, res, url, body) {
   if (seg[0] === 'login' && method === 'POST') {
     const r = login(body.username, body.password);
     if (!r) return json(res, 401, { error: 'invalid credentials' });
-    res.setHeader('set-cookie', `sid=${r.token}; HttpOnly; Path=/; SameSite=Lax`);
+    res.setHeader('set-cookie', session.cookieFor(r.token, req));
     return json(res, 200, { token: r.token, user: r.principal, menu: menuFor(r.principal) });
   }
   // Boot-time probe. Deliberately 200 whether or not a session exists: /api/me
@@ -299,9 +299,11 @@ export async function handleApi(req, res, url, body) {
   if (!p) return json(res, 401, { error: 'not authenticated' });
 
   if (seg[0] === 'logout' && method === 'POST') {
-    const cookie = /(?:^|;\s*)sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
-    const token = req.headers['x-session'] || (cookie ? cookie[1] : null);
-    if (token) run('DELETE FROM sessions WHERE token = ?', token);
+    /* Clearing the cookie is the whole of sign-out now. A signed token cannot
+     * be un-signed, so one already copied out of the browser stays valid until
+     * it expires — the trade documented at the top of src/session.js, and the
+     * reason SESSION_TTL_HOURS is short. */
+    res.setHeader('set-cookie', session.cookieFor(null, req, { clear: true }));
     audit(p, 'AUTH', 'LOGOUT', p.username, null);
     return json(res, 200, { ok: true });
   }

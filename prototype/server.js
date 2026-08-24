@@ -10,6 +10,7 @@ import { activateScheduled } from './src/lifecycle.js';
 import { PermissionError } from './src/rbac.js';
 import { RuleError } from './src/lifecycle.js';
 import { AdminError } from './src/admin.js';
+import { secretSource as sessionSecretSource, ensureStoredSecret } from './src/session.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -204,6 +205,13 @@ export async function handleRequest(req, res) {
 
 export function createServer() {
   getDb();
+  /* Create the session signing key here if the database predates it, so a copy
+   * taken from this database afterwards carries the same key. It cannot live in
+   * getDb() — db.js is imported BY session.js, and the cycle would be worse
+   * than the explicit call. Doing it lazily on the first request instead is the
+   * one option that must be avoided: several instances would each mint their
+   * own and reject each other's tokens. */
+  ensureStoredSecret();
   return http.createServer(handleRequest);
 }
 
@@ -222,6 +230,7 @@ if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` ||
     console.log(`  http://localhost:${config.port}`);
     console.log(`  LLM provider: ${config.llm.provider}${config.llm.provider === 'offline' ? ' (deterministic, no network, no API key)' : ` (${config.llm.model})`}`);
     console.log(`  DB: ${config.dbFile}`);
+    console.log(`  Sessions: signed, ${sessionSecretSource()} · ${config.session.ttlHours}h lifetime`);
     console.log(reactBuilt()
       ? `  Front end: React build at /  and /chat  ·  dependency-free client at /legacy`
       : `  Front end: dependency-free client at /  and /chat  (run "npm run build" in web/ to serve React)`);

@@ -254,6 +254,10 @@ CREATE TABLE IF NOT EXISTS conversations (
 CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+/* Superseded by src/session.js: tokens are signed and carry the user id, so
+ * there is nothing to look up and no row to write. The table is left in the
+ * schema because an existing database has one and dropping it would make a
+ * migrated database differ from a fresh one for no gain — nothing reads it. */
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now')));
