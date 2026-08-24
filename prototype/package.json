@@ -1,0 +1,16 @@
+{
+  "name": "policy-search-rag-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable prototype of the Internal Policy & Guideline Search System (RAG) — zero runtime dependencies.",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node src/seed.js --reset",
+    "test": "node test/smoke.js",
+    "eval": "node src/eval.js --run"
+  },
+  "optionalDependencies": {},
+  "comment": "@anthropic-ai/sdk is loaded lazily ONLY when LLM_PROVIDER=anthropic. Install it with `npm i @anthropic-ai/sdk` to enable that path; the default offline provider needs nothing."
+}

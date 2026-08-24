@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>PPCBank Policy Assistant</title>
+<!-- Applied before first paint so a dark-mode reload never flashes white. -->
+<script>
+  try {
+    var t = localStorage.getItem('ps-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* storage blocked — fall back to the OS preference */ }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/chat.css">
+</head>
+<body>
+<div class="lg"><div class="lgbox"><h1>PPCBank Policy Assistant</h1><div class="tg">LOADING…</div></div></div>
+<script src="/chat.js"></script>
+</body>
+</html>

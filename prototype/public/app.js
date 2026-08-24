@@ -1,0 +1,1879 @@
+/* Live client for the Policy & Guideline Search System prototype.
+ *
+ * The markup here deliberately mirrors policy_search_system_mockup.html class
+ * for class — .app/.sidebar/.topbar, the .thread chat with .q bubbles and .a
+ * answer cards, .cite chips, .srcs/.src, the collapsible .oldwrap, the .trace
+ * strip, .rule cards with .sw toggles and .tagx tags, .kpi/.panel/.bars.
+ * Same stylesheet, same wording, real data behind it.
+ *
+ * Menus still come from /api/me: a role that cannot use an item never sees it.
+ */
+'use strict';
+
+// Printed once on load: compare with the server console to spot a cached page.
+console.info('[policy-search] UI build', document.body?.dataset?.build || 'unknown');
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => '$' + Number(n || 0).toFixed(4);
+const pct = (n) => (Number(n || 0) * 100).toFixed(1) + '%';
+const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const hhmm = (ts) => (ts && ts.length >= 16 ? ts.slice(11, 16) : '');
+
+// Screen key -> [crumb, title], exactly the mockup's `meta` map.
+const META = {
+  ask: ['WORKSPACE / ASK', 'Ask about internal policies'],
+  lib: ['WORKSPACE / DOCUMENT LIBRARY', 'Document Library'],
+  acc: ['DOCUMENT LIBRARY / ACCESS CONTROL', 'Search Access'],
+  upl: ['DOCUMENT LIBRARY / UPLOAD', 'Upload Document'],
+  det: ['DOCUMENT LIBRARY / DETAIL', 'Document Detail'],
+  apr: ['ADMINISTRATION / APPROVALS', 'Approvals — Pending Revisions'],
+  adm: ['ADMINISTRATION / DASHBOARD', 'Admin Dashboard'],
+  aud: ['ADMINISTRATION / AUDIT LOGS', 'Audit Logs — Append-Only Record'],
+  set: ['ADMINISTRATION / SETTINGS', 'Settings'],
+  prof: ['WORKSPACE / MY PROFILE', 'My Profile'],
+};
+// Menu key from the API -> mockup screen key.
+const SCREEN_OF = { ask: 'ask', library: 'lib', approvals: 'apr', admin: 'adm', audit: 'aud', settings: 'set', profile: 'prof' };
+
+
+/* ---------------- theme, toasts, command palette ---------------- */
+const THEME_KEY = 'ps-theme';
+const readTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return 'system'; } };
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === 'system') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', mode);
+  try { mode === 'system' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, mode); } catch { /* blocked */ }
+}
+/** system -> dark -> light -> system, so the OS setting stays reachable. */
+function cycleTheme() {
+  const next = { system: 'dark', dark: 'light', light: 'system' }[readTheme()] || 'dark';
+  applyTheme(next);
+  const b = document.getElementById('themebtn');
+  if (b) { b.textContent = themeIcon(); b.title = themeTitle(); }
+  toast('Appearance', themeTitle());
+}
+const themeIcon = () => ({ system: '◐', dark: '☾', light: '☀' }[readTheme()] || '◐');
+const themeTitle = () => ({ system: 'Following your system setting', dark: 'Dark theme', light: 'Light theme' }[readTheme()] || 'System');
+
+function toast(title, text, kind = '') {
+  let box = document.querySelector('.toasts');
+  if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.innerHTML = '<b>' + esc(title) + '</b>' + esc(text);
+  box.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 200); }, 3200);
+}
+
+/**
+ * ⌘K / Ctrl+K palette: jump to a screen, or straight to any document in the
+ * permitted library. At 133 documents, hunting the table is slower than typing.
+ */
+const CMDK = { open: false, items: [], sel: 0, docs: null };
+
+async function cmdkOpen() {
+  let box = document.querySelector('.cmdk');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'cmdk';
+    box.innerHTML = `<div class="cmdkbox">
+      <input id="cmdkq" placeholder="Jump to a screen or search ${S.me ? 'documents' : ''}…" autocomplete="off">
+      <div class="cmdklist" id="cmdklist"></div>
+      <div class="cmdkfoot">↑↓ MOVE · ↵ OPEN · ESC CLOSE</div></div>`;
+    document.body.appendChild(box);
+    box.onclick = (e) => { if (e.target === box) cmdkClose(); };
+    box.querySelector('#cmdkq').oninput = (e) => cmdkFilter(e.target.value);
+  }
+  box.classList.add('open');
+  CMDK.open = true;
+  const q = box.querySelector('#cmdkq');
+  q.value = ''; q.focus();
+  if (!CMDK.docs) {
+    try { CMDK.docs = await api('/documents'); } catch { CMDK.docs = []; }
+  }
+  cmdkFilter('');
+}
+function cmdkClose() {
+  document.querySelector('.cmdk')?.classList.remove('open');
+  CMDK.open = false;
+}
+function cmdkFilter(term) {
+  const t = term.trim().toLowerCase();
+  const screens = S.menu
+    .map((m) => ({ kind: 'GO', label: m.label, sub: '', run: () => { S.screen = SCREEN_OF[m.key]; S.docId = null; renderShell(); } }))
+    .filter((x) => !t || x.label.toLowerCase().includes(t));
+  const docs = (CMDK.docs || [])
+    .filter((d) => !t || `${d.doc_code} ${d.title} ${d.dept_name}`.toLowerCase().includes(t))
+    .slice(0, 8)
+    .map((d) => ({ kind: 'DOC', label: d.title, sub: `${d.doc_code} · ${d.dept_name}`,
+      run: () => { cmdkClose(); openDocument(d.id, { from: { screen: 'lib', label: '← Back to Library' } }); } }));
+  const theme = [{ kind: 'VIEW', label: `Appearance: ${themeTitle()}`, sub: 'switch', run: () => { cmdkClose(); cycleTheme(); } }]
+    .filter(() => !t || 'appearance theme dark light'.includes(t));
+  CMDK.items = [...screens, ...docs, ...theme];
+  CMDK.sel = 0;
+  cmdkRender();
+}
+function cmdkRender() {
+  const list = document.getElementById('cmdklist');
+  if (!list) return;
+  list.innerHTML = CMDK.items.length
+    ? CMDK.items.map((x, i) => `<div class="cmdkitem ${i === CMDK.sel ? 'sel' : ''}" data-i="${i}">
+        <span class="kind">${x.kind}</span><span>${esc(x.label)}</span>
+        ${x.sub ? `<span class="sub">${esc(x.sub)}</span>` : ''}</div>`).join('')
+    : '<div class="cmdkempty">Nothing matches.</div>';
+  list.querySelectorAll('.cmdkitem').forEach((el) => {
+    el.onclick = () => CMDK.items[+el.dataset.i]?.run();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); CMDK.open ? cmdkClose() : cmdkOpen(); return; }
+  // The file popup sits above everything, so it takes Escape first.
+  if (e.key === 'Escape' && document.querySelector('#fv.open')) { e.preventDefault(); closeFileView(); return; }
+  if (!CMDK.open) return;
+  if (e.key === 'Escape') { e.preventDefault(); cmdkClose(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); CMDK.sel = Math.min(CMDK.sel + 1, CMDK.items.length - 1); cmdkRender(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); CMDK.sel = Math.max(CMDK.sel - 1, 0); cmdkRender(); }
+  else if (e.key === 'Enter') { e.preventDefault(); CMDK.items[CMDK.sel]?.run(); }
+});
+
+/* ============================================================ file viewer (B2)
+ * Both front ends open a source file in a popup rather than a new browser tab:
+ * a new tab loses the question, and a .docx just downloads instead of opening.
+ * ORIGINAL frames the real file (PDF only — nothing else renders natively);
+ * TEXT shows what the pipeline extracted and indexed, with the asked terms
+ * highlighted, and is the only view a view-in-app-only document may show.
+ */
+let FV = null;
+const fvKb = (n) => (n == null ? '' : n < 1024 ? `${n} B`
+  : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+/**
+ * Render the extracted text so headings and article numbers stand out. Every
+ * character is kept — including the raw # markers, only dimmed — because the
+ * whole point of this view is that it is exactly what the index read.
+ */
+const fvText = (t) => String(t).split('\n').map((ln) => {
+  const h = /^(#{1,6})(\s+)(.*)$/.exec(ln);
+  if (h) return `<span class="fh h${h[1].length}"><span class="fm">${h[1]}${h[2]}</span>${esc(h[3])}</span>`;
+  const a = /^(Article\s+\d+[.)]?)(\s*)(.*)$/.exec(ln);
+  if (a) return `<span class="fa">${esc(a[1])}</span>${esc(a[2])}${esc(a[3])}`;
+  return esc(ln);
+}).join('\n');
+
+function fvMount() {
+  let el = document.querySelector('#fv');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'fv';
+  el.className = 'fv';
+  el.innerHTML = `<div class="fvbox" role="dialog" aria-modal="true" aria-labelledby="fvt">
+    <div class="fvhead"><span class="t" id="fvt">File</span><span class="sp"></span>
+      <span class="fvacts" id="fvacts"></span>
+      <button class="x" id="fvclose" title="Close (Esc)">✕</button></div>
+    <div class="fvmeta" id="fvmeta"></div>
+    <div class="fvbody" id="fvbody"></div>
+  </div>`;
+  document.body.appendChild(el);
+  el.onclick = (e) => { if (e.target === el) closeFileView(); };
+  el.querySelector('#fvclose').onclick = closeFileView;
+  return el;
+}
+
+async function openFileView(documentId, revisionId, question) {
+  const el = fvMount();
+  el.querySelector('#fvt').textContent = 'Opening…';
+  el.querySelector('#fvmeta').textContent = '';
+  el.querySelector('#fvacts').innerHTML = '';
+  el.querySelector('#fvbody').innerHTML = '<div class="fvload">LOADING FILE…</div>';
+  el.classList.add('open');
+  el.querySelector('#fvclose').focus();
+  try {
+    const q = revisionId ? `?revisionId=${revisionId}` : '';
+    const f = await api(`/documents/${documentId}/text${q}`);
+    FV = { ...f, question, view: f.inlineRenderable && f.canDownload ? 'original' : 'text' };
+    paintFileView();
+  } catch (e) {
+    el.querySelector('#fvt').textContent = 'Cannot open file';
+    el.querySelector('#fvbody').innerHTML = `<div class="fverr"><b>CANNOT OPEN</b>${esc(e.message)}</div>`;
+  }
+}
+
+function paintFileView() {
+  const f = FV;
+  if (!f) return;
+  const el = fvMount();
+  const href = `/api/documents/${f.documentId}/file?revisionId=${f.revisionId}`;
+  const both = f.inlineRenderable && f.canDownload;
+
+  el.querySelector('#fvt').textContent = f.fileName || f.title;
+  el.querySelector('#fvmeta').innerHTML = `${esc(f.docCode)} · REV ${esc(f.revision)} · ${esc(f.status)}
+    · ${esc((f.deptName || '').toUpperCase())} · EFFECTIVE ${esc(f.effectiveDate || 'N/A')}
+    ${f.kind ? ` · ${esc(f.kind)}` : ''}${f.bytes != null ? ` ${esc(fvKb(f.bytes))}` : ''}
+    ${f.specimen ? '<span class="specimen">SPECIMEN · NOT PPCBANK POLICY</span>' : ''}`;
+  el.querySelector('#fvacts').innerHTML = `
+    ${both ? `<span class="fvtabs">
+      <button class="${f.view === 'original' ? 'on' : ''}" data-v="original">ORIGINAL</button>
+      <button class="${f.view === 'text' ? 'on' : ''}" data-v="text">TEXT</button></span>` : ''}
+    ${f.canDownload ? `<a class="dl" href="${href}" download>⬇ DOWNLOAD</a>` : ''}
+    <button class="inapp" data-inapp="1">CLAUSES →</button>`;
+
+  const body = el.querySelector('#fvbody');
+  if (f.view === 'original') {
+    body.innerHTML = `<iframe class="fvframe" src="${href}#view=FitH" title="${esc(f.fileName || f.title)}"></iframe>`;
+  } else if (f.text) {
+    body.innerHTML = `<div class="fvnote">EXTRACTED TEXT — THIS IS WHAT THE SEARCH INDEX READ${
+      f.inlineRenderable || !f.canDownload ? '' : `. ${esc(f.kind || 'THIS FORMAT')} CANNOT BE DISPLAYED IN THE BROWSER — USE DOWNLOAD FOR THE ORIGINAL`}</div>
+      <pre class="ftxt">${fvText(f.text)}</pre>`;
+    if (f.question) markMatches(body.querySelector('.ftxt'), f.question);
+  } else {
+    body.innerHTML = `<div class="fverr"><b>NO TEXT STORED</b>This revision has no extracted text${
+      f.canDownload ? ' — download the original instead' : ''}.</div>`;
+  }
+
+  el.querySelectorAll('.fvtabs button').forEach((b) => {
+    b.onclick = () => { FV.view = b.dataset.v; paintFileView(); };
+  });
+  el.querySelector('.inapp').onclick = () => {
+    const id = f.documentId;
+    const question = f.question;
+    closeFileView();
+    openDocument(id, { question, from: { screen: S.screen, label: '← Back' } });
+  };
+}
+
+function closeFileView() {
+  const el = document.querySelector('#fv');
+  if (!el) return;
+  el.classList.remove('open');
+  el.querySelector('#fvbody').innerHTML = '';   // stop the framed PDF behind the overlay
+  FV = null;
+}
+
+const S = {
+  me: null, menu: [], screen: 'ask',
+  thread: [],                       // [{role:'q'|'a', ...}] — the chat transcript
+  scope: { deptIds: [], docTypeIds: [] }, includeOld: false, chips: null,
+  history: [], curHist: null,
+  docId: null, revId: null, docsIndexed: 0, pendingCount: 0,
+  alert: null,
+  // Where "← Back" should return to, and what to focus/highlight on arrival.
+  returnTo: null,                   // {screen, label}
+  focusClause: null,                // clause_no to scroll to and mark
+  focusQuestion: null,              // question whose terms to highlight there
+};
+
+/* ---------------- query-term highlighting ----------------
+ * "Highlight the text that relates to what is being asked": the question's
+ * content words are marked in the answer prose, in the cited clause excerpts,
+ * and in the clause table of a document opened from a citation. Done on TEXT
+ * NODES after render, never by string-splicing HTML, so it cannot corrupt the
+ * markup (citation chips, tags and metadata are skipped).
+ */
+const HL_STOP = new Set(`a an the and or of for to in on at by with from as is are was were be been being do does did
+doing have has had having i we you he she it they them my our your this that these those what which who whom when where
+why how can could should would shall will may might must if then than there here about into over under again further
+once no not only own same so too very just now please tell me give show know need want get got any some all each per
+does need required must shall may`.split(/\s+/));
+
+function highlightTerms(question) {
+  const raw = (question || '').toLowerCase().match(/[a-z0-9][a-z0-9,._%-]*/g) || [];
+  const terms = new Set();
+  for (const w of raw) {
+    const t = w.replace(/[.,_-]+$/, '');
+    if (!t) continue;
+    if (/^\d/.test(t)) {                      // amounts, dates, article numbers
+      if (t.replace(/\D/g, '').length >= 2) terms.add(t);
+      continue;
+    }
+    if (t.length < 3 || HL_STOP.has(t)) continue;
+    terms.add(t);
+    if (t.length > 4 && t.endsWith('s')) terms.add(t.slice(0, -1));   // crude singular
+    else if (t.length > 3) terms.add(`${t}s`);                         // crude plural
+  }
+  return [...terms].sort((a, b) => b.length - a.length);
+}
+
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function markMatches(root, question) {
+  const terms = highlightTerms(question);
+  if (!root || !terms.length) return 0;
+  const re = new RegExp(`\\b(${terms.map(reEsc).join('|')})\\b`, 'gi');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      for (let p = n.parentElement; p && p !== root.parentElement; p = p.parentElement) {
+        // Never mark inside citation chips, clause metadata or an existing mark.
+        if (p.tagName === 'MARK' || p.classList?.contains('cite')
+          || p.classList?.contains('cl') || p.classList?.contains('repl')) return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  let hits = 0;
+  for (const n of nodes) {
+    const txt = n.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(txt)) continue;
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    let m;
+    while ((m = re.exec(txt))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+      const mk = document.createElement('mark');
+      mk.className = 'hl';
+      mk.textContent = m[0];
+      frag.appendChild(mk);
+      last = m.index + m[0].length;
+      hits++;
+    }
+    if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+    n.parentNode.replaceChild(frag, n);
+  }
+  return hits;
+}
+
+/** Open a document from a citation, remembering where to come back to. */
+function openDocument(documentId, { clauseNo = null, question = null, from = null } = {}) {
+  if (!documentId) return;
+  S.returnTo = from || { screen: S.screen, label: S.screen === 'ask' ? '← Back to answer' : '← Back' };
+  S.focusClause = clauseNo;
+  S.focusQuestion = question;
+  S.docId = documentId;
+  S.screen = 'det';
+  renderShell();
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(`/api${path}`, {
+    method: opts.method || 'GET',
+    headers: opts.body ? { 'content-type': 'application/json' } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const txt = await res.text();
+  let data;
+  try { data = txt ? JSON.parse(txt) : {}; } catch { data = { raw: txt }; }
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { data, status: res.status });
+  return data;
+}
+const alertHtml = (e) => `<div class="alert">${esc(e.message)}` +
+  `${e.data?.permissionKey ? ` <span class="k">[permission key: ${esc(e.data.permissionKey)}]</span>` : ''}` +
+  `${e.data?.rule ? ` <span class="k">[${esc(e.data.rule)}]</span>` : ''}</div>`;
+
+/* ============================== LOGIN ============================== */
+async function renderLogin(msg) {
+  let users = [];
+  try { users = await api('/demo-users'); } catch { /* ignore */ }
+  document.body.innerHTML = `
+  <div class="loginwrap"><div class="loginbox">
+    <h1>PPCBank<br>Policy Search</h1>
+    <div class="tag">PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE</div>
+    <div class="lead">Sign in as one of the seeded roles. Each one sees a different menu, a different
+      library and different answers — the permission model is the demo.</div>
+    ${msg ? `<div class="alert">${esc(msg)}</div>` : ''}
+    <div class="personas">
+      ${users.map((u) => `<button class="persona" data-u="${esc(u.username)}">
+        <span class="av">${esc(initials(u.full_name))}</span>
+        <span><span class="nm">${esc(u.full_name)}</span><br>
+        <span class="rl">${esc(u.username)} · ${esc((u.roles || '').replace(/,/g, ' + '))}</span></span>
+      </button>`).join('')}
+    </div>
+    <div class="loginform">
+      <div class="ffield"><label>USERNAME</label><input id="u" value="sokha"></div>
+      <div class="ffield"><label>PASSWORD</label><input id="p" type="password" value="demo1234"></div>
+      <button class="btn gold" id="go">Sign in</button>
+    </div>
+  </div></div>`;
+  $$('.persona').forEach((b) => { b.onclick = () => { $('#u').value = b.dataset.u; doLogin(); }; });
+  $('#go').onclick = doLogin;
+  $('#p').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
+}
+
+async function doLogin() {
+  try {
+    const r = await api('/login', { method: 'POST', body: { username: $('#u').value, password: $('#p').value } });
+    S.me = r.user; S.menu = r.menu;
+    S.screen = SCREEN_OF[r.user.landing] || 'ask';
+    S.thread = []; S.chips = null; S.curHist = null;
+    await preload();
+    renderShell();
+  } catch (e) { renderLogin(e.message); }
+}
+
+async function preload() {
+  const may = (k) => S.me?.perms?.includes(k);
+  try { S.chips = may('ASK.QUERY') ? await api('/scope-chips') : { departments: [], docTypes: [] }; }
+  catch { S.chips = { departments: [], docTypes: [] }; }
+  try { const d = await api('/documents'); S.docsIndexed = d.filter((x) => x.indexStatus?.badge === 'INDEXED').length; }
+  catch { S.docsIndexed = 0; }
+  // Only ask for the approval queue if this role may see it — firing a request
+  // we know will 403 just litters the browser console with fake errors.
+  if (may('APPROVAL.QUEUE.VIEW')) {
+    try { S.pendingCount = (await api('/approvals')).length; } catch { S.pendingCount = 0; }
+  } else { S.pendingCount = 0; }
+}
+
+/* ============================== SHELL ============================== */
+function renderShell() {
+  const visible = new Set(S.menu.map((m) => SCREEN_OF[m.key]));
+  const item = (key, icon, label, pill) => {
+    if (!visible.has(key)) return '';
+    return `<a data-s="${key}" class="${S.screen === key ? 'active' : ''}"><span class="ic">${icon}</span> ${esc(label)}` +
+      `${pill ? `<span class="pill"${pill.gold ? ' style="background:var(--brass)"' : ''}>${esc(pill.text)}</span>` : ''}</a>`;
+  };
+  const adminItems = item('apr', '✔', 'Approvals', S.pendingCount ? { text: String(S.pendingCount), gold: true } : null)
+    + item('adm', '📊', 'Admin Dashboard') + item('aud', '🛡', 'Audit Logs') + item('set', '⚙', 'Settings');
+
+  document.body.innerHTML = `
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="sys">PPCBank<br>Policy Search</div>
+        <div class="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
+      </div>
+      <nav class="nav">
+        <div class="grp">WORKSPACE</div>
+        ${item('ask', '🔍', 'Ask', { text: 'RAG' })}
+        ${item('lib', '📚', 'Document Library')}
+        ${adminItems ? `<div class="grp">ADMINISTRATION</div>${adminItems}` : ''}
+        <div class="grp">ACCOUNT</div>
+        ${item('prof', '👤', 'My Profile')}
+        <a id="toChat" title="The staff-facing chat client — ask and read sources, no administration."><span class="ic">💬</span> Policy Assistant (chat)</a>
+        <a id="signout"><span class="ic">⏏</span> Sign out</a>
+      </nav>
+      <div class="userbox">
+        <div class="av">${esc(initials(S.me.full_name))}</div>
+        <div><div class="nm">${esc(S.me.full_name)}</div>
+        <div class="rl">${esc(S.me.roles.join(' + ').replace(/_/g, ' '))} · ${esc(S.me.departments.map((d) => d.code).join(','))}</div></div>
+      </div>
+    </aside>
+    <div class="main">
+      <div class="topbar">
+        <div>
+          <div class="crumb" id="crumb"></div>
+          <h2 id="ttl"></h2>
+        </div>
+        <div class="right">
+          <span class="badge ok">${S.docsIndexed} DOCS INDEXED</span>
+          ${S.me.perms.includes('ASK.OLDVERSIONS') ? `
+            <span class="badge tog ${S.includeOld ? 'on' : ''}" id="togOld"
+              title="${S.includeOld
+                ? 'ON — superseded clauses may be cited, each labelled [OLD — superseded date] with the revision that replaced it (BR-10).'
+                : 'OFF — only current revisions answer. Superseded matches appear in a separate collapsed list. Turn on for historical or audit questions.'}"
+              >⏱ INCLUDE OLD VERSIONS: ${S.includeOld ? 'ON' : 'OFF'}</span>` : ''}
+          <span class="badge conf">CONFIDENTIAL</span>
+          <button class="badge" id="cmdkbtn" title="Jump to a screen or document (⌘K / Ctrl+K)"
+            style="cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink-mute)">⌘K</button>
+          <button class="themebtn" id="themebtn" title="${esc(themeTitle())}">${themeIcon()}</button>
+        </div>
+      </div>
+      <div class="content${S.screen === 'ask' ? ' chat' : ''}" id="content"><section class="screen on" id="scr"></section></div>
+    </div>
+  </div>`;
+  $$('.nav a[data-s]').forEach((a) => {
+    a.onclick = () => { S.screen = a.dataset.s; S.docId = null; S.revId = null; S.alert = null; renderShell(); };
+  });
+  $('#signout').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; renderLogin(); };
+  if ($('#toChat')) $('#toChat').onclick = () => { window.location.href = '/chat'; };
+  if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
+  if ($('#cmdkbtn')) $('#cmdkbtn').onclick = cmdkOpen;
+  // Global search-scope preference, so it is visible and switchable from every
+  // screen rather than only while the Ask scope bar is on screen.
+  if ($('#togOld')) $('#togOld').onclick = () => { S.includeOld = !S.includeOld; renderShell(); };
+  draw();
+}
+
+function setHead(key, titleOverride) {
+  const [crumb, title] = META[key] || ['', ''];
+  $('#crumb').textContent = crumb;
+  $('#ttl').textContent = titleOverride || title;
+}
+const paint = (html) => { $('#scr').innerHTML = (S.alert ? `<div class="alert">${esc(S.alert)}</div>` : '') + html; };
+
+function draw() {
+  const k = S.screen;
+  // Only Ask locks the viewport and scrolls its transcript; every other screen
+  // scrolls the content region normally.
+  const c = $('#content');
+  if (c) c.classList.toggle('chat', k === 'ask');
+  if (k === 'ask') return drawAsk();
+  if (k === 'lib') return S.docId ? drawDetail() : drawLibrary();
+  if (k === 'acc') return drawAccess();
+  if (k === 'upl') return drawUpload();
+  if (k === 'det') return drawDetail();
+  if (k === 'apr') return S.revId ? drawApprovalDiff() : drawApprovals();
+  if (k === 'adm') return drawAdmin();
+  if (k === 'aud') return drawAudit();
+  if (k === 'set') return drawSettings();
+  if (k === 'prof') return drawProfile();
+}
+
+/* ============================== ASK ============================== */
+function drawAsk() {
+  setHead('ask');
+  const chips = S.chips || { departments: [], docTypes: [] };
+  const allSel = !S.scope.deptIds.length && !S.scope.docTypeIds.length;
+  paint(`
+  <div class="askwrap">
+    <div class="askmain">
+      <div class="scopebar">
+        <span class="lbl">SCOPE</span>
+        <span class="chip ${allSel ? 'sel' : ''}" id="chipAll"
+          title="Union of all departments whose documents YOU are permitted to search — generated from your access rules, different per user.">All my departments</span>
+        ${chips.departments.map((d) => `<span class="chip dept ${S.scope.deptIds.includes(d.id) ? 'sel' : ''}" data-d="${d.id}"
+          title="Metadata filter: only ${esc(d.name)} documents you are permitted to see. Collections you cannot access never appear as chips.">${esc(d.name)}</span>`).join('')}
+        ${chips.docTypes.map((t) => `<span class="chip type ${S.scope.docTypeIds.includes(t.id) ? 'sel' : ''}" data-t="${t.id}"
+          title="Metadata filter over document type, within your permitted set.">${esc(t.name)}</span>`).join('')}
+        ${S.includeOld ? '<span class="chip sel" id="chipOldMirror" title="Historical scope is on — click to turn it off. The switch also lives in the top bar.">⏱ OLD VERSIONS INCLUDED</span>' : ''}
+      </div>
+
+      <div class="thread" id="thread">
+        ${S.thread.length ? S.thread.map(threadItem).join('') : `
+          <div class="empty">Ask a question below. Every answer cites the document and clause it came from —
+          or says <b>no relevant clause found</b> rather than guessing.</div>`}
+      </div>
+
+      <!-- Outside .thread on purpose: the transcript scrolls, the input stays. -->
+      <div class="askbar">
+        <div class="askrow">
+          <input type="text" id="q" placeholder="Ask a question about policies or guidelines…">
+          <button id="askBtn">Ask</button>
+        </div>
+        <div class="askhint">ANSWERS ALWAYS CITE DOCUMENT + CLAUSE · REPEATED QUESTIONS SERVED FROM CACHE</div>
+      </div>
+    </div>
+
+    <aside class="hist">
+      <button class="newq" id="newq">＋ New question</button>
+      <div class="hsearch">🔍 <input id="hq" placeholder="Search my history…"></div>
+      <div class="histlist" id="histList"><div class="loading">LOADING…</div></div>
+    </aside>
+  </div>`);
+
+  $('#askBtn').onclick = doAsk;
+  $('#q').onkeydown = (e) => { if (e.key === 'Enter') doAsk(); };
+  $('#newq').onclick = () => { S.thread = []; S.curHist = null; drawAsk(); };
+  $('#chipAll').onclick = () => { S.scope = { deptIds: [], docTypeIds: [] }; drawAsk(); };
+  // Only rendered while historical scope is on; the switch itself is in the top bar.
+  if ($('#chipOldMirror')) $('#chipOldMirror').onclick = () => { S.includeOld = false; renderShell(); };
+  $$('.chip.dept').forEach((c) => { c.onclick = () => { flip(S.scope.deptIds, +c.dataset.d); drawAsk(); }; });
+  $$('.chip.type').forEach((c) => { c.onclick = () => { flip(S.scope.docTypeIds, +c.dataset.t); drawAsk(); }; });
+  $('#hq').oninput = (e) => loadHistory(e.target.value);
+  wireThread();
+  loadHistory();
+  scrollThread();
+}
+const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
+/** Keep the newest turn in view — the transcript is its own scroll region now. */
+const scrollThread = () => { const t = $('#thread'); if (t) t.scrollTop = t.scrollHeight; };
+
+/** One transcript entry, in the mockup's markup. */
+function threadItem(it, idx) {
+  if (it.role === 'q') return `<div class="q">${esc(it.text)}</div>`;
+  const r = it.res;
+
+  if (r.refused) {
+    return `<div class="norel" data-idx="${idx}"><b>NO RELEVANT CLAUSE FOUND</b>
+      ${esc(r.answer)} No answer was generated to avoid an uncited response.
+      You may broaden the scope filter or contact the owning Document Manager.</div>`;
+  }
+
+  // .cite chips are woven INTO the prose where the answer refers to a clause,
+  // the way the mockup shows them — not dumped in a row at the end. The answer
+  // text carries "(see [n])" / "[n]" markers; each becomes the chip for that
+  // citation. Anything never referenced is appended so no source goes unshown.
+  const chip = (i, c) =>
+    `<span class="cite" data-cite="${idx}:${i}" title="Open source clause">📄 ${esc(c.docTitle)} · ${esc(c.clauseNo)}</span>`;
+  const refd = new Set();
+  let body = esc(r.answer);
+  const sub = (m, n) => {
+    const i = Number(n) - 1;
+    const c = (r.citations || [])[i];
+    if (!c) return m;
+    refd.add(i);
+    return chip(i, c);
+  };
+  body = body.replace(/\s*\(see \[(\d+)\]\)/g, (m, n) => ' ' + sub(m, n));
+  body = body.replace(/\s*\[(\d+)\]/g, (m, n) => ' ' + sub(m, n));
+  const trailing = (r.citations || []).map((c, i) => (refd.has(i) ? '' : chip(i, c))).filter(Boolean).join(' ');
+
+  // Each source block opens its document at the cited clause.
+  const srcs = (r.citations || []).map((c, i) => `
+    <div class="src" data-src="${idx}:${i}" title="Open ${esc(c.docCode)} at ${esc(c.clauseNo)}">
+      <div class="st">${c.isOld ? '<span class="oldtag">OLD VERSION</span> ' : ''}${esc(c.docTitle)}
+        <span class="cl">${esc(c.docCode)} · Rev ${esc(c.revision)} · ${esc(c.clauseNo)}${c.heading ? ` · ${esc(c.heading)}` : ''}${c.isOld && c.supersededDate ? ` · superseded ${esc(c.supersededDate)}` : ''}</span>
+        <span class="opensrc">OPEN →</span></div>
+      <div class="sx">"…${esc(c.excerpt)}…"</div>
+      ${c.isOld ? `<div class="repl">→ REPLACED BY ${esc(c.replacedBy || 'A NEWER REVISION')} · SHOWN BECAUSE "INCLUDE OLD VERSIONS" IS ON</div>` : ''}
+    </div>`).join('');
+
+  const older = (r.olderVersions || []).length ? `
+    <div class="oldwrap" data-old="${idx}">
+      <div class="oldhead"><span class="car">▶</span> OLDER VERSIONS — ${r.olderVersions.length} SUPERSEDED MATCH${r.olderVersions.length > 1 ? 'ES' : ''} EXCLUDED FROM THIS ANSWER</div>
+      <div class="oldbody">
+        ${r.olderVersions.map((c, i) => `<div class="oldsrc" data-old-src="${idx}:${i}" title="Open ${esc(c.docCode)} version history">
+          <div class="st"><span class="oldtag">OLD VERSION</span> ${esc(c.docTitle)}
+            <span class="cl" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);font-weight:400;">Rev ${esc(c.revision)} · ${esc(c.clauseNo)} · superseded ${esc(c.supersededDate || '—')}</span></div>
+          <div class="sx">"…${esc(c.excerpt)}…"</div>
+          <div class="repl">→ REPLACED BY ${esc(c.replacedBy || 'A NEWER REVISION')} · NOT USED IN ANSWERS UNLESS "INCLUDE OLD VERSIONS" IS ON</div>
+        </div>`).join('')}
+      </div>
+    </div>` : '';
+
+  // B2: the documents behind the answer, listed as references with their files.
+  const refRow = (x, kind) => `
+    <div class="ref ${kind}">
+      <div class="rf1">
+        <span class="rfdoc">${esc(x.title)}</span>
+        <span class="rfcode">${esc(x.docCode)} · Rev ${esc(x.revision)}${x.isOld ? ' · OLD' : ''}</span>
+        ${x.file ? `<span class="rffile">${esc(x.file.kind)}${x.file.size ? ` · ${esc(x.file.size)}` : ''}</span>` : '<span class="rffile">no file</span>'}
+      </div>
+      <div class="rf2">${esc(x.deptName)} · ${esc(x.docTypeName)} · effective ${esc(x.effectiveDate || 'n/a')} · ${x.clauseCount} clauses
+        ${kind === 'cited' ? `· cited: ${esc((x.citedClauses || []).join(', '))}` : (x.matchedClause ? `· also mentions it in ${esc(x.matchedClause)}` : '')}</div>
+      <div class="rf3">
+        ${x.canDownload
+          ? `<button class="btn ghost" data-reffile="${x.documentId}:${x.revisionId}">⬇ Open file</button>`
+          : `<span class="rfno" title="${esc(x.downloadNote || '')}">⃠ ${esc(x.downloadNote || 'not downloadable')}</span>`}
+        <button class="btn ghost" data-refdoc="${x.documentId}">Open document</button>
+      </div>
+    </div>`;
+
+  const refs = (r.references || []).length ? `
+    <div class="refwrap">
+      <div class="refhead">REFERENCE DOCUMENTS — ${r.references.length} SOURCE FILE${r.references.length === 1 ? '' : 'S'} BEHIND THIS ANSWER</div>
+      ${r.references.map((x) => refRow(x, 'cited')).join('')}
+      ${(r.related || []).length ? `
+        <div class="refhead sub">RELATED DOCUMENTS — ${r.related.length} MORE IN YOUR PERMITTED SET MENTION THIS, NOT CITED IN THE ANSWER</div>
+        ${r.related.map((x) => refRow(x, 'related')).join('')}` : ''}
+    </div>` : '';
+
+  const t = r.trace || {};
+  const trace = r.cacheHit
+    ? `<div class="trace"><span class="tl">RETRIEVAL</span>
+        <span class="step"><span class="bx">⚡ SEMANTIC CACHE HIT · similarity <b>${r.cacheSimilarity}</b></span></span>
+        <span class="arw">→</span>
+        <span class="step"><span class="bx">NO MODEL CALL · answer replayed</span></span>
+        <span class="cost">0 tokens · $0</span></div>`
+    : `<div class="trace"><span class="tl">RETRIEVAL</span>
+        <span class="step"><span class="bx"><span class="lv">LV1</span>${t.lv1?.in ?? '—'} docs → <b>${t.lv1?.out ?? '—'}</b></span></span>
+        <span class="arw">→</span>
+        <span class="step"><span class="bx"><span class="lv">LV2</span>${t.lv2?.in ?? '—'} chapters → <b>${t.lv2?.out ?? '—'}</b></span></span>
+        <span class="arw">→</span>
+        <span class="step"><span class="bx"><span class="lv">LV3</span>rerank ${t.lv3?.candidates ?? '—'} → <b>${t.lv3?.sent ?? 0} clause${t.lv3?.sent === 1 ? '' : 's'}</b></span></span>
+        <span class="cost">${(r.tokensIn + r.tokensOut) || t.promptTokens || 0} tokens · ${money(r.cost)}</span></div>`;
+
+  return `
+  <div class="a" data-idx="${idx}">
+    <div class="ahead">
+      <span class="dot"></span>
+      <span class="t">${r.reopenedAt
+        ? `REOPENED · AS ANSWERED ${esc(r.reopenedAt)}`
+        : `ANSWER · ${r.citations.length} SOURCE${r.citations.length === 1 ? '' : 'S'} CITED${r.cacheHit ? ' · CACHED' : ''}`}</span>
+      <span class="time">${Number(r.latencyMs) >= 1000 ? `${(r.latencyMs / 1000).toFixed(1)}s` : `${Number(r.latencyMs) || 0}ms`}</span>
+    </div>
+    <div class="body">${body}${trailing ? ` ${trailing}` : ''}</div>
+    <div class="srcs">${srcs}</div>
+    ${refs}
+    ${older}
+    ${trace}
+    <div class="afoot">
+      <span class="fb" data-fb="${idx}:UP">👍 Helpful</span>
+      <span class="fb" data-fb="${idx}:DOWN">👎 Not helpful</span>
+      <span class="cached">LOGGED · QA-${String(r.qaLogId).padStart(6, '0')}${r.cacheHit ? ' · ⚡ CACHED' : ''}</span>
+    </div>
+  </div>`;
+}
+
+function wireThread() {
+  $$('.oldwrap').forEach((w) => { $('.oldhead', w).onclick = () => w.classList.toggle('open'); });
+  $$('.fb[data-fb]').forEach((b) => {
+    b.onclick = async () => {
+      const [idx, vote] = b.dataset.fb.split(':');
+      const r = S.thread[+idx]?.res;
+      if (!r) return;
+      try {
+        const out = await api('/feedback', { method: 'POST', body: { qaLogId: r.qaLogId, vote,
+          comment: vote === 'DOWN' ? (prompt('What was wrong with this answer? (optional)') || null) : null } });
+        const foot = b.closest('.afoot');
+        $('.cached', foot).textContent = out.escalated?.length
+          ? `RECORDED · CLAUSE ESCALATED TO THE OWNING DOC MANAGER`
+          : `RECORDED · THANK YOU`;
+      } catch (e) { S.alert = e.message; draw(); }
+    };
+  });
+  // The question that produced turn `idx` — used for highlighting and for
+  // carrying the search terms into the opened document.
+  const questionFor = (idx) => {
+    for (let i = Number(idx) - 1; i >= 0; i--) if (S.thread[i]?.role === 'q') return S.thread[i].text;
+    return S.lastQ || '';
+  };
+  const open = (idx, i, listKey) => {
+    const res = S.thread[+idx]?.res;
+    const cit = res?.[listKey]?.[+i];
+    if (cit) openDocument(cit.documentId, { clauseNo: cit.clauseNo, question: questionFor(idx),
+      from: { screen: 'ask', label: '← Back to answer' } });
+  };
+
+  // Citation chip, source block and older-version block all open the document.
+  $$('.cite[data-cite]').forEach((c) => {
+    c.onclick = (e) => { e.stopPropagation(); const [a, b] = c.dataset.cite.split(':'); open(a, b, 'citations'); };
+  });
+  $$('.src[data-src]').forEach((el) => {
+    el.onclick = () => { const [a, b] = el.dataset.src.split(':'); open(a, b, 'citations'); };
+  });
+  $$('.oldsrc[data-old-src]').forEach((el) => {
+    el.onclick = () => { const [a, b] = el.dataset.oldSrc.split(':'); open(a, b, 'olderVersions'); };
+  });
+  // "Open file" opens the viewer popup; "Open document" navigates to the clauses.
+  $$('button[data-reffile]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const [docId, revId] = b.dataset.reffile.split(':');
+      openFileView(+docId, +revId, questionFor(b.closest('[data-idx]')?.dataset.idx ?? 0));
+    };
+  });
+  $$('button[data-refdoc]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      openDocument(+b.dataset.refdoc, { question: questionFor(b.closest('[data-idx]')?.dataset.idx ?? 0),
+        from: { screen: 'ask', label: '← Back to answer' } });
+    };
+  });
+
+  // Highlight each turn's own question inside that turn only.
+  $$('#thread [data-idx]').forEach((card) => {
+    const q = questionFor(card.dataset.idx);
+    if (!q) return;
+    markMatches(card.querySelector('.body'), q);
+    card.querySelectorAll('.sx').forEach((sx) => markMatches(sx, q));
+    if (card.classList.contains('norel')) markMatches(card, q);
+  });
+}
+
+async function doAsk() {
+  const q = $('#q').value.trim();
+  if (!q) return;
+  S.thread.push({ role: 'q', text: q });
+  $('#q').value = '';
+  drawAsk();
+  $('#thread').appendChild(Object.assign(document.createElement('div'),
+    { className: 'loading', id: 'pending', textContent: 'PERMISSION PRE-FILTER → CACHE → LV1 → LV2 → LV3 → ANSWER…' }));
+  scrollThread();
+  try {
+    const res = await api('/ask', { method: 'POST', body: {
+      question: q, includeOld: S.includeOld,
+      deptIds: S.scope.deptIds.length ? S.scope.deptIds : null,
+      docTypeIds: S.scope.docTypeIds.length ? S.scope.docTypeIds : null } });
+    S.thread.push({ role: 'a', res });
+  } catch (e) {
+    S.thread.push({ role: 'a', res: { refused: true, answer: e.message, citations: [], olderVersions: [], trace: {}, qaLogId: 0, latencyMs: 0, cost: 0, tokensIn: 0, tokensOut: 0 } });
+  }
+  drawAsk();
+}
+
+async function loadHistory(q) {
+  try {
+    const rows = await api(`/history${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+    S.history = rows;
+    let out = '';
+    let grp = null;
+    for (const r of rows) {
+      if (r.group !== grp) { grp = r.group; out += `<div class="hgrp">${esc(grp.toUpperCase())}</div>`; }
+      const pills = r.badges.map((b) => {
+        if (b === 'NO_CLAUSE') return '<span class="hs no">⊘ NO CLAUSE</span>';
+        if (b === 'CACHED') return '<span class="hs cash">⚡ CACHED</span>';
+        if (b === 'SOURCE_REVISED_SINCE') return '<span class="hs rev">SOURCE REVISED SINCE</span>';
+        return '<span class="hs ok">✓ ANSWERED</span>';
+      }).join(' ');
+      out += `<div class="hitem ${S.curHist === r.id ? 'cur' : ''}" data-h="${r.id}">
+        <div class="hq">${esc(r.question)}</div>
+        <div class="hm">${esc(hhmm(r.createdAt))} ${pills}${r.citationCount ? ` <span>${r.citationCount} source${r.citationCount === 1 ? '' : 's'}</span>` : ''}</div>
+      </div>`;
+    }
+    const el = $('#histList');
+    if (!el) return;
+    el.innerHTML = (out || '<div class="empty">No questions yet.</div>') +
+      `<div style="text-align:center;margin-top:4px;"><span class="linkish">${rows.length} QUESTION${rows.length === 1 ? '' : 'S'} IN MY HISTORY</span></div>`;
+    $$('.hitem', el).forEach((it) => { it.onclick = () => reopen(+it.dataset.h); });
+  } catch { /* best effort */ }
+}
+
+async function reopen(id) {
+  try {
+    const r = await api(`/history/${id}`);
+    S.curHist = id;
+    S.thread = [{ role: 'q', text: r.question }, { role: 'a', res: {
+      ...r,
+      // /history/:id returns `id`; the thread renderer expects `qaLogId` — without
+      // this the footer read "QA-undefined" and 👍/👎 posted an undefined id.
+      qaLogId: r.id,
+      trace: r.trace || {},
+      olderVersions: r.olderVersions || [],
+      reopenedAt: r.createdAt,
+    } }];
+    drawAsk();
+    if (r.banner) {
+      const n = document.createElement('div');
+      n.className = 'notice';
+      n.innerHTML = `<b>SOURCE REVISED SINCE.</b> ${esc(r.banner)}`;
+      $('#thread').prepend(n);
+      scrollThread();
+    }
+  } catch (e) { S.alert = e.message; draw(); }
+}
+
+/* ============================== LIBRARY ============================== */
+const statClass = (b) => ({ INDEXED: 'idx', NEEDS_REVIEW: 'fail', FAILED: 'fail', PROCESSING: 'proc',
+  REINDEXING: 'proc', QUEUED: 'queued', SCHEDULED: 'sched', SUPERSEDED: 'ret', RETIRED: 'ret' }[b] || 'ret');
+
+async function drawLibrary() {
+  setHead('lib');
+  paint('<div class="loading">LOADING LIBRARY…</div>');
+  try {
+    const rows = await api('/documents');
+    const canUpload = S.me.perms.includes('DOC.UPLOAD');
+    paint(`
+    <div class="toolrow">
+      <div class="search">🔍 <input id="ls" placeholder="Search by title, department, document type…"></div>
+      ${canUpload ? '<button class="btn gold" id="up">⬆ Upload document</button>' : ''}
+    </div>
+    <table>
+      <thead><tr>
+        <th style="width:30%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>EFFECTIVE</th>
+        <th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th></th>
+      </tr></thead>
+      <tbody>${rows.map(libRow).join('') || '<tr><td colspan="8" class="empty">No documents you can see.</td></tr>'}</tbody>
+    </table>
+    <p class="askhint">${rows.length} DOCUMENT${rows.length === 1 ? '' : 'S'} VISIBLE TO YOU ·
+      DOCUMENTS OUTSIDE YOUR ACCESS RULES ARE ABSENT FROM THIS LIST AND FROM SEARCH — NOT GREYED OUT</p>`);
+    const LIB_BACK = { screen: 'lib', label: '← Back to Library' };
+    // Row, action button and access pill are nested targets: stop the inner ones
+    // bubbling up to the row handler or every click would open the detail.
+    $$('tr.clickrow[data-row]').forEach((tr) => {
+      tr.onclick = () => openDocument(+tr.dataset.row, { from: LIB_BACK });
+    });
+    $$('button[data-doc]').forEach((b) => {
+      b.onclick = (e) => { e.stopPropagation(); openDocument(+b.dataset.doc, { from: LIB_BACK }); };
+    });
+    $$('.accpill[data-acc]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        S.returnTo = LIB_BACK; S.docId = +b.dataset.acc; S.screen = 'acc'; renderShell();
+      };
+    });
+    if ($('#up')) $('#up').onclick = () => { S.docId = null; S.screen = 'upl'; renderShell(); };
+    $('#ls').oninput = (e) => {
+      const v = e.target.value.toLowerCase();
+      $$('tbody tr').forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(v) ? '' : 'none'; });
+    };
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+function libRow(d) {
+  const b = d.indexStatus || {};
+  const j = d.job;
+  const sub = j?.qualityFlags?.length
+    ? `OCR / quality review required — ${j.qualityFlags.map((f) => f.type + (f.pages ? ` pages ${f.pages.join(',')}` : '')).join('; ')}`
+    : (j?.scope === 'DIFF' && j.changedClauses != null && b.badge !== 'INDEXED'
+      ? `re-indexing changed sections only — ${j.changedClauses} of ${j.totalClauses} clauses`
+      : `${d.current ? d.current.clauseCount + ' clauses' : 'no active revision'}${d.pending.length ? ` · ${d.pending.length} pending` : ''}`);
+  const accessShort = d.accessShort || '—';   // "ALL STAFF" / "2 DEPTS · 1 ROLE"
+  // The whole row opens the document — same affordance as a source block in an
+  // answer. The access pill and the action button keep their own targets.
+  return `<tr class="clickrow" data-row="${d.id}" title="Open ${esc(d.doc_code)}">
+    <td><div class="dt">${esc(d.title)}</div><div class="dm">${esc(d.doc_code)} · ${esc(sub)}</div></td>
+    <td>${esc(d.dept_name)}</td><td>${esc(d.doc_type_name)}</td>
+    <td class="rev">${esc(d.current?.effectiveDate || '—')}</td>
+    <td class="rev">${esc(d.current?.revision || '—')}</td>
+    <td><span class="stat ${statClass(b.badge)}">${esc(b.label || '—')}</span>
+      ${j && j.progress > 0 && j.progress < 100 ? `<div class="pbar" style="margin:6px 0 0"><div class="fillp" style="width:${j.progress}%"></div></div>` : ''}</td>
+    <td>${d.canManage
+      ? `<span class="accpill" data-acc="${d.id}" title="Edit who can find this in search">${esc(accessShort)} ✎</span>`
+      : `<span class="accpill">${esc(accessShort)}</span>`}</td>
+    <td><button class="btn ghost" data-doc="${d.id}" style="padding:5px 10px;font-size:11.5px;">${
+      b.badge === 'NEEDS_REVIEW' && d.canManage ? 'Review' : b.badge === 'SUPERSEDED' ? 'History' : 'Details'}</button></td>
+  </tr>`;
+}
+
+/* ============================== DOCUMENT DETAIL ============================== */
+const STAGES = ['PARSING', 'CHUNKING', 'SUMMARIZING', 'EMBEDDING', 'COMMIT'];
+
+async function drawDetail() {
+  setHead('det');
+  paint('<div class="loading">LOADING DOCUMENT…</div>');
+  try {
+    const d = await api(`/documents/${S.docId}`);
+    const doc = d.document;
+    setHead('det', doc.title);
+    const revs = d.revisions;
+    const cur = revs.find((r) => r.status === 'ACTIVE') || revs[0];
+    const job = cur?.job;
+    const b = cur?.indexStatus || {};
+    const flags = job?.qualityFlags || [];
+
+    paint(`
+    <div class="accwrap" style="max-width:880px;">
+      <!-- Back control at the TOP as well: when a citation scrolls the cited
+           clause into view, the savebar at the bottom is off-screen. -->
+      <div class="backbar">
+        <button class="btn ghost" id="backTop">${esc(S.returnTo?.label || '← Back to Library')}</button>
+        ${S.focusClause ? `<span class="backnote">OPENED FROM A CITATION · ${esc(S.focusClause)} IS MARKED BELOW</span>` : ''}
+      </div>
+      <div class="dochead">
+        <div>
+          <h3>${esc(doc.title)}</h3>
+          <div class="dm2">${esc(doc.doc_code)} · REV ${esc(cur?.revision || '—')} · ${esc(doc.dept_name.toUpperCase())} ·
+            EFFECTIVE ${esc(cur?.effective_date || '—')} · ${esc(doc.doc_type_name.toUpperCase())}
+            ${cur?.specimen ? '<span class="specimen" title="Generated demonstration text under a real PPCBank product name. Not a statement of PPCBank policy.">SPECIMEN · NOT PPCBANK POLICY</span>' : ''}</div>
+        </div>
+        <div class="sum">
+          ${cur?.hasFile ? `<button class="btn ghost" id="openFile"
+            title="Open the source file in a viewer">⧉ Open file${cur.fileKind ? ` · ${esc(cur.fileKind)}` : ''}</button>` : ''}
+          <span class="stat ${statClass(b.badge)}">${esc(b.label || '—')}</span></div>
+      </div>
+
+      <div class="dstat">
+        <div class="db"><div class="l">LIFECYCLE</div><div class="v">${esc(cur?.status || '—')}${cur?.status === 'ACTIVE' ? ' (answering)' : ''}</div></div>
+        <div class="db"><div class="l">CLAUSES</div><div class="v">${cur?.clause_count ?? 0} total${job?.scope === 'DIFF' && job.changedClauses != null ? ` · ${job.changedClauses} changed` : ''}</div></div>
+        <div class="db"><div class="l">SEARCH ACCESS</div><div class="v">${esc((d.access?.summary || '—').replace(/^Visible to:\s*/, ''))}</div></div>
+        <div class="db"><div class="l">APPROVAL</div><div class="v">${cur?.approval ? esc(cur.approval.status) : (doc.forces_approval ? 'Forced by document type' : 'Not required (Manager’s choice)')}</div></div>
+      </div>
+
+      ${job && job.state !== 'INDEXED' ? `
+      <div class="rule">
+        <div class="rh"><div>
+          <div class="rt">Index progress — ${job.scope === 'DIFF' ? 'incremental (diff scope)' : 'full pipeline'}</div>
+          <div class="rd">${job.scope === 'DIFF'
+            ? `Only changed clauses are re-embedded: ${job.changedClauses} of ${job.totalClauses}. The current revision keeps answering until the atomic switch.`
+            : 'The document is not searchable until the pipeline reaches INDEXED.'}</div></div></div>
+        <div class="rb" style="display:block;">
+          <div class="pbar"><div class="fillp" style="width:${job.progress}%"></div></div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);">
+            JOB #${job.id} · ${esc(job.stage || job.state)} · ${job.progress}%</div>
+          <div class="stagerow">${STAGES.map((s) => {
+            // A job that reached VERIFYING / NEEDS_REVIEW / INDEXED has cleared
+            // `stage`, so "no current stage" means the pipeline stages are done —
+            // not that none of them ran.
+            const finished = ['VERIFYING', 'NEEDS_REVIEW', 'INDEXED'].includes(job.state);
+            const at = STAGES.indexOf(job.stage);
+            const me = STAGES.indexOf(s);
+            const cls = finished || (at > -1 && me < at) ? 'done' : (s === job.stage ? 'now' : 'todo');
+            return `<span class="stg ${cls}">${cls === 'done' ? '✓ ' : cls === 'now' ? '◔ ' : ''}${s}</span>`;
+          }).join('')}<span class="stg ${job.state === 'INDEXED' ? 'done' : job.state === 'NEEDS_REVIEW' ? 'now' : 'todo'}">${
+            job.state === 'INDEXED' ? '✓ ' : job.state === 'NEEDS_REVIEW' ? '◔ ' : ''}VERIFY</span></div>
+        </div>
+      </div>` : ''}
+
+      ${flags.length && d.canManage ? `
+      <div class="rule">
+        <div class="rh"><div><div class="rt">▲ Needs review — flagged parts only</div>
+        <div class="rd">The pipeline finished but is not confident. It points at the exact pages, so you check those, not the whole document.
+          Resolve the cause and the <b>system</b> re-verifies and flips the badge itself.</div></div></div>
+        <div class="rb" style="display:block;">
+          ${flags.map((f) => `<div class="flagbox">
+            <div class="fh">${esc(f.type)}${f.pages ? ` · PAGES ${f.pages.join(', ')}` : ''}${f.conf != null ? ` · MEAN CONFIDENCE ${(f.conf * 100).toFixed(0)}%` : ''}</div>
+            ${(f.detail || []).filter((x) => x.page).map((x) => `<div class="fx">page ${x.page} (${(x.conf * 100).toFixed(0)}%): "${esc(x.text)}"</div>`).join('')}
+            ${typeof f.detail === 'string' ? `<div class="fx">${esc(f.detail)}</div>` : ''}
+          </div>`).join('')}
+          <div class="formgrid" style="margin-top:10px">
+            <div class="ffield"><label>CLAUSE TO CORRECT</label><input id="fixClause" placeholder="e.g. Article 6"></div>
+            <div class="ffield"><label>CORRECTED TEXT</label><input id="fixText" placeholder="Paste the correct clause text"></div>
+          </div>
+          <div class="savebar">
+            <button class="btn ghost" id="okText">✓ Text is correct</button>
+            <button class="btn gold" id="fixIt">✎ Correct the text</button>
+            <span class="note">EVERY REVIEW ACTION IS AUDIT-LOGGED (WHO CONFIRMED WHICH PAGE, WHEN)</span>
+          </div>
+        </div>
+      </div>` : ''}
+
+      <div class="acclog revlist">
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">VERSION HISTORY — SUPERSEDE CHAIN</p>
+        ${revs.map((r) => {
+          const pillStyle = r.status === 'ACTIVE' ? 'background:var(--teal-soft);color:var(--teal)'
+            : r.status === 'PENDING_APPROVAL' ? 'background:var(--brass-soft);color:var(--brass-dark)' : '';
+          return `<div class="qrow"><span class="qn">${esc(r.revision)}</span>
+            <span class="grow"><b>${esc(r.status)}</b> — eff. ${esc(r.effective_date || 'n/a')}
+            ${r.change_summary ? ` · ${esc(r.change_summary)}` : ''}
+            ${r.replaced_by_revision ? ` · replaced by Rev ${esc(r.replaced_by_revision)} · archive index` : ''}</span>
+            <span class="accpill" style="margin-left:auto;${pillStyle}">${esc(r.indexStatus.badge)}</span>
+            ${r.status === 'DRAFT' && r.indexStatus.badge === 'INDEXED' && d.canManage
+              ? `<button class="btn ghost" data-pub="${r.id}" style="padding:4px 9px;font-size:11px;margin-left:8px">Publish</button>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+
+      ${d.clauses.length ? `
+      <div class="panel" style="margin-top:16px">
+        <div class="ph">CLAUSES IN THE ACTIVE REVISION <span class="r">${d.clauses.length} LV3 UNITS${
+          S.focusClause ? ` · SHOWING ${esc(S.focusClause)}` : ''}</span></div>
+        <table class="clausetbl"><thead><tr><th style="width:14%">CLAUSE</th><th style="width:26%">HEADING</th><th style="width:8%">TOKENS</th><th>EXCERPT</th></tr></thead>
+        <tbody>${d.clauses.map((c) => {
+          const cited = S.focusClause && c.clause_no === S.focusClause;
+          return `<tr${cited ? ' class="citedrow" id="citedrow"' : ''}>
+            <td class="rev">${esc(c.clause_no)}${cited ? ' <span class="citedtag">CITED</span>' : ''}</td>
+            <td>${esc(c.heading || '')}</td>
+            <td class="rev">${c.token_count}</td><td>${esc(c.excerpt)}</td></tr>`;
+        }).join('')}</tbody></table>
+      </div>` : ''}
+
+      <div class="savebar" style="margin-top:16px;">
+        ${d.canManage ? `<button class="btn ghost" id="newRev" title="Opens the Upload form pre-filled for THIS document (doc code locked, next revision suggested). Keeps the version chain unbroken.">⬆ New revision</button>` : ''}
+        ${S.me.perms.includes('DOC.ACCESS.VIEW') ? '<button class="btn ghost" id="goAcc" title="Decide who can find this document in search.">Search access</button>' : ''}
+        ${d.canManage ? `<button class="btn ghost" id="retire" title="End of life WITHOUT replacement: archived, stops answering, staff get ‘no current policy’. Kept for audit — never deleted.">Retire document</button>` : ''}
+        <button class="btn ghost" id="back">${esc(S.returnTo?.label || '← Back to Library')}</button>
+      </div>
+    </div>`);
+
+    const goBack = () => {
+      const to = S.returnTo?.screen || 'lib';
+      S.returnTo = null; S.focusClause = null; S.focusQuestion = null;
+      if (to !== 'ask') S.docId = null;      // the Ask thread keeps its own state
+      S.screen = to;
+      renderShell();
+    };
+    $('#back').onclick = goBack;
+    $('#backTop').onclick = goBack;
+    if ($('#openFile')) $('#openFile').onclick = () => openFileView(S.docId, cur.id, S.focusQuestion);
+
+    // Arrived from a citation: mark the question's terms across the clause table
+    // and pull the cited clause into view, so the reader lands on the sentence
+    // they actually asked about.
+    if (S.focusQuestion) $$('.clausetbl tbody tr').forEach((tr) => markMatches(tr, S.focusQuestion));
+    if (S.focusClause) $('#citedrow')?.scrollIntoView({ block: 'center' });
+    if ($('#goAcc')) $('#goAcc').onclick = () => { S.screen = 'acc'; renderShell(); };
+    if ($('#newRev')) $('#newRev').onclick = () => { S.screen = 'upl'; renderShell(); };
+    $$('button[data-pub]').forEach((btn) => {
+      btn.onclick = () => act(() => api(`/revisions/${btn.dataset.pub}/publish`, { method: 'POST' }));
+    });
+    if ($('#retire')) $('#retire').onclick = () => {
+      if (confirm(`Retire "${doc.title}"?\n\nIt stops answering questions and staff get "no current policy". It is archived for audit, never deleted.`)) {
+        act(() => api(`/documents/${S.docId}/retire`, { method: 'POST', body: { reason: 'retired from prototype UI' } }));
+      }
+    };
+    if ($('#okText')) $('#okText').onclick = () => act(() =>
+      api(`/jobs/${job.id}/review`, { method: 'POST', body: { action: 'confirm', flagType: flags[0]?.type } }));
+    if ($('#fixIt')) $('#fixIt').onclick = () => act(() =>
+      api(`/jobs/${job.id}/review`, { method: 'POST', body: { action: 'correct', flagType: flags[0]?.type,
+        clauseNo: $('#fixClause').value, correctedText: $('#fixText').value } }));
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+async function act(fn) {
+  try { await fn(); S.alert = null; await preload(); renderShell(); }
+  catch (e) { S.alert = e.message + (e.data?.rule ? ` [${e.data.rule}]` : ''); draw(); }
+}
+
+/* ============================== ACCESS CONTROL ============================== */
+async function drawAccess() {
+  setHead('acc');
+  paint('<div class="loading">LOADING ACCESS RULES…</div>');
+  try {
+    const d = await api(`/documents/${S.docId}`);
+    const acc = await api(`/documents/${S.docId}/access`);
+    const doc = d.document;
+    const settings = S.me.perms.includes('DOC.ACCESS.VIEW') ? await api('/access-targets').catch(() => null) : null;
+    setHead('acc', `Search Access — ${doc.title}`);
+    const cur = d.revisions.find((r) => r.status === 'ACTIVE');
+    const has = (t) => acc.rules.filter((r) => r.rule_type === t);
+    const allStaff = has('ALL_STAFF').length > 0;
+    const editable = d.canManage;
+
+    const ruleCard = (type, title, desc, tagCls, icon) => {
+      const rules = has(type);
+      const on = allStaff ? type === 'ALL_STAFF' : rules.length > 0;
+      return `<div class="rule ${on ? '' : 'dis'}" data-rule="${type}">
+        <div class="rh">
+          <span class="sw ${on ? '' : 'off'} ${editable ? '' : 'ro'}" data-sw="${type}"></span>
+          <div><div class="rt">${esc(title)}</div><div class="rd">${esc(desc)}</div></div>
+        </div>
+        <div class="rb">${
+          type === 'ALL_STAFF'
+            ? `<span style="font-size:12px;color:var(--ink-mute);">${on
+                ? 'On — every authenticated employee can find this document'
+                : 'Off — access limited by the rules below (any match grants access)'}</span>`
+            : (rules.map((r) => `<span class="tagx ${tagCls}">${icon} ${esc(r.label.replace(/^[^:]+:\s*/, ''))}${
+                editable ? ` <span class="x" data-rm="${r.id}">✕</span>` : ''}</span>`).join('')
+               + (editable ? `<button class="addt" data-add="${type}">＋ Add ${type.toLowerCase()}</button>` : ''))
+        }</div></div>`;
+    };
+
+    paint(`
+    <div class="accwrap">
+      <div class="dochead">
+        <div><h3>${esc(doc.title)}</h3>
+        <div class="dm2">${esc(doc.doc_code)} · REV ${esc(cur?.revision || '—')} · ${esc(doc.dept_name.toUpperCase())} ·
+          ${cur ? esc(cur.clause_count) : 0} CLAUSES INDEXED</div></div>
+        <div class="sum">Visible in search to<br><b>${esc((acc.summary || '').replace(/^Visible to:\s*/, ''))}</b></div>
+      </div>
+
+      ${ruleCard('ALL_STAFF', 'All staff', 'Every authenticated employee can find this document in search', '', '')}
+      ${ruleCard('DEPT', 'Departments', 'All members of these departments', '', '🏢')}
+      ${ruleCard('ROLE', 'Roles', 'Any user holding these roles, in any department', 'role', '◆')}
+      ${ruleCard('USER', 'Specific users', 'Named staff granted individual access', 'usr', '👤')}
+
+      ${editable ? `<div class="savebar">
+        <button class="btn gold" id="saveAcc">Save access rules</button>
+        <button class="btn ghost" id="cancelAcc">Cancel</button>
+        <span class="note">SAVING INVALIDATES RELATED CACHED ANSWERS · CHANGE IS AUDIT-LOGGED</span>
+      </div>` : `<p class="askhint">READ-ONLY — YOU HOLD DOC.ACCESS.VIEW BUT NOT DOC.ACCESS.MANAGE FOR THIS DEPARTMENT</p>`}
+
+      <div class="acclog">
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">ACCESS CHANGE HISTORY</p>
+        ${(acc.history || []).length ? acc.history.map((h) => {
+          let c = {};
+          try { c = JSON.parse(h.change_json); } catch { c = {}; }
+          return `<div class="qrow"><span class="qn">${esc((h.changed_at || '').slice(5, 10))}</span>
+            <span class="grow">${esc(h.actor_name || 'System')} — before: ${esc((c.before || []).join(', ') || '—')} → after: ${esc((c.after || []).join(', ') || '—')}</span>
+            <span class="accpill" style="margin-left:auto;${c.narrowed ? 'background:var(--red-soft);color:var(--red)' : ''}">${c.narrowed ? 'NARROWED' : 'UPDATED'}</span></div>`;
+        }).join('') : '<div class="empty">No access changes recorded yet.</div>'}
+      </div>
+    </div>`);
+
+    // Local working copy so Save is one atomic PUT, as the mockup implies.
+    let working = acc.rules.map((r) => ({ rule_type: r.rule_type, target_id: r.target_id, id: r.id, label: r.label }));
+    const redraw = () => { drawAccessFrom(doc, working, acc, d, settings); };
+
+    $$('.sw[data-sw]').forEach((sw) => {
+      if (!editable) return;
+      sw.onclick = () => {
+        const t = sw.dataset.sw;
+        if (t === 'ALL_STAFF') {
+          working = working.some((r) => r.rule_type === 'ALL_STAFF')
+            ? working.filter((r) => r.rule_type !== 'ALL_STAFF')
+            : [{ rule_type: 'ALL_STAFF', target_id: null, label: 'All staff' }];
+        } else {
+          working = working.filter((r) => r.rule_type !== t);
+        }
+        redraw();
+      };
+    });
+    $$('.x[data-rm]').forEach((x) => {
+      x.onclick = () => { working = working.filter((r) => String(r.id) !== x.dataset.rm); redraw(); };
+    });
+    $$('.addt[data-add]').forEach((b) => {
+      b.onclick = async () => {
+        const t = b.dataset.add;
+        const st = settings || await api('/access-targets').catch(() => null);
+        if (!st) { alert('Could not load access targets — you need the DOC.ACCESS.VIEW permission.'); return; }
+        const opts = t === 'DEPT' ? st.departments.map((x) => [x.id, x.name])
+          : t === 'ROLE' ? st.roles.map((x) => [x.id, x.name])
+          : st.users.map((x) => [x.id, `${x.full_name} (${x.username})`]);
+        const pick = prompt(`Add ${t.toLowerCase()} — enter the number:\n\n` +
+          opts.map(([id, nm], i) => `${i + 1}. ${nm}`).join('\n'));
+        const idx = Number(pick) - 1;
+        if (!opts[idx]) return;
+        working.push({ rule_type: t, target_id: opts[idx][0], label: opts[idx][1] });
+        redraw();
+      };
+    });
+    if ($('#saveAcc')) $('#saveAcc').onclick = () => act(async () => {
+      await api(`/documents/${S.docId}/access`, { method: 'PUT',
+        body: { rules: working.map((r) => ({ rule_type: r.rule_type, target_id: r.target_id })) } });
+      S.screen = 'det';
+    });
+    if ($('#cancelAcc')) $('#cancelAcc').onclick = () => { S.screen = 'det'; renderShell(); };
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+// Re-render access rules from the in-memory working set (no server round-trip).
+function drawAccessFrom(doc, working, acc, d, settings) {
+  const has = (t) => working.filter((r) => r.rule_type === t);
+  const allStaff = has('ALL_STAFF').length > 0;
+  const editable = d.canManage;
+  const card = (type, title, desc, tagCls, icon) => {
+    const rules = has(type);
+    const on = allStaff ? type === 'ALL_STAFF' : rules.length > 0;
+    return `<div class="rule ${on ? '' : 'dis'}">
+      <div class="rh"><span class="sw ${on ? '' : 'off'} ${editable ? '' : 'ro'}" data-sw="${type}"></span>
+      <div><div class="rt">${esc(title)}</div><div class="rd">${esc(desc)}</div></div></div>
+      <div class="rb">${type === 'ALL_STAFF'
+        ? `<span style="font-size:12px;color:var(--ink-mute);">${on ? 'On — every authenticated employee can find this document' : 'Off — access limited by the rules below (any match grants access)'}</span>`
+        : (rules.map((r, i) => `<span class="tagx ${tagCls}">${icon} ${esc(String(r.label).replace(/^[^:]+:\s*/, ''))}${editable ? ` <span class="x" data-rmi="${type}:${i}">✕</span>` : ''}</span>`).join('')
+           + (editable ? `<button class="addt" data-add="${type}">＋ Add ${type.toLowerCase()}</button>` : ''))}</div></div>`;
+  };
+  const wrap = $('.accwrap');
+  const head = $('.dochead', wrap).outerHTML;
+  wrap.innerHTML = head
+    + card('ALL_STAFF', 'All staff', 'Every authenticated employee can find this document in search', '', '')
+    + card('DEPT', 'Departments', 'All members of these departments', '', '🏢')
+    + card('ROLE', 'Roles', 'Any user holding these roles, in any department', 'role', '◆')
+    + card('USER', 'Specific users', 'Named staff granted individual access', 'usr', '👤')
+    + `<div class="savebar"><button class="btn gold" id="saveAcc">Save access rules</button>
+       <button class="btn ghost" id="cancelAcc">Cancel</button>
+       <span class="note">SAVING INVALIDATES RELATED CACHED ANSWERS · CHANGE IS AUDIT-LOGGED</span></div>`;
+  $$('.sw[data-sw]', wrap).forEach((sw) => {
+    sw.onclick = () => {
+      const t = sw.dataset.sw;
+      if (t === 'ALL_STAFF') {
+        const i = working.findIndex((r) => r.rule_type === 'ALL_STAFF');
+        if (i >= 0) working.splice(i, 1);
+        else { working.length = 0; working.push({ rule_type: 'ALL_STAFF', target_id: null, label: 'All staff' }); }
+      } else {
+        for (let i = working.length - 1; i >= 0; i--) if (working[i].rule_type === t) working.splice(i, 1);
+      }
+      drawAccessFrom(doc, working, acc, d, settings);
+    };
+  });
+  $$('.x[data-rmi]', wrap).forEach((x) => {
+    x.onclick = () => {
+      const [t, i] = x.dataset.rmi.split(':');
+      const idxs = working.map((r, k) => (r.rule_type === t ? k : -1)).filter((k) => k >= 0);
+      working.splice(idxs[+i], 1);
+      drawAccessFrom(doc, working, acc, d, settings);
+    };
+  });
+  $$('.addt[data-add]', wrap).forEach((b) => {
+    b.onclick = async () => {
+      const t = b.dataset.add;
+      const st = settings || await api('/access-targets').catch(() => null);
+      if (!st) { alert('Could not load access targets — you need the DOC.ACCESS.VIEW permission.'); return; }
+      const opts = t === 'DEPT' ? st.departments.map((x) => [x.id, x.name])
+        : t === 'ROLE' ? st.roles.map((x) => [x.id, x.name])
+        : st.users.map((x) => [x.id, `${x.full_name} (${x.username})`]);
+      const pick = prompt(`Add ${t.toLowerCase()} — enter the number:\n\n` + opts.map(([id, nm], i) => `${i + 1}. ${nm}`).join('\n'));
+      const idx = Number(pick) - 1;
+      if (!opts[idx]) return;
+      working.push({ rule_type: t, target_id: opts[idx][0], label: opts[idx][1] });
+      drawAccessFrom(doc, working, acc, d, settings);
+    };
+  });
+  $('#saveAcc').onclick = () => act(async () => {
+    await api(`/documents/${S.docId}/access`, { method: 'PUT',
+      body: { rules: working.map((r) => ({ rule_type: r.rule_type, target_id: r.target_id })) } });
+    S.screen = 'det';
+  });
+  $('#cancelAcc').onclick = () => { S.screen = 'det'; renderShell(); };
+}
+
+/* ============================== UPLOAD ============================== */
+async function drawUpload() {
+  setHead('upl');
+  let st = null;
+  let doc = null;
+  try { st = await api('/settings').catch(() => null); } catch { /* not admin */ }
+  if (S.docId) { try { doc = await api(`/documents/${S.docId}`); } catch { doc = null; } }
+  const isRevision = !!doc;
+  setHead('upl', isRevision ? `Upload — New Revision of ${doc.document.title}` : 'Upload Document — New');
+
+  const depts = st?.departments || S.me.departments.map((d) => ({ id: d.id, name: d.name, code: d.code }));
+  const types = st?.docTypes || [];
+  const samples = ['POL-CMP-0001_AML-CFT-Policy_v2.0.md', 'POL-CMP-0001_AML-CFT-Policy_v1.0.md',
+    'GDL-FXB-0001_FX-Remittance-Guideline_v3.0.md', 'GDL-CRD-0001_Credit-Card-Issuance-Guideline_v3.0.md',
+    'POL-HRM-0001_Code-of-Conduct_v5.0.md', 'POL-HRM-0002_Leave-Policy_v1.0.docx',
+    'SOP-OPS-0001_Branch-Cash-Handling_v2.0.md', 'POL-CRE-0001_MA-Project-Guideline_v1.0.md',
+    'SOP-HRM-0001_Staff-Overseas-Travel-SOP_v1.0_SCANNED.pdf'];
+
+  paint(`
+  <div class="accwrap" style="max-width:880px;">
+    <div class="dropzone">⬆ &nbsp;Pick a file from the sample corpus — Word (.docx), PDF or Markdown · max 100 MB<br>
+      <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;">A CONTENT HASH IS COMPUTED ON UPLOAD — A DUPLICATE IS WARNED, NOT DOUBLE-INDEXED (EC-07)</span></div>
+    <div class="formgrid">
+      <div class="ffield"><label>DOCUMENT</label>
+        ${isRevision
+          ? `<input value="${esc(doc.document.doc_code)} · ${esc(doc.document.title)}" disabled style="background:#f3f4f7;">`
+          : '<input value="New document (a new doc code is generated)" disabled style="background:#f3f4f7;">'}</div>
+      <div class="ffield"><label>REVISION</label>
+        ${isRevision
+          ? `<select id="revKind">
+              <option value="MAJOR">${esc(doc.nextRevision.major.revision)} — MAJOR (rule change) · computed from ${esc(doc.revisions[0]?.revision || '—')}</option>
+              <option value="MINOR">${esc(doc.nextRevision.minor.revision)} — MINOR (editorial only)</option></select>`
+          : '<input value="1.0 — first revision" disabled style="background:#f3f4f7;">'}</div>
+      <div class="ffield"><label>SOURCE FILE</label>
+        <select id="file">${samples.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
+      <div class="ffield"><label>TITLE</label>
+        <input id="title" value="${isRevision ? esc(doc.document.title) : ''}" ${isRevision ? 'disabled style="background:#f3f4f7;"' : 'placeholder="Document title"'}></div>
+      <div class="ffield"><label>DEPARTMENT (OWNER)</label>
+        ${isRevision ? `<input value="${esc(doc.document.dept_name)}" disabled style="background:#f3f4f7;">`
+          : `<select id="dept">${depts.filter((d) => S.me.departments.some((x) => x.id === d.id && x.managed) || S.me.perms.includes('ADMIN.USERS'))
+              .map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`}</div>
+      <div class="ffield"><label>DOCUMENT TYPE</label>
+        ${isRevision ? `<input value="${esc(doc.document.doc_type_name)}" disabled style="background:#f3f4f7;">`
+          : `<select id="dtype" title="List managed in Settings → Document Types. A type that forces the approval gate locks the toggle below ON.">
+              ${types.map((t) => `<option value="${t.id}" data-force="${t.forces_approval}">${esc(t.name)}${t.forces_approval ? ' — forces approval' : ''}</option>`).join('')}</select>`}</div>
+      <div class="ffield"><label>EFFECTIVE DATE</label><input id="eff" type="date"></div>
+      <div class="ffield"><label>CHANGE SUMMARY (REQUIRED FOR MAJOR)</label>
+        <input id="summary" placeholder="What changed and why"></div>
+    </div>
+    <div class="togglerow">
+      <span class="sw2 off" id="apprSw"></span>
+      <div style="flex:1"><b style="font-size:13px;">Approval required</b>
+      <div style="font-size:11.5px;color:var(--ink-mute);margin-top:2px;">Optional — but once chosen, this revision
+        <b>cannot go live until an Approval Manager approves it</b>. Pipeline-verified in staging first, then queued for
+        approval. The uploader cannot self-approve (four-eyes).</div>
+
+      <!-- Routing, revealed only while approval is required. -->
+      <div id="apprRoute" style="display:none;margin-top:12px;">
+        <div class="routeopt">
+          <label class="radiorow"><input type="radio" name="aroute" value="ALL" checked>
+            <span><b>All approvers in the owning department</b>
+            <span class="rd">Any Approval Manager of that department sees it in their queue and may decide (the default, E1).</span></span></label>
+          <label class="radiorow"><input type="radio" name="aroute" value="SPECIFIC">
+            <span><b>Specific approvers</b>
+            <span class="rd">Only the people you name below see it and may decide. Everyone else — including other Approval Managers — is blocked.</span></span></label>
+        </div>
+        <div id="approverList" class="approverlist" style="display:none"></div>
+      </div></div>
+    </div>
+
+    <!-- The mockup's second upload toggle: set search access now, or inherit. -->
+    <div class="togglerow" style="margin-top:10px;">
+      <span class="sw2 off" id="accSw"></span>
+      <div style="flex:1"><b style="font-size:13px;">Change search access now</b>
+      <div style="font-size:11.5px;color:var(--ink-mute);margin-top:2px;" id="accHint">Off — ${isRevision
+        ? 'inherits this document&rsquo;s current rules (editable later in the Access tab).'
+        : 'a new document defaults to <b>your department only</b> (BR-04a); widen it later in the Access tab.'}</div>
+      <div id="accessPick" style="display:none;margin-top:12px;">
+        <div class="routeopt">
+          <label class="radiorow"><input type="radio" name="acc" value="ALL_STAFF"><span><b>All staff</b>
+            <span class="rd">Every authenticated employee can find it in search.</span></span></label>
+          <label class="radiorow"><input type="radio" name="acc" value="DEPT" checked><span><b>Owning department only</b>
+            <span class="rd">Members of the department that owns the document.</span></span></label>
+          <label class="radiorow"><input type="radio" name="acc" value="DEPT_ROLE"><span><b>Department + a role</b>
+            <span class="rd">Adds everyone holding a chosen role, in any department (rules combine as a union).</span></span></label>
+          <label class="radiorow"><input type="radio" name="acc" value="USERS"><span><b>Named users only</b>
+            <span class="rd">Restricted circulation — invisible to everyone else, even in "no results" (BR-04, EC-10).</span></span></label>
+        </div>
+        <div id="accExtra" class="approverlist" style="display:none"></div>
+        <div class="askhint" style="margin-top:8px">SAVING ACCESS AT UPLOAD IS AUDIT-LOGGED AND INVALIDATES RELATED CACHED ANSWERS</div>
+      </div></div>
+    </div>
+
+    <div class="savebar" style="margin-top:18px;">
+      <button class="btn gold" id="submit">Submit — parse &amp; verify in staging</button>
+      <button class="btn ghost" id="cancel">Cancel</button>
+      <span class="note">NEXT: QUEUED → PROCESSING → VERIFYING → ${'APPROVAL →'} ACTIVE</span>
+    </div>
+    <div id="upMsg"></div>
+  </div>`);
+
+  let appr = false;
+  let accOn = false;
+  const swEl = $('#apprSw');
+  const accEl = $('#accSw');
+  const ownDept = () => (isRevision ? doc.document.dept_id : Number($('#dept')?.value || 0));
+
+  // ---- approver routing ----
+  const renderApprovers = async () => {
+    const box = $('#approverList');
+    box.innerHTML = '<div class="loading">LOADING ELIGIBLE APPROVERS…</div>';
+    try {
+      const list = await api(`/approvers?deptId=${ownDept()}`);
+      if (!list.length) {
+        box.innerHTML = '<div class="alert">No user holds the APPROVAL.DECIDE key. Assign an Approval Manager in Settings first.</div>';
+        return;
+      }
+      box.innerHTML = list.map((u) => `
+        <label class="approver ${u.isSelf ? 'self' : ''}">
+          <input type="checkbox" value="${u.id}" ${u.isSelf ? 'disabled' : ''}>
+          <span><b>${esc(u.full_name)}</b> <span class="rd">${esc(u.username)} · ${esc((u.roles || '').replace(/,/g, ' + '))}${
+            u.inDept ? '' : ' · other department'}${u.isSelf ? ' · you uploaded this, so you cannot approve it' : ''}</span></span>
+        </label>`).join('');
+    } catch (e) { box.innerHTML = alertHtml(e); }
+  };
+  const syncRoute = () => {
+    const on = appr;
+    $('#apprRoute').style.display = on ? 'block' : 'none';
+    const mode = $('input[name="aroute"]:checked')?.value || 'ALL';
+    const showList = on && mode === 'SPECIFIC';
+    $('#approverList').style.display = showList ? 'block' : 'none';
+    if (showList && !$('#approverList').dataset.loaded) {
+      $('#approverList').dataset.loaded = '1';
+      renderApprovers();
+    }
+  };
+  $$('input[name="aroute"]').forEach((r) => { r.onchange = syncRoute; });
+
+  const syncForce = () => {
+    const sel = $('#dtype');
+    const forced = sel && sel.selectedOptions[0]?.dataset.force === '1';
+    if (forced) { appr = true; swEl.classList.remove('off'); swEl.style.cursor = 'not-allowed'; swEl.title = 'Locked ON by the document type (BR-13)'; }
+    else { swEl.style.cursor = 'pointer'; swEl.title = ''; }
+    syncRoute();
+  };
+  swEl.onclick = () => {
+    const sel = $('#dtype');
+    if (sel && sel.selectedOptions[0]?.dataset.force === '1') return;
+    appr = !appr; swEl.classList.toggle('off', !appr);
+    syncRoute();
+  };
+  if ($('#dtype')) {
+    $('#dtype').onchange = () => { syncForce(); $('#approverList').dataset.loaded = ''; syncRoute(); };
+    syncForce();
+  } else { syncRoute(); }
+  if ($('#dept')) $('#dept').onchange = () => { $('#approverList').dataset.loaded = ''; syncRoute(); };
+
+  // ---- search access at upload ----
+  const renderAccExtra = async () => {
+    const mode = $('input[name="acc"]:checked')?.value;
+    const box = $('#accExtra');
+    if (mode !== 'DEPT_ROLE' && mode !== 'USERS') { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.style.display = 'block';
+    box.innerHTML = '<div class="loading">LOADING…</div>';
+    try {
+      // Real database ids, and reachable by a Doc Manager (A5).
+      const t = await api('/access-targets');
+      box.innerHTML = mode === 'DEPT_ROLE'
+        ? t.roles.map((r, i) => `<label class="approver"><input type="radio" name="accrole" value="${r.id}" ${i === 0 ? 'checked' : ''}>
+            <span><b>${esc(r.name)}</b> <span class="rd">${esc(r.key)}</span></span></label>`).join('')
+        : t.users.map((u) => `<label class="approver"><input type="checkbox" name="accuser" value="${u.id}">
+            <span><b>${esc(u.full_name)}</b> <span class="rd">${esc(u.username)} · ${esc(u.departments || 'no department')}</span></span></label>`).join('');
+    } catch (e) {
+      box.innerHTML = alertHtml(e);
+    }
+  };
+  accEl.onclick = () => {
+    accOn = !accOn;
+    accEl.classList.toggle('off', !accOn);
+    $('#accessPick').style.display = accOn ? 'block' : 'none';
+    $('#accHint').style.display = accOn ? 'none' : 'block';
+    if (accOn) renderAccExtra();
+  };
+  $$('input[name="acc"]').forEach((r) => { r.onchange = renderAccExtra; });
+
+  /** Translate the chosen access mode into BR-04 union rules. */
+  const accessRules = () => {
+    if (!accOn) return null;
+    const mode = $('input[name="acc"]:checked')?.value;
+    const dep = ownDept();
+    if (mode === 'ALL_STAFF') return [{ rule_type: 'ALL_STAFF' }];
+    if (mode === 'DEPT') return [{ rule_type: 'DEPT', target_id: dep }];
+    if (mode === 'DEPT_ROLE') {
+      const roleIdx = Number($('input[name="accrole"]:checked')?.value || 0);
+      return roleIdx
+        ? [{ rule_type: 'DEPT', target_id: dep }, { rule_type: 'ROLE', target_id: roleIdx }]
+        : [{ rule_type: 'DEPT', target_id: dep }];
+    }
+    const ids = $$('input[name="accuser"]:checked').map((c) => Number(c.value));
+    return ids.length ? ids.map((id) => ({ rule_type: 'USER', target_id: id })) : null;
+  };
+
+  $('#cancel').onclick = () => { S.screen = isRevision ? 'det' : 'lib'; renderShell(); };
+  $('#submit').onclick = async () => {
+    $('#upMsg').innerHTML = '<div class="loading">UPLOADING → QUEUED…</div>';
+    try {
+      const routeSpecific = appr && $('input[name="aroute"]:checked')?.value === 'SPECIFIC';
+      const approverIds = routeSpecific
+        ? $$('#approverList input[type="checkbox"]:checked').map((c) => Number(c.value)) : null;
+      if (routeSpecific && (!approverIds || !approverIds.length)) {
+        $('#upMsg').innerHTML = '<div class="alert">Select at least one approver, or choose "All approvers in the owning department".</div>';
+        return;
+      }
+      const body = { samplePath: $('#file').value, changeSummary: $('#summary').value || null,
+        effectiveDate: $('#eff').value || null, approvalRequired: appr,
+        approverIds, accessRules: accessRules() };
+      let out;
+      if (isRevision) {
+        out = await api(`/documents/${S.docId}/revisions`, { method: 'POST', body: { ...body, revisionKind: $('#revKind').value } });
+      } else {
+        out = await api('/documents', { method: 'POST', body: { ...body, title: $('#title').value,
+          deptId: +$('#dept').value, docTypeId: +$('#dtype').value, revision: '1.0' } });
+        S.docId = out.documentId;
+      }
+      $('#upMsg').innerHTML = `<div class="notice">Created <b>${esc(out.docCode || '')} rev ${esc(out.revision)}</b>
+        (scope ${esc(out.scope)})${out.approvalRequired
+          ? ` — PENDING_APPROVAL, routed to ${routeSpecific ? `${approverIds.length} named approver(s)` : 'all approvers in the department'}`
+          : ''}${out.access ? ` · access: ${esc(out.access.replace(/^Visible to:\s*/, ''))}` : ''}. Indexing…</div>`;
+      setTimeout(async () => { await preload(); S.screen = 'det'; renderShell(); }, 1500);
+    } catch (e) { $('#upMsg').innerHTML = alertHtml(e); }
+  };
+}
+
+/* ============================== APPROVALS ============================== */
+async function drawApprovals() {
+  setHead('apr');
+  paint('<div class="loading">LOADING APPROVAL QUEUE…</div>');
+  try {
+    const rows = await api('/approvals');
+    const hist = await api('/approvals/history').catch(() => []);
+    const canDecide = S.me.perms.includes('APPROVAL.DECIDE');
+    paint(`
+    <div class="accwrap" style="max-width:900px;">
+      <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 12px;">
+        ${canDecide ? `PENDING APPROVAL (${rows.length})` : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}</p>
+
+      ${rows.length ? rows.map((r) => `
+        <div class="rule">
+          <div class="rh"><div style="flex:1">
+            <div class="rt">${esc(r.title)} — Rev ${esc(r.revision)}
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:400;color:var(--ink-mute)">
+              ${esc(r.doc_code)} · submitted by ${esc(r.uploader || '—')} · ${esc((r.created_at || '').slice(0, 10))} ·
+              effective ${esc(r.effective_date || 'immediately')} · index ${esc(r.job_state || '—')}</span></div>
+            <div class="rd">Change summary: ${esc(r.change_summary || '(none provided)')}</div>
+            <div class="rd" style="margin-top:4px">Routed to: <b>${esc(r.routing || 'all approvers in the department')}</b></div></div>
+          </div>
+          <div class="rb">
+            ${r.canDecide
+              ? `<button class="btn gold" data-rev="${r.revision_id}">Open clause diff &amp; decide</button>
+                 <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>`
+              : `<span class="stat fail">BLOCKED</span>
+                 <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:10px;">${esc((r.blockedReason || 'no decision right').toUpperCase())}</span>`}
+          </div>
+        </div>`).join('') : '<div class="empty">Nothing pending.</div>'}
+
+      <div class="acclog">
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY</p>
+        ${hist.length ? hist.map((h) => `<div class="qrow"><span class="qn">${esc((h.decided_at || '').slice(5, 10))}</span>
+          <span class="grow">${esc(h.doc_code)} ${esc(h.title)} Rev ${esc(h.revision)} — <b>${h.status === 'APPROVED' ? 'Approved' : 'Rejected'}</b>
+          by ${esc(h.decided_by_name || '—')}${h.comment ? ` — "${esc(h.comment)}"` : ''}</span>
+          <span class="accpill" style="margin-left:auto;${h.status === 'APPROVED' ? 'background:var(--teal-soft);color:var(--teal)' : 'background:var(--red-soft);color:var(--red)'}">${esc(h.status)}</span></div>`).join('')
+          : '<div class="empty">No decisions yet.</div>'}
+      </div>
+    </div>`);
+    $$('button[data-rev]').forEach((b) => { b.onclick = () => { S.revId = +b.dataset.rev; draw(); }; });
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+async function drawApprovalDiff() {
+  setHead('apr');
+  paint('<div class="loading">LOADING CLAUSE DIFF…</div>');
+  try {
+    const d = await api(`/approvals/${S.revId}/diff`);
+    const total = d.added.length + d.changed.length + d.removed.length;
+    setHead('apr', `${d.revision.title} — Rev ${d.revision.revision}`);
+    paint(`
+    <div class="accwrap" style="max-width:900px;">
+      <div class="dochead">
+        <div><h3>${esc(d.revision.title)} — Rev ${esc(d.revision.revision)}</h3>
+        <div class="dm2">${esc(d.revision.docCode)} · PREVIOUS ${d.previous ? 'REV ' + esc(d.previous.revision) : 'NONE'} ·
+          EFFECTIVE ${esc(d.revision.effectiveDate || 'IMMEDIATELY')}</div></div>
+        <div class="sum">Clause diff<br><b>${total} of ${total + d.unchangedCount} clauses changed</b></div>
+      </div>
+
+      <div class="rule">
+        <div class="rh"><div><div class="rt">Change summary from the uploader</div>
+        <div class="rd">${esc(d.revision.changeSummary || '(none provided)')}</div></div></div>
+        <div class="rb" style="display:block;">
+          <div class="diffblk">
+            <div class="dh">CLAUSE DIFF — ${total} OF ${total + d.unchangedCount} CLAUSES CHANGED</div>
+            ${d.changed.map((c) => `<div class="old"><s>${esc(c.clauseNo)} …${esc(c.before.slice(0, 220))}…</s></div>
+              <div class="new">${esc(c.clauseNo)} …${esc(c.after.slice(0, 220))}…</div>`).join('')}
+            ${d.added.map((c) => `<div class="new">＋ ${esc(c.clauseNo)} NEW CLAUSE — …${esc(c.after.slice(0, 220))}…</div>`).join('')}
+            ${d.removed.map((c) => `<div class="old"><s>− ${esc(c.clauseNo)} REMOVED — …${esc(c.before.slice(0, 220))}…</s></div>`).join('')}
+            ${total === 0 ? '<div style="color:var(--ink-mute)">No clause text changed — metadata/editorial revision only.</div>' : ''}
+          </div>
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-bottom:10px;">
+            ACCESS RULES THAT WILL APPLY: ${esc(d.accessRules.rules.map((r) => r.label).join(' · '))}</div>
+          <div class="ffield" style="margin-bottom:10px"><label>COMMENT (MANDATORY WHEN REJECTING)</label>
+            <input class="cmt" id="cmt" placeholder="Reason for the decision"></div>
+          <button class="btn gold" id="ap">✔ Approve — atomic publish</button>
+          <button class="btn ghost" id="rj" style="margin-left:8px;">✕ Reject (comment required)</button>
+          <button class="btn ghost" id="back" style="margin-left:8px;">← Queue</button>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>
+        </div>
+      </div>
+      <div id="dMsg"></div>
+    </div>`);
+    $('#back').onclick = () => { S.revId = null; draw(); };
+    const decide = async (decision) => {
+      $('#dMsg').innerHTML = '<div class="loading">APPLYING DECISION…</div>';
+      try {
+        const out = await api(`/approvals/${S.revId}/decide`, { method: 'POST', body: { decision, comment: $('#cmt').value } });
+        $('#dMsg').innerHTML = `<div class="notice">${esc(out.decision)}${out.status ? ` → ${esc(out.status)}` : ''}${
+          out.superseded ? ` · superseded Rev ${esc(out.superseded)}` : ''}${
+          out.cacheInvalidated ? ` · ${out.cacheInvalidated} cache entries invalidated` : ''}</div>`;
+        setTimeout(async () => { S.revId = null; await preload(); renderShell(); }, 1400);
+      } catch (e) { $('#dMsg').innerHTML = alertHtml(e); }
+    };
+    $('#ap').onclick = () => decide('APPROVE');
+    $('#rj').onclick = () => decide('REJECT');
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+/* ============================== ADMIN DASHBOARD ============================== */
+async function drawAdmin() {
+  setHead('adm');
+  paint('<div class="loading">LOADING DASHBOARD…</div>');
+  try {
+    const d = await api('/dashboard');
+    const jobs = await api('/jobs').catch(() => []);
+    if (d.reduced) {
+      paint(`<p class="askhint" style="margin-bottom:14px">${esc(d.note)}</p>${queuePanel(jobs)}`);
+      return;
+    }
+    const u = d.usage;
+    const c = d.cache;
+    const runs = d.evalRuns || [];
+    const last = runs[0];
+    const maxCost = Math.max(...u.byDay.map((x) => x.cost), 0.0001);
+
+    paint(`
+    <div class="cards">
+      <div class="kpi"><div class="kl">DOCUMENTS INDEXED</div><div class="kv">${d.documents}</div>
+        <div class="kd up">${d.activeRevisions} active revisions</div></div>
+      <div class="kpi"><div class="kl">QUESTIONS ASKED</div><div class="kv">${u.questions}</div>
+        <div class="kd">${u.refusals} refusals · avg ${u.avgLatencyMs}ms</div></div>
+      <div class="kpi"><div class="kl">CACHE HIT RATE</div><div class="kv">${pct(c.hitRate)}</div>
+        <div class="kd up">${c.servedFromCache} of ${c.totalQuestions} answers free</div></div>
+      <div class="kpi"><div class="kl">TOKEN COST TOTAL</div><div class="kv">${money(u.cost)}</div>
+        <div class="kd dn">${money(u.costPerAnswer)} per answer</div></div>
+    </div>
+
+    <div class="two">
+      <div class="panel">
+        <div class="ph">DAILY TOKEN COST <span class="r">HIERARCHICAL INDEX KEEPS COST FLAT</span></div>
+        <div class="bars">
+          ${(u.byDay.length ? [...u.byDay].reverse() : [{ day: '—', cost: 0, questions: 0 }]).slice(-6).map((x, i, arr) => `
+            <div class="bar"><div class="col ${i === arr.length - 1 ? 'gold' : ''}"
+              style="height:${Math.max(3, (x.cost / maxCost) * 100)}%"></div>
+              <div class="bl">${esc((x.day || '').slice(5))}<br>${x.questions}q</div></div>`).join('')}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph">EVALUATION — GOLDEN SET ACCURACY <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>
+        ${last ? `
+          <div class="qrow"><span class="qn">TOP-1</span><b style="color:${last.accuracy >= 0.9 ? 'var(--teal)' : 'var(--red)'}">${pct(last.accuracy)}</b>&nbsp;correct clause cited first (target ≥ 90%)</div>
+          <div class="qrow"><span class="qn">CLAUSES</span><b>${Number(last.avg_chunks || 0).toFixed(2)}</b>&nbsp;average per answer (AC-03 target ≤ 5)</div>
+          <div class="qrow"><span class="qn">HALLUC.</span><b style="color:${last.fabricated ? 'var(--red)' : 'var(--teal)'}">${last.fabricated}</b>&nbsp;fabricated citations (target: 0)</div>
+          <div class="qrow"><span class="qn">VERDICT</span><b style="color:${last.accuracy >= 0.9 && !last.fabricated ? 'var(--teal)' : 'var(--red)'}">${last.accuracy >= 0.9 && !last.fabricated ? 'GO' : 'NO-GO'}</b>&nbsp;— the exam is the go/no-go, not opinions</div>`
+          : '<div class="empty">No evaluation run yet.</div>'}
+        <div class="qrow">${S.me.perms.includes('DASH.EVAL.RUN')
+          ? '<button class="btn ghost" id="runEval" style="padding:5px 11px;font-size:11.5px">Run evaluation set</button>'
+          : '<span style="color:var(--ink-mute);font-size:11.5px">Running the exam requires DASH.EVAL.RUN</span>'}
+          <span id="evalMsg" style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:10px"></span></div>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="panel">
+        <div class="ph">TOKEN COST PER DEPARTMENT <span class="r">WHO IS ASKING</span></div>
+        ${u.byDept.length ? u.byDept.map((r) => `<div class="qrow"><span class="qn">${esc((r.dept || '').slice(0, 8).toUpperCase())}</span>
+          <span class="grow">${esc(r.dept)}</span><span>${r.questions} q</span>
+          <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace">${money(r.cost)}</span></div>`).join('')
+          : '<div class="empty">No questions yet.</div>'}
+      </div>
+      <div class="panel">
+        <div class="ph">SEMANTIC CACHE <span class="r">THRESHOLD ${c.similarityThreshold} · TTL ${c.ttlDays}d</span></div>
+        <div class="qrow"><span class="qn">LIVE</span><span class="grow">${c.liveEntries} entries serving answers</span></div>
+        <div class="qrow"><span class="qn">DEAD</span><span class="grow">${c.invalidatedEntries} invalidated by publishes / access changes</span></div>
+        <div class="qrow"><span class="qn">SAVED</span><span class="grow">≈ ${c.approxTokensAvoided} tokens never sent to a model</span></div>
+        <div class="qrow"><span class="qn">INDEX</span><span class="grow">${d.activeIndexClauses} active clauses · ${d.archiveIndexClauses} archived (BR-08)</span></div>
+        ${S.me.perms.includes('DASH.CACHE.CLEAR')
+          ? '<div class="qrow"><button class="btn ghost" id="clearCache" style="padding:5px 11px;font-size:11.5px">Clear cache</button><span id="cacheMsg" style="font-family:\'IBM Plex Mono\',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:10px"></span></div>'
+          : ''}
+      </div>
+    </div>
+
+    ${(d.escalations || []).length ? `<div class="panel">
+      <div class="ph">CLAUSE ESCALATIONS FROM 👎 FEEDBACK <span class="r">SEARCHERS REPORT · MANAGERS REVIEW</span></div>
+      ${d.escalations.map((e) => `<div class="qrow"><span class="qn">${esc((e.created_at || '').slice(5, 10))}</span>
+        <span class="grow">${esc(e.target)}</span><span class="accpill" style="margin-left:auto">ESCALATED</span></div>`).join('')}
+    </div>` : ''}
+
+    ${queuePanel(jobs)}`);
+
+    if ($('#runEval')) $('#runEval').onclick = async () => {
+      $('#evalMsg').textContent = 'RUNNING THE GOLDEN SET…';
+      try {
+        const out = await api('/eval/run', { method: 'POST', body: {} });
+        $('#evalMsg').textContent = `${out.passed}/${out.total} · ${pct(out.accuracy)} · ${out.verdict}`;
+        setTimeout(drawAdmin, 1300);
+      } catch (e) { $('#evalMsg').textContent = e.message; }
+    };
+    if ($('#clearCache')) $('#clearCache').onclick = async () => {
+      try { const o = await api('/cache/clear', { method: 'POST', body: { reason: 'cleared from dashboard' } });
+        $('#cacheMsg').textContent = `${o.invalidated} INVALIDATED`; setTimeout(drawAdmin, 900); }
+      catch (e) { $('#cacheMsg').textContent = e.message; }
+    };
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+const queuePanel = (jobs) => `<div class="panel">
+  <div class="ph">INDEXING QUEUE <span class="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
+  ${jobs.length ? jobs.slice(0, 12).map((j) => `<div class="qrow"><span class="qn">#${j.id}</span>
+    <span class="grow">${esc(j.docCode)} ${esc(j.title)} Rev ${esc(j.revision)} —
+    ${j.scope === 'DIFF' && j.changedClauses != null ? `diff: ${j.changedClauses} of ${j.totalClauses} clauses re-embedded` : 'full pipeline'}
+    ${(j.qualityFlags || []).length ? ` · ${esc(j.qualityFlags.map((f) => f.type + (f.pages ? ` pages ${f.pages.join(',')}` : '')).join('; '))}` : ''}
+    ${j.errorCode ? ` · ${esc(j.errorCode)}` : ''}</span>
+    <span class="stat ${statClass(j.state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : j.state === 'INDEXED' ? 'INDEXED' : 'PROCESSING')}" style="margin-left:auto">${
+      j.state === 'INDEXED' ? '● DONE' : j.state === 'NEEDS_REVIEW' ? '▲ REVIEW' : j.state === 'FAILED' ? '✖ FAILED' : `◐ ${j.progress}%`}</span></div>`).join('')
+    : '<div class="empty">No ingestion jobs.</div>'}
+</div>`;
+
+/* ============================== AUDIT ============================== */
+const AUDIT_CATS = [['ALL', 'ALL EVENTS'], ['QA', 'Q&A LOGS'], ['DOC_LIFECYCLE', 'DOCUMENT LIFECYCLE'],
+  ['ACCESS', 'ACCESS CHANGES'], ['APPROVAL', 'APPROVALS'], ['REVIEW', 'REVIEW ACTIONS'],
+  ['ADMIN', 'ADMIN ACTIONS'], ['AUTH', 'SIGN-IN'], ['EVAL', 'EVALUATION'], ['FEEDBACK', 'FEEDBACK']];
+
+/**
+ * Render one audit row's detail. Q&A rows get the mockup's shape —
+ * `Q: "<question>" → cited X, Y · N tok · $cost` — so the ASKED CONTENT is the
+ * first thing an auditor reads, and a refusal says so plainly.
+ */
+function auditDetail(r) {
+  let j = null;
+  try { j = JSON.parse(r.detail_json || 'null'); } catch { j = null; }
+  if (!j) return esc((r.detail_json || '').slice(0, 300));
+
+  if (r.category === 'QA' && j.question) {
+    const refused = !!j.refused || /REFUS/i.test(r.action);
+    const cites = Array.isArray(j.citations) ? j.citations : [];
+    const cost = j.cost != null ? ` · ${money(j.cost)}` : '';
+    const toks = (j.tokensIn != null && j.tokensOut != null) ? ` · ${j.tokensIn + j.tokensOut} tok` : '';
+    const outcome = refused
+      ? '<span class="noclause">⊘ NO RELEVANT CLAUSE FOUND — no answer generated</span>'
+      : (cites.length
+        ? `cited ${esc(cites.join(', '))}${j.cacheHit ? ' <span class="cachedtag">⚡ CACHED</span>' : ''}`
+        : 'no citation recorded');
+    return `<div class="qasked">Q: “${esc(j.question)}”</div>
+            <div class="qmeta">→ ${outcome}${toks}${cost}</div>`;
+  }
+
+  if (r.category === 'FEEDBACK' && j.comment) {
+    return `<div class="qasked">“${esc(j.comment)}”</div>`;
+  }
+  const flat = Object.entries(j).map(([k, v]) =>
+    `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ');
+  return esc(flat.slice(0, 300));
+}
+
+async function drawAudit(cat = 'ALL', outcome = 'ALL') {
+  setHead('aud');
+  paint('<div class="loading">LOADING AUDIT LOG…</div>');
+  try {
+    const OUT_ACTIONS = { ALL: null, REFUSED: 'ANSWER_REFUSED,CITATION_ENFORCEMENT_REFUSAL',
+      CACHED: 'ANSWER_CACHED', ANSWERED: 'ANSWER_GENERATED' };
+    const actionParam = OUT_ACTIONS[outcome] ? `&action=${encodeURIComponent(OUT_ACTIONS[outcome])}` : '';
+    const d = await api(`/audit?category=${encodeURIComponent(cat)}${actionParam}&limit=200`);
+    const catOf = (c) => ({ APPROVAL: 'background:var(--teal-soft);color:var(--teal)',
+      ACCESS: 'background:var(--brass-soft);color:var(--brass-dark)',
+      ADMIN: 'background:var(--red-soft);color:var(--red)' }[c] || '');
+    const actionOf = (a) => (/REFUS/i.test(a) ? 'background:var(--red-soft);color:var(--red)' : '');
+    const exportHref = `/api/audit/export?category=${encodeURIComponent(cat)}${actionParam}`;
+
+    paint(`
+    <div class="toolrow">
+      ${AUDIT_CATS.map(([k, label]) => `<span class="chip ${k === cat ? 'sel' : ''}" data-c="${k}">${esc(label)}</span>`).join('')}
+    </div>
+    <div class="toolrow">
+      <span class="scopebar" style="margin:0"><span class="lbl">Q&amp;A OUTCOME</span></span>
+      ${(d.outcomes || []).map((o) => `<span class="chip ${o.key === outcome ? 'sel' : ''}" data-o="${o.key}">${esc(o.label)}</span>`).join('')}
+      <div style="flex:1"></div>
+      ${S.me.perms.includes('AUDIT.EXPORT')
+        ? `<a class="btn ghost" href="${exportHref}" style="text-decoration:none;display:inline-block"
+             title="Exports the CURRENT filter, watermarked with exporter name + timestamp.">Export CSV</a>` : ''}
+    </div>
+    ${outcome === 'REFUSED' ? `<p class="askhint" style="margin:-6px 0 12px">
+      SHOWING EVERY QUESTION THE SYSTEM DECLINED TO ANSWER — BOTH THE PRE-MODEL REFUSAL (NOTHING RETRIEVABLE)
+      AND THE CITATION-ENFORCEMENT REFUSAL (BR-01: PROSE WITH NO USABLE CLAUSE IS NEVER PUBLISHED)</p>` : ''}
+    <table>
+      <thead><tr><th style="width:11%">TIME</th><th style="width:14%">ACTOR</th><th style="width:15%">EVENT</th><th>DETAIL</th><th style="width:9%">REF</th></tr></thead>
+      <tbody>${d.rows.map((r) => `<tr>
+        <td class="rev">${esc((r.created_at || '').slice(5, 16))}</td>
+        <td>${esc(r.actor_name || 'SYSTEM')}<div class="dm">${esc(r.category)}</div></td>
+        <td><span class="accpill" style="${actionOf(r.action) || catOf(r.category)}">${esc(r.action)}</span></td>
+        <td>${auditDetail(r)}</td><td class="rev">${esc(r.target || '—')}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="empty">No entries match this filter.</td></tr>'}</tbody>
+    </table>
+    <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:12px;">
+      ${d.total} OF ${d.grandTotal} ENTRIES MATCH · APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING
+      SUPER ADMIN (THE TABLE ITSELF REFUSES UPDATE/DELETE) · RETENTION PER BANK POLICY (OPEN POINT Q6) ·
+      EXPORTS WATERMARKED</p>`);
+    $$('.chip[data-c]').forEach((c) => { c.onclick = () => drawAudit(c.dataset.c, outcome); });
+    $$('.chip[data-o]').forEach((c) => { c.onclick = () => drawAudit(cat, c.dataset.o); });
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+/* ============================== SETTINGS ============================== */
+async function drawSettings() {
+  setHead('set');
+  paint('<div class="loading">LOADING SETTINGS…</div>');
+  try {
+    const s = await api('/settings');
+    const card = (title, tip, desc, tags) => `
+      <div class="rule"><div class="rh"><div>
+        <div class="rt" title="${esc(tip)}">${esc(title)}</div>
+        <div class="rd">${desc}</div></div></div>
+        <div class="rb">${tags}</div></div>`;
+    paint(`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px;">
+      ${card('Users & Roles',
+        'Like an ID card + job title deciding which keys you carry. Change takes effect on the person’s next request. Rule: least privilege.',
+        'Assign the 5 roles; a user may hold several (menus = union). Role→permission-key mapping lives in the DB; every change is audit-logged.',
+        `<span class="tagx usr">${s.users.length} users</span><span class="tagx">${s.roles.length} roles · ${s.permissionKeys.length} permission keys</span>`)}
+      ${card('Departments',
+        'The org chart on the wall — one list feeding document ownership, scope chips, and manager scoping. Rename once, everywhere follows.',
+        'The source for access rules, scope chips, and Doc Manager / Approval Manager scoping.',
+        s.departments.map((d) => `<span class="tagx">${esc(d.name)}</span>`).join(''))}
+      ${card('Document Types & Code Scheme',
+        'Colored folders in a paper archive — the color carries rules. A type that forces approval does so for all FUTURE revisions; live documents untouched.',
+        'Controls the doc_code prefix and which types FORCE the approval gate regardless of uploader choice.',
+        s.docTypes.map((t) => `<span class="tagx ${t.forces_approval ? 'role' : ''}">${esc(t.prefix)}${t.forces_approval ? ' — approval always required' : ''}</span>`).join(''))}
+      ${card('LLM & Embedding',
+        'Which expert the bank employs and where they sit. Swapping the EMBEDDING model rebuilds the whole card catalog: every clause re-embedded + golden exam re-taken.',
+        'Model and endpoint within the approved network boundary (open point Q1). Changing the embedding model schedules re-evaluation.',
+        `<span class="tagx usr">Answer model: ${esc(s.llm.provider)} · ${esc(s.llm.model)}</span>
+         <span class="tagx usr">Effort: ${esc(s.llm.effort)}</span>
+         <span class="tagx usr">Refusal fallbacks: ${s.llm.fallbacks ? 'on' : 'off'}</span>
+         <span class="tagx">$${s.llm.priceIn} in / $${s.llm.priceOut} out per Mtok</span>`)}
+      ${card('Cache & Retention',
+        'Front-desk FAQ sheet (cache, rewritten every 30d as a staleness safety net) + record-keeping law (retention). Permission-scoping of cache is a built-in seatbelt — not configurable off.',
+        esc(s.cache.note),
+        `<span class="tagx">Cache TTL ${s.cache.ttlDays}d</span>
+         <span class="tagx">Similarity ≥ ${s.cache.similarity}</span>
+         <span class="tagx usr">Permission-scoped: always</span>`)}
+      ${card('Retrieval & Refusal',
+        'How wide each narrowing step is, and how sure the system must be before it answers at all. The refusal threshold is tuned on the golden set.',
+        'LV1/LV2/LV3 widths, the hybrid blend, and the score below which the system says "no relevant clause" instead of guessing.',
+        `<span class="tagx">LV1 → ${s.retrieval.lv1TopDocs} docs</span><span class="tagx">LV2 → ${s.retrieval.lv2TopChapters} chapters</span>
+         <span class="tagx">≤ ${s.retrieval.finalChunks} clauses to the model</span>
+         <span class="tagx usr">vector ${s.retrieval.vectorWeight} / BM25 ${s.retrieval.bm25Weight}</span>
+         <span class="tagx role">refuse below ${s.retrieval.refusalThreshold}</span>`)}
+    </div>
+
+    <div class="panel" style="margin-top:16px;max-width:1000px">
+      <div class="ph">ROLES → PERMISSION KEYS <span class="r">THE BACKEND CHECKS THESE ON EVERY REQUEST</span></div>
+      ${s.roles.map((r) => `<div class="qrow"><span class="qn">${esc(r.key.slice(0, 8))}</span>
+        <span class="grow"><b>${esc(r.name)}</b> — ${r.permCount} keys<br>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute)">${esc(r.perms.join(' · '))}</span></span></div>`).join('')}
+    </div>
+    <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:14px;">
+      SUPER ADMIN ONLY · EVERY CHANGE HERE IS WRITTEN TO ADMIN ACTIONS IN AUDIT LOGS — NO EXEMPTIONS</p>`);
+  } catch (e) { paint(alertHtml(e)); }
+}
+
+/* ============================== PROFILE ============================== */
+function drawProfile() {
+  setHead('prof');
+  const m = S.me;
+  paint(`
+  <div class="accwrap" style="max-width:820px;">
+    <div class="dochead">
+      <div><h3>${esc(m.full_name)}</h3>
+      <div class="dm2">${esc(m.username)} · ${esc(m.email || '')}</div></div>
+      <div class="sum">Landing page<br><b>${esc((META[SCREEN_OF[m.landing]] || ['', ''])[1])}</b></div>
+    </div>
+    <div class="rule"><div class="rh"><div><div class="rt">My roles &amp; departments</div>
+      <div class="rd">Read-only — assigned by a Super Admin in Settings. Holding several roles gives you the union of their menus.</div></div></div>
+      <div class="rb">${m.roles.map((r) => `<span class="tagx role">◆ ${esc(r.replace(/_/g, ' '))}</span>`).join('')}
+        ${m.departments.map((d) => `<span class="tagx">🏢 ${esc(d.name)}${d.managed ? ' (manage)' : ''}</span>`).join('')}</div></div>
+    <div class="rule"><div class="rh"><div><div class="rt">UI build</div>
+    <div class="rd">The token the server stamped on this page load. If a change you expect is missing,
+      check this against the server console line — a mismatch means the browser is serving a cached copy.</div></div></div>
+    <div class="rb"><span class="tagx">build ${esc(document.body.dataset.build || 'unknown')}</span>
+      <span class="tagx usr">provider ${esc(S.provider || 'offline')}</span></div></div>
+  <div class="rule"><div class="rh"><div><div class="rt">My permission keys (${m.perms.length})</div>
+      <div class="rd">The frontend renders menus from these keys; the backend independently enforces the same key on every API call.</div></div></div>
+      <div class="rb">${m.perms.map((p) => `<span class="accpill">${esc(p)}</span>`).join(' ')}</div></div>
+  </div>`);
+}
+
+/* ============================== BOOT ============================== */
+(async function boot() {
+  try {
+    // /api/session answers 200 either way, so a first visit does not log a 401.
+    const r = await api('/session');
+    if (!r.authenticated) return renderLogin();
+    S.me = r.user; S.menu = r.menu; S.provider = r.provider;
+    S.screen = SCREEN_OF[r.user.landing] || 'ask';
+    await preload();
+    renderShell();
+  } catch { renderLogin(); }
+})();

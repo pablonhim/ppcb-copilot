@@ -1,0 +1,75 @@
+// Central configuration. Everything here maps to spec §8.5 "Settings" and is
+// overridable by environment variable so no value is buried in code.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = path.resolve(here, '..');
+
+const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
+const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
+
+export const config = {
+  port: num(process.env.PORT, 4000),
+  dbFile: process.env.DB_FILE || path.join(ROOT, 'data', 'policy.db'),
+  samplesDir: path.join(ROOT, 'samples'),
+  publicDir: path.join(ROOT, 'public'),
+
+  // ---- Retrieval (spec §10.3, Epic C) ----
+  retrieval: {
+    // C1: LV1 narrowing. The spec's illustrative figure was 1,247 -> 3; at a
+    // real corpus size a shortlist of 3 is too tight for the retriever to
+    // recover from a single bad pick, and widening it costs nothing at answer
+    // time — only the final LV3 clauses (<= finalChunks) ever reach the model,
+    // so the flat-cost property is untouched.
+    lv1TopDocs: num(process.env.LV1_TOP, 8),
+    lv2TopChapters: num(process.env.LV2_TOP, 4),  // C1: LV2 narrowing
+    lv3Candidates: num(process.env.LV3_CAND, 40), // hybrid candidate pool
+    finalChunks: num(process.env.FINAL_CHUNKS, 5),// C2 / AC-03: <= 5 clauses
+    vectorWeight: num(process.env.W_VEC, 0.6),    // hybrid blend
+    bm25Weight: num(process.env.W_BM25, 0.4),
+    // BR-01 / AC-05: below this rerank score we refuse instead of guessing.
+    // Tuned on the golden evaluation set, as §10.6 principle 3 prescribes
+    // ("Threshold tuned via the evaluation set"). Accuracy is flat across
+    // 0.20-0.50 on the seeded corpus; 0.30 sits in the middle of that plateau.
+    refusalThreshold: num(process.env.REFUSAL_THRESHOLD, 0.30),
+  },
+
+  // ---- Semantic cache (spec §10.6) ----
+  cache: {
+    enabled: bool(process.env.CACHE_ENABLED, true),
+    similarity: num(process.env.CACHE_SIMILARITY, 0.95), // principle 3: when unsure, pay
+    ttlDays: num(process.env.CACHE_TTL_DAYS, 30),        // principle 4
+  },
+
+  // ---- Ingestion pipeline (spec §10.4) ----
+  pipeline: {
+    stageWeights: { PARSING: 0.10, CHUNKING: 0.10, SUMMARIZING: 0.25, EMBEDDING: 0.45, COMMIT: 0.10 },
+    maxAttempts: num(process.env.MAX_ATTEMPTS, 3),
+    staleHeartbeatMs: num(process.env.STALE_HEARTBEAT_MS, 10 * 60 * 1000),
+    tickMs: num(process.env.TICK_MS, 120),   // simulated worker cadence
+    clauseMaxTokens: num(process.env.CLAUSE_MAX_TOKENS, 500), // BR-03
+    clauseMinTokens: num(process.env.CLAUSE_MIN_TOKENS, 20),
+    ocrConfidenceFloor: num(process.env.OCR_FLOOR, 0.90),     // quality flag (a)
+    clauseCoverageFloor: num(process.env.CLAUSE_COVERAGE_FLOOR, 0.80), // flag (b)
+  },
+
+  // ---- Answer generation ----
+  llm: {
+    provider: process.env.LLM_PROVIDER || 'offline', // 'offline' | 'anthropic'
+    model: process.env.LLM_MODEL || 'claude-opus-5',
+    effort: process.env.LLM_EFFORT || 'low',
+    maxTokens: num(process.env.LLM_MAX_TOKENS, 2000),
+    // Server-side refusal fallbacks are on by default for Claude Opus 5.
+    fallbacks: bool(process.env.LLM_FALLBACKS, true),
+    priceIn: num(process.env.PRICE_IN_PER_MTOK, 5.0),   // USD / 1M input tokens
+    priceOut: num(process.env.PRICE_OUT_PER_MTOK, 25.0),// USD / 1M output tokens
+  },
+
+  // ---- Quality loop (spec §10.5.5) ----
+  feedback: { downvoteThreshold: num(process.env.DOWNVOTE_THRESHOLD, 3), windowDays: num(process.env.DOWNVOTE_WINDOW_DAYS, 7) },
+
+  embedDims: num(process.env.EMBED_DIMS, 256),
+};
+
+export const REFUSAL_TEXT = 'No relevant clause found in current policies.';

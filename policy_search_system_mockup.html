@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Policy Search System — UI Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1c2b45; --ink-soft:#3d4a63; --ink-mute:#7d879c;
+  --paper:#eef0f3; --card:#ffffff;
+  --brass:#a9822f; --brass-dark:#7a5d20; --brass-soft:#f4ecd9;
+  --teal:#2f6f62; --teal-soft:#e3efeb;
+  --line:#c9cdd6; --line-soft:#e2e5ea;
+  --red:#a8402f; --red-soft:#f6e7e4;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'IBM Plex Sans',sans-serif;background:#dcdfe5;color:var(--ink);font-size:14px;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+
+.app{display:flex;max-width:1280px;min-height:100vh;margin:0 auto;background:var(--paper);border-left:1px solid var(--line);border-right:1px solid var(--line);}
+
+/* ============ SIDEBAR ============ */
+.sidebar{width:224px;flex:none;background:var(--ink);color:#c7cede;display:flex;flex-direction:column;}
+.logo{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.12);}
+.logo .sys{font-family:'Newsreader',serif;font-weight:600;font-size:17px;color:#fff;line-height:1.25;}
+.logo .tag{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.12em;color:#8f9ab2;margin-top:5px;}
+.nav{padding:14px 10px;flex:1;}
+.nav .grp{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.14em;color:#6f7c97;padding:12px 10px 6px;}
+.nav a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:6px;color:#c7cede;text-decoration:none;font-size:13px;cursor:pointer;border-left:2px solid transparent;}
+.nav a:hover{background:rgba(255,255,255,.06);}
+.nav a.active{background:rgba(169,130,47,.18);color:#fff;border-left:2px solid var(--brass);}
+.nav a .ic{width:16px;text-align:center;flex:none;font-size:13px;}
+.nav a .pill{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:9px;background:var(--teal);color:#fff;border-radius:8px;padding:1px 6px;}
+.userbox{padding:14px 16px;border-top:1px solid rgba(255,255,255,.12);display:flex;gap:10px;align-items:center;}
+.userbox .av{width:32px;height:32px;border-radius:50%;background:var(--brass);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none;}
+.userbox .nm{font-size:12.5px;color:#fff;font-weight:500;}
+.userbox .rl{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:#8f9ab2;}
+
+/* ============ MAIN ============ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.topbar{background:var(--card);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;gap:14px;}
+.topbar h2{font-family:'Newsreader',serif;font-weight:500;font-size:19px;}
+.topbar .crumb{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);letter-spacing:.08em;}
+.topbar .right{margin-left:auto;display:flex;gap:8px;align-items:center;}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:3px 8px;border-radius:3px;letter-spacing:.05em;}
+.badge.ok{background:var(--teal-soft);color:var(--teal);}
+.badge.conf{background:var(--brass-soft);color:var(--brass-dark);}
+.content{padding:22px 28px 40px;flex:1;}
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* ============ ASK / CHAT ============ */
+.scopebar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;}
+.scopebar .lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);letter-spacing:.08em;}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:4px 12px;font-size:12px;color:var(--ink-soft);cursor:pointer;}
+.chip.sel{background:var(--ink);color:#fff;border-color:var(--ink);}
+.thread{display:flex;flex-direction:column;gap:16px;max-width:760px;}
+.q{align-self:flex-end;background:var(--ink);color:#eef0f3;padding:11px 16px;border-radius:12px 12px 2px 12px;max-width:80%;font-size:13.5px;line-height:1.55;}
+.a{background:var(--card);border:1px solid var(--line);border-radius:2px 12px 12px 12px;max-width:95%;overflow:hidden;}
+.a .ahead{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--line-soft);background:#fafbfc;}
+.a .ahead .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);}
+.a .ahead .t{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--teal);}
+.a .ahead .time{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);}
+.a .body{padding:15px 18px;font-size:13.5px;line-height:1.7;color:var(--ink-soft);}
+.a .body b{color:var(--ink);}
+.cite{display:inline-flex;align-items:center;gap:5px;background:var(--brass-soft);border:1px solid #e0d3b0;color:var(--brass-dark);border-radius:4px;padding:1px 8px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;cursor:pointer;white-space:nowrap;vertical-align:1px;}
+.cite:hover{background:#eee0bd;}
+.srcs{padding:0 18px 14px;display:flex;flex-direction:column;gap:8px;}
+.src{border:1px solid var(--line-soft);border-left:3px solid var(--brass);background:var(--paper);padding:10px 13px;cursor:pointer;}
+.src .st{font-size:12px;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;}
+.src .st .cl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--brass-dark);font-weight:400;}
+.src .sx{font-size:11.5px;color:var(--ink-mute);margin-top:3px;line-height:1.5;font-family:'Newsreader',serif;font-style:italic;}
+/* Signature: retrieval trace */
+.trace{border-top:1px dashed var(--line);background:#fafbfc;padding:10px 18px;display:flex;align-items:center;gap:0;flex-wrap:wrap;}
+.trace .tl{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:var(--ink-mute);margin-right:14px;}
+.trace .step{display:flex;align-items:center;gap:7px;}
+.trace .bx{border:1px solid var(--line);background:#fff;padding:4px 9px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-soft);}
+.trace .bx b{color:var(--teal);font-weight:500;}
+.trace .bx .lv{background:var(--ink-soft);color:#fff;font-size:8.5px;padding:0 4px;border-radius:2px;margin-right:5px;}
+.trace .arw{color:var(--ink-mute);padding:0 7px;font-size:11px;}
+.trace .cost{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--teal);}
+.afoot{display:flex;gap:10px;padding:9px 18px;border-top:1px solid var(--line-soft);align-items:center;}
+.fb{border:1px solid var(--line);background:#fff;border-radius:4px;padding:3px 10px;font-size:11.5px;cursor:pointer;color:var(--ink-soft);}
+.fb:hover{border-color:var(--teal);color:var(--teal);}
+.afoot .cached{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:auto;}
+.norel{background:var(--red-soft);border:1px solid #e5c8c2;border-radius:2px 12px 12px 12px;padding:13px 17px;max-width:95%;font-size:13px;color:#7c352a;line-height:1.6;}
+.norel b{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;margin-bottom:4px;}
+.askbar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--paper) 30%);padding:22px 0 0;max-width:760px;}
+.askrow{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(28,43,69,.08);}
+.askrow input{flex:1;border:none;outline:none;padding:14px 18px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);background:transparent;}
+.askrow button{border:none;background:var(--teal);color:#fff;padding:0 22px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+.askrow button:hover{background:#265a50;}
+.askhint{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:7px;padding-left:4px;}
+
+/* ============ LIBRARY ============ */
+.toolrow{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;}
+.search{flex:1;min-width:220px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 13px;gap:9px;color:var(--ink-mute);}
+.search input{border:none;outline:none;flex:1;font-size:13px;font-family:'IBM Plex Sans',sans-serif;background:transparent;color:var(--ink);}
+.btn{border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+.btn.gold{background:var(--brass);color:#fff;}
+.btn.gold:hover{background:var(--brass-dark);}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink-soft);font-weight:500;}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);}
+th{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:var(--ink-mute);text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafbfc;font-weight:500;}
+td{padding:12px 14px;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:var(--ink-soft);vertical-align:middle;}
+tr:hover td{background:#fbfcfd;}
+td .dt{font-weight:600;color:var(--ink);font-size:13px;}
+td .dm{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);margin-top:2px;}
+.stat{font-family:'IBM Plex Mono',monospace;font-size:9.5px;padding:3px 8px;border-radius:3px;white-space:nowrap;}
+.stat.idx{background:var(--teal-soft);color:var(--teal);}
+.stat.proc{background:var(--brass-soft);color:var(--brass-dark);}
+.stat.fail{background:var(--red-soft);color:var(--red);}
+.stat.ret{background:#e8e9ee;color:var(--ink-mute);}
+.rev{font-family:'IBM Plex Mono',monospace;font-size:11px;}
+
+/* ============ ADMIN ============ */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);padding:14px 16px;}
+.kpi .kl{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:var(--ink-mute);}
+.kpi .kv{font-family:'Newsreader',serif;font-size:27px;font-weight:600;margin-top:6px;}
+.kpi .kd{font-size:11px;margin-top:3px;}
+.kpi .up{color:var(--teal);} .kpi .dn{color:var(--red);}
+.panel{background:var(--card);border:1px solid var(--line);margin-bottom:16px;}
+.panel .ph{padding:11px 16px;border-bottom:1px solid var(--line-soft);font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);display:flex;align-items:center;}
+.panel .ph .r{margin-left:auto;color:var(--ink-mute);}
+.bars{padding:16px;display:flex;align-items:flex-end;gap:10px;height:150px;}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;}
+.bar .col{width:100%;max-width:44px;background:var(--teal);opacity:.85;}
+.bar .col.gold{background:var(--brass);}
+.bar .bl{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;}
+.qrow{display:flex;padding:10px 16px;border-bottom:1px solid var(--line-soft);gap:12px;align-items:center;font-size:12.5px;}
+.qrow:last-child{border-bottom:none;}
+.qrow .qn{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);width:60px;flex:none;}
+
+.oldwrap{margin:0 18px 14px;border:1px dashed var(--line);background:#f4f5f7;}
+.oldhead{display:flex;align-items:center;gap:9px;padding:8px 13px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;color:var(--ink-mute);}
+.oldhead .car{transition:transform .15s;font-size:9px;}
+.oldwrap.open .oldhead .car{transform:rotate(90deg);}
+.oldbody{display:none;padding:0 13px 11px;}
+.oldwrap.open .oldbody{display:block;}
+.oldsrc{border:1px solid var(--line-soft);border-left:3px solid #9aa1b0;background:#fff;padding:9px 12px;opacity:.8;}
+.oldsrc .st{font-size:12px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.oldtag{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.06em;background:#5c6577;color:#fff;padding:2px 6px;border-radius:2px;}
+.oldsrc .sx{font-size:11px;color:var(--ink-mute);margin-top:3px;line-height:1.5;font-family:'Newsreader',serif;font-style:italic;text-decoration:line-through;text-decoration-color:rgba(92,101,119,.35);}
+.oldsrc .repl{font-size:10.5px;color:var(--teal);margin-top:5px;font-family:'IBM Plex Mono',monospace;}
+/* ============ ASK HISTORY PANEL ============ */
+.askwrap{display:flex;gap:20px;align-items:flex-start;}
+.askmain{flex:1;min-width:0;}
+.hist{width:264px;flex:none;position:sticky;top:16px;}
+.hist .newq{width:100%;border:none;background:var(--ink);color:#fff;border-radius:8px;padding:11px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:'IBM Plex Sans',sans-serif;display:flex;align-items:center;gap:8px;justify-content:center;}
+.hist .newq:hover{background:#24365a;}
+.hist .hsearch{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:10px 0 12px;color:var(--ink-mute);}
+.hist .hsearch input{border:none;outline:none;flex:1;font-size:12px;background:transparent;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);min-width:0;}
+.hist .hgrp{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;color:var(--ink-mute);margin:12px 2px 6px;}
+.hitem{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin-bottom:7px;cursor:pointer;}
+.hitem:hover{border-color:var(--brass);}
+.hitem.cur{border-color:var(--brass);border-left:3px solid var(--brass);}
+.hitem .hq{font-size:12px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.hitem .hm{display:flex;gap:6px;align-items:center;margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);flex-wrap:wrap;}
+.hs{padding:1px 6px;border-radius:3px;font-size:8.5px;letter-spacing:.04em;}
+.hs.ok{background:var(--teal-soft);color:var(--teal);}
+.hs.no{background:var(--red-soft);color:var(--red);}
+.hs.cash{background:#e9ecf4;color:var(--ink-soft);}
+.hs.rev{background:var(--brass-soft);color:var(--brass-dark);}
+@media(max-width:1100px){.hist{display:none;}}
+
+/* ============ UPLOAD & DETAIL ============ */
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;}
+.ffield{display:flex;flex-direction:column;gap:5px;}
+.ffield label{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.08em;color:var(--ink-mute);}
+.ffield input,.ffield select{border:1px solid var(--line);border-radius:5px;padding:8px 11px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);background:#fff;outline:none;}
+.dropzone{border:2px dashed var(--line);border-radius:8px;background:#fff;padding:26px;text-align:center;color:var(--ink-mute);font-size:13px;margin-bottom:16px;}
+.dropzone b{color:var(--teal);}
+.togglerow{display:flex;align-items:flex-start;gap:12px;background:#fff;border:1px solid var(--line);padding:12px 14px;margin-top:14px;}
+.togglerow .sw2{width:34px;height:18px;border-radius:10px;background:var(--brass);position:relative;flex:none;margin-top:2px;}
+.togglerow .sw2::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;}
+.togglerow .sw2.off{background:var(--line);}
+.togglerow .sw2.off::after{right:auto;left:2px;}
+.dstat{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.dstat .db{flex:1;min-width:150px;background:#fff;border:1px solid var(--line);padding:10px 13px;}
+.dstat .db .l{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;color:var(--ink-mute);}
+.dstat .db .v{font-size:14px;font-weight:600;color:var(--ink);margin-top:3px;}
+.pbar{height:8px;background:#e5e8ee;border-radius:4px;overflow:hidden;margin:8px 0 4px;}
+.pbar .fillp{height:100%;background:var(--brass);width:62%;}
+.stagerow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.stg{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:3px 8px;border-radius:3px;}
+.stg.done{background:var(--teal-soft);color:var(--teal);}
+.stg.now{background:var(--brass-soft);color:var(--brass-dark);}
+.stg.todo{background:#e9ecf4;color:var(--ink-mute);}
+/* ============ ACCESS CONTROL ============ */
+.accwrap{max-width:820px;}
+.dochead{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brass);padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.dochead h3{font-family:'Newsreader',serif;font-weight:600;font-size:18px;}
+.dochead .dm2{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-mute);margin-top:3px;}
+.dochead .sum{margin-left:auto;text-align:right;font-size:11.5px;color:var(--ink-soft);}
+.dochead .sum b{color:var(--teal);}
+.rule{background:var(--card);border:1px solid var(--line);margin-bottom:12px;}
+.rule .rh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line-soft);}
+.rule .rh .sw{width:34px;height:18px;border-radius:10px;background:var(--teal);position:relative;flex:none;cursor:pointer;}
+.rule .rh .sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;}
+.rule .rh .sw.off{background:var(--line);}
+.rule .rh .sw.off::after{right:auto;left:2px;}
+.rule .rh .rt{font-weight:600;font-size:13.5px;}
+.rule .rh .rd{font-size:11.5px;color:var(--ink-mute);}
+.rule .rb{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.tagx{display:inline-flex;align-items:center;gap:7px;background:var(--teal-soft);border:1px solid #c4dcd4;color:var(--teal);border-radius:4px;padding:4px 10px;font-size:12px;font-weight:500;}
+.tagx.gold{background:var(--brass-soft);border-color:#e0d3b0;color:var(--brass-dark);}
+.tagx.usr{background:#e9ecf4;border-color:#ccd3e2;color:var(--ink-soft);}
+.tagx .x{cursor:pointer;color:inherit;opacity:.55;font-size:13px;}
+.addt{border:1px dashed var(--line);background:transparent;border-radius:4px;padding:4px 12px;font-size:12px;color:var(--ink-mute);cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+.addt:hover{border-color:var(--teal);color:var(--teal);}
+.rule.dis .rb{opacity:.45;}
+.savebar{display:flex;gap:10px;align-items:center;margin-top:16px;}
+.savebar .note{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);}
+.acclog{margin-top:22px;}
+.acclog .qrow{background:var(--card);border:1px solid var(--line);border-bottom:none;}
+.acclog .qrow:last-child{border-bottom:1px solid var(--line);}
+.accpill{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:2px 7px;border-radius:3px;background:#e9ecf4;color:var(--ink-soft);white-space:nowrap;}
+@media(max-width:900px){
+  .sidebar{display:none;}
+  .cards{grid-template-columns:repeat(2,1fr);}
+  .two{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="sys">Policy &amp; Guideline<br>Search System</div>
+      <div class="tag">RAG · HYBRID SEARCH</div>
+    </div>
+    <nav class="nav">
+      <div class="grp">WORKSPACE</div>
+      <a class="active" data-s="ask" data-roles="staff,dm,apm,aud,sa" onclick="go('ask',this)"><span class="ic">🔍</span> Ask<span class="pill">RAG</span></a>
+      <a data-s="lib" data-roles="staff,dm,apm,aud,sa" onclick="go('lib',this)"><span class="ic">📚</span> Document Library</a>
+      <div class="grp" id="admgrp">ADMINISTRATION</div>
+      <a data-s="apr" data-roles="apm,sa" onclick="go('apr',this)"><span class="ic">✔</span> Approvals<span class="pill" style="background:var(--brass)">2</span></a>
+      <a data-s="adm" data-roles="dm,aud,sa" onclick="go('adm',this)"><span class="ic">📊</span> Admin Dashboard</a>
+      <a data-s="aud" data-roles="aud,sa" onclick="go('aud',this)"><span class="ic">🛡</span> Audit Logs</a>
+      <a data-s="set" data-roles="sa" onclick="go('set',this)"><span class="ic">⚙</span> Settings</a>
+    </nav>
+    <div class="userbox">
+      <div class="av">SD</div>
+      <div><div class="nm">Sokha Dara</div><div class="rl">STAFF · CREDIT DEPT</div></div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="crumb" id="crumb">WORKSPACE / ASK</div>
+        <h2 id="ttl">Ask about internal policies</h2>
+      </div>
+      <div class="right">
+        <select id="roleSel" onchange="setRole(this.value)" style="font-family:'IBM Plex Mono',monospace;font-size:10px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;color:var(--ink-soft);background:#fff;">
+          <option value="staff">VIEW AS: STAFF</option>
+          <option value="dm">VIEW AS: DOC MANAGER</option>
+          <option value="apm">VIEW AS: APPROVAL MANAGER</option>
+          <option value="aud">VIEW AS: AUDITOR</option>
+          <option value="sa">VIEW AS: SUPER ADMIN</option>
+        </select>
+        <span class="badge ok">1,247 DOCS INDEXED</span>
+        <span class="badge conf">CONFIDENTIAL</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ============ SCREEN: ASK ============ -->
+      <section class="screen on" id="s-ask">
+        <div class="askwrap">
+        <div class="askmain">
+        <div class="scopebar">
+          <span class="lbl">SCOPE</span>
+          <span class="chip sel" title="Union of all departments whose documents YOU are permitted to search — generated from your access rules, different per user.">All my departments</span>
+          <span class="chip" title="Metadata filter: only documents where department/collection = Credit Policy, within your permitted set.">Credit Policy</span>
+          <span class="chip" title="Metadata filter: only Compliance documents you are permitted to see. Collections you cannot access never appear as chips.">Compliance</span>
+          <span class="chip" title="Metadata filter over document type + department, within your permitted set.">HR Guidelines</span>
+          <span class="chip" title="Date filter (default ON): only revisions currently in effect. Change it to ask what applied on a past date.">Effective today ▾</span>
+          <span class="chip" style="border-style:dashed;color:var(--ink-mute);" title="Off by default — old versions never rank in normal answers">⏱ Include old versions: OFF</span>
+        </div>
+
+        <div class="thread">
+          <div class="q">What is the maximum limit for overseas remittance by an individual customer without supporting documents?</div>
+
+          <div class="a">
+            <div class="ahead">
+              <span class="dot"></span><span class="t">ANSWER · 2 SOURCES CITED</span>
+              <span class="time">3.4s</span>
+            </div>
+            <div class="body">
+              An individual customer may remit up to <b>USD 10,000 per transaction</b> overseas without supporting documents. Any amount above this threshold requires documentary evidence of the purpose of transfer and approval by the branch compliance officer
+              <span class="cite" title="Open source">📄 FX Remittance Guideline · Art. 12(3)</span>.
+              For cumulative transfers, the annual limit without documentation is <b>USD 50,000 per customer</b>, monitored at CIF level
+              <span class="cite">📄 AML/CFT Policy · Art. 27(1)</span>.
+            </div>
+            <div class="srcs">
+              <div class="src">
+                <div class="st">FX Remittance Guideline <span class="cl">Rev 4.2 · Article 12(3) · Effective 2026-03-01</span></div>
+                <div class="sx">"…remittance by a resident individual not exceeding USD 10,000 per transaction may be processed without supporting documents, provided the stated purpose is recorded…"</div>
+              </div>
+              <div class="src">
+                <div class="st">AML/CFT Policy <span class="cl">Rev 7.0 · Article 27(1) · Effective 2026-01-15</span></div>
+                <div class="sx">"…aggregate outward transfers per customer identification file shall not exceed USD 50,000 per calendar year absent documentary evidence…"</div>
+              </div>
+            </div>
+            <div class="oldwrap" id="oldw">
+              <div class="oldhead" onclick="document.getElementById('oldw').classList.toggle('open')">
+                <span class="car">▶</span> OLDER VERSIONS — 1 SUPERSEDED MATCH EXCLUDED FROM THIS ANSWER
+              </div>
+              <div class="oldbody">
+                <div class="oldsrc">
+                  <div class="st"><span class="oldtag">OLD VERSION</span> FX Remittance Guideline <span class="cl" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);font-weight:400;">Rev 3.8 · Article 12(3) · superseded 2026-03-01</span></div>
+                  <div class="sx">"…remittance not exceeding USD 5,000 per transaction may be processed without supporting documents…"</div>
+                  <div class="repl">→ REPLACED BY REV 4.2 (CITED ABOVE) · NOT USED IN ANSWERS UNLESS "INCLUDE OLD VERSIONS" IS ON</div>
+                </div>
+              </div>
+            </div>
+            <!-- Signature element: retrieval trace showing the 3-level narrowing -->
+            <div class="trace">
+              <span class="tl">RETRIEVAL</span>
+              <span class="step"><span class="bx"><span class="lv">LV1</span>1,247 docs → <b>3</b></span></span>
+              <span class="arw">→</span>
+              <span class="step"><span class="bx"><span class="lv">LV2</span>41 chapters → <b>4</b></span></span>
+              <span class="arw">→</span>
+              <span class="step"><span class="bx"><span class="lv">LV3</span>rerank → <b>2 clauses</b></span></span>
+              <span class="cost">1,830 tokens · $0.004</span>
+            </div>
+            <div class="afoot">
+              <span class="fb">👍 Helpful</span><span class="fb">👎 Not helpful</span><span class="fb">Open documents</span>
+              <span class="cached">LOGGED · QA-2026-081447</span>
+            </div>
+          </div>
+
+          <div class="q">Can a customer under 16 years old open a fixed deposit account alone?</div>
+
+          <div class="norel">
+            <b>NO RELEVANT CLAUSE FOUND</b>
+            No current policy or guideline in your permitted scope answers this question. No answer was generated to avoid an uncited response. You may broaden the scope filter or contact the Compliance Document Manager.
+          </div>
+
+          <div class="askbar">
+            <div class="askrow">
+              <input type="text" placeholder="Ask a question about policies or guidelines…">
+              <button>Ask</button>
+            </div>
+            <div class="askhint">ANSWERS ALWAYS CITE DOCUMENT + CLAUSE · REPEATED QUESTIONS SERVED FROM CACHE</div>
+          </div>
+        </div>
+        </div><!-- /askmain -->
+
+        <aside class="hist">
+          <button class="newq">＋ New question</button>
+          <div class="hsearch">🔍 <input placeholder="Search my history…"></div>
+
+          <div class="hgrp">TODAY</div>
+          <div class="hitem cur">
+            <div class="hq">Maximum limit for overseas remittance without supporting documents?</div>
+            <div class="hm">14:22 <span class="hs ok">✓ ANSWERED</span> <span>2 sources</span></div>
+          </div>
+          <div class="hitem">
+            <div class="hq">Can a customer under 16 open a fixed deposit account alone?</div>
+            <div class="hm">14:19 <span class="hs no">⊘ NO CLAUSE</span></div>
+          </div>
+
+          <div class="hgrp">YESTERDAY</div>
+          <div class="hitem">
+            <div class="hq">Approval level required for loan restructuring above USD 100K?</div>
+            <div class="hm">16:40 <span class="hs ok">✓ ANSWERED</span> <span class="hs rev">SOURCE REVISED SINCE</span></div>
+          </div>
+          <div class="hitem">
+            <div class="hq">Dress code policy for client-facing branch staff</div>
+            <div class="hm">09:12 <span class="hs ok">✓ ANSWERED</span> <span class="hs cash">⚡ CACHED</span></div>
+          </div>
+
+          <div class="hgrp">THIS WEEK</div>
+          <div class="hitem">
+            <div class="hq">KYC re-verification frequency for high-risk customers</div>
+            <div class="hm">MON <span class="hs ok">✓ ANSWERED</span> <span>1 source</span></div>
+          </div>
+          <div class="hitem">
+            <div class="hq">Cash difference reporting threshold at branch closing</div>
+            <div class="hm">MON <span class="hs ok">✓ ANSWERED</span> <span class="hs cash">⚡ CACHED</span></div>
+          </div>
+          <div style="text-align:center;margin-top:4px;"><span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);cursor:pointer;">VIEW ALL MY QUESTIONS →</span></div>
+        </aside>
+        </div><!-- /askwrap -->
+      </section>
+
+      <!-- ============ SCREEN: LIBRARY ============ -->
+      <section class="screen" id="s-lib">
+        <div class="toolrow">
+          <div class="search">🔍 <input placeholder="Search by title, department, document type…"></div>
+          <button class="btn ghost">Filter ▾</button>
+          <button class="btn gold dmonly" data-goto="upl">⬆ Upload document</button>
+        </div>
+        <table>
+          <thead><tr>
+            <th style="width:32%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>EFFECTIVE</th><th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th></th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="dt">FX Remittance Guideline</div><div class="dm">PDF · 84 pages · 312 clauses</div></td>
+              <td>International Banking</td><td>Guideline</td><td class="rev">2026-03-01</td><td class="rev">4.2</td>
+              <td><span class="stat idx">● INDEXED</span></td>
+              <td><span class="accpill">ALL STAFF</span></td>
+              <td><button class="btn ghost dmonly" style="padding:5px 10px;font-size:11.5px;">New revision</button></td>
+            </tr>
+            <tr>
+              <td><div class="dt">AML/CFT Policy</div><div class="dm">DOCX · 156 pages · 540 clauses</div></td>
+              <td>Compliance</td><td>Policy</td><td class="rev">2026-01-15</td><td class="rev">7.0</td>
+              <td><span class="stat idx">● INDEXED</span></td>
+              <td><span class="accpill dmonly-edit" style="cursor:pointer" onclick="goAcc()">2 DEPTS · 1 ROLE · 2 USERS ✎</span></td>
+              <td><button class="btn ghost dmonly" style="padding:5px 10px;font-size:11.5px;" onclick="goAcc()">Access</button></td>
+            </tr>
+            <tr>
+              <td><div class="dt">Credit Card Issuance Guideline</div><div class="dm">DOCX · 61 pages · re-indexing changed sections only (Ch. 4)</div></td>
+              <td>Card Business</td><td>Guideline</td><td class="rev">2026-08-20</td><td class="rev">3.1 ← 3.0</td>
+              <td><span class="stat proc">◐ RE-INDEXING 62%</span></td>
+              <td><span class="accpill">1 DEPT</span></td>
+              <td><button class="btn ghost dmonly" style="padding:5px 10px;font-size:11.5px;" data-goto="det">Details</button></td>
+            </tr>
+            <tr>
+              <td><div class="dt">Staff Overseas Travel SOP</div><div class="dm">PDF (scanned) · OCR review required on 3 pages</div></td>
+              <td>HR</td><td>SOP</td><td class="rev">2025-11-02</td><td class="rev">1.4</td>
+              <td><span class="stat fail">▲ NEEDS REVIEW</span></td>
+              <td><span class="accpill">ALL STAFF</span></td>
+              <td><button class="btn ghost dmonly" style="padding:5px 10px;font-size:11.5px;">Review</button></td>
+            </tr>
+            <tr>
+              <td><div class="dt">Branch Cash Handling Policy (2024)</div><div class="dm">Superseded by Rev 5.0 — excluded from answers, kept for audit</div></td>
+              <td>Operations</td><td>Policy</td><td class="rev">2024-06-01</td><td class="rev">4.0</td>
+              <td><span class="stat ret">■ SUPERSEDED</span></td>
+              <td><span class="accpill">—</span></td>
+              <td><button class="btn ghost dmonly" style="padding:5px 10px;font-size:11.5px;">History</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ============ SCREEN: DOCUMENT ACCESS ============ -->
+      <section class="screen" id="s-acc">
+        <div class="accwrap">
+          <div class="dochead">
+            <div>
+              <h3>AML/CFT Policy</h3>
+              <div class="dm2">REV 7.0 · COMPLIANCE DEPT · EFFECTIVE 2026-01-15 · 540 CLAUSES INDEXED</div>
+            </div>
+            <div class="sum">Visible in search to<br><b>2 departments · 1 role · 2 users</b></div>
+          </div>
+
+          <div class="rule dis">
+            <div class="rh">
+              <span class="sw off"></span>
+              <div><div class="rt">All staff</div><div class="rd">Every authenticated employee can find this document in search</div></div>
+            </div>
+            <div class="rb"><span style="font-size:12px;color:var(--ink-mute);">Off — access limited by the rules below (any match grants access)</span></div>
+          </div>
+
+          <div class="rule">
+            <div class="rh">
+              <span class="sw"></span>
+              <div><div class="rt" title="The org chart on the wall — one list feeding document ownership, scope chips, and manager scoping. Rename once, everywhere follows. Removing one requires transferring its documents first.">Departments</div><div class="rd">All members of these departments</div></div>
+            </div>
+            <div class="rb">
+              <span class="tagx">🏢 Compliance <span class="x">✕</span></span>
+              <span class="tagx">🏢 International Banking <span class="x">✕</span></span>
+              <button class="addt">＋ Add department</button>
+            </div>
+          </div>
+
+          <div class="rule">
+            <div class="rh">
+              <span class="sw"></span>
+              <div><div class="rt">Roles</div><div class="rd">Any user holding these roles, in any department</div></div>
+            </div>
+            <div class="rb">
+              <span class="tagx gold">◆ Branch Compliance Officer <span class="x">✕</span></span>
+              <button class="addt">＋ Add role</button>
+            </div>
+          </div>
+
+          <div class="rule">
+            <div class="rh">
+              <span class="sw"></span>
+              <div><div class="rt">Specific users</div><div class="rd">Named staff granted individual access</div></div>
+            </div>
+            <div class="rb">
+              <span class="tagx usr">👤 Sokha Dara — Credit Dept <span class="x">✕</span></span>
+              <span class="tagx usr">👤 Kim Jiwon — Internal Audit <span class="x">✕</span></span>
+              <button class="addt">＋ Add user</button>
+            </div>
+          </div>
+
+          <div class="savebar">
+            <button class="btn gold">Save access rules</button>
+            <button class="btn ghost">Cancel</button>
+            <span class="note">SAVING INVALIDATES RELATED CACHED ANSWERS · CHANGE IS AUDIT-LOGGED</span>
+          </div>
+
+          <div class="acclog">
+            <p class="ph" style="border:none;padding:0 0 8px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);">ACCESS CHANGE HISTORY</p>
+            <div class="qrow"><span class="qn">08-20</span>Chan Thida (Doc Manager) added role <b>&nbsp;Branch Compliance Officer</b><span class="accpill" style="margin-left:auto">+1 ROLE</span></div>
+            <div class="qrow"><span class="qn">08-12</span>Chan Thida (Doc Manager) removed department <b>&nbsp;Retail Banking</b> — 9 cached answers invalidated<span class="accpill" style="margin-left:auto">−1 DEPT</span></div>
+            <div class="qrow"><span class="qn">07-30</span>System — document uploaded; default access = uploader's department (Compliance)<span class="accpill" style="margin-left:auto">DEFAULT</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN: UPLOAD ============ -->
+      <section class="screen" id="s-upl">
+        <div class="accwrap" style="max-width:880px;">
+          <div class="dropzone">&#11014; &nbsp;Drag a file here or <b>browse</b> &mdash; Word (.docx) or PDF &middot; max 100 MB<br>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;">SELECTED: AML_CFT_Policy_v8.0_eff2026-09-01.docx &middot; 2.4 MB &middot; sha256 checked &mdash; no duplicate found</span></div>
+          <div class="formgrid">
+            <div class="ffield"><label>DOCUMENT</label>
+              <select><option>New revision of existing &mdash; POL-CMP-0007 &middot; AML/CFT Policy</option><option>New document (create new doc code)</option></select></div>
+            <div class="ffield"><label>REVISION</label>
+              <select><option>8.0 &mdash; MAJOR (rule change) &middot; computed from current 7.0</option><option>7.1 &mdash; MINOR (editorial only)</option></select></div>
+            <div class="ffield"><label>TITLE</label><input value="AML/CFT Policy"></div>
+            <div class="ffield"><label>DEPARTMENT (OWNER)</label><input value="Compliance" disabled style="background:#f3f4f7;"></div>
+            <div class="ffield"><label>DOCUMENT TYPE</label><select title="List managed in Settings → Document Types. Type ‘Policy’ forces the approval gate — the toggle below locks ON."><option>Policy — forces approval</option><option>Guideline</option><option>SOP</option><option>Manual</option></select></div>
+            <div class="ffield"><label>EFFECTIVE DATE</label><input type="date" value="2026-09-01"></div>
+            <div class="ffield"><label>LANGUAGE(S)</label><select><option>Korean + English</option><option>English</option><option>Khmer</option></select></div>
+            <div class="ffield"><label>CHANGE SUMMARY (REQUIRED FOR MAJOR)</label><input value="Raised annual limit Art.27(1); new Art.27(4) crypto transfers"></div>
+          </div>
+          <div class="togglerow">
+            <span class="sw2"></span>
+            <div><b style="font-size:13px;">Approval required</b>
+            <div style="font-size:11.5px;color:var(--ink-mute);margin-top:2px;">Optional &mdash; but once chosen, this revision <b>cannot go live until an Approval Manager approves it</b>. Pipeline-verified in staging first, then queued for approval. Uploader cannot self-approve (four-eyes).</div></div>
+          </div>
+          <div class="togglerow" style="margin-top:10px;">
+            <span class="sw2 off"></span>
+            <div><b style="font-size:13px;">Change search access now</b>
+            <div style="font-size:11.5px;color:var(--ink-mute);margin-top:2px;">Off &mdash; inherits current rules: 2 departments &middot; 1 role &middot; 2 users (editable later in the Access tab). New documents default to your department only.</div></div>
+          </div>
+          <div class="savebar" style="margin-top:18px;">
+            <button class="btn gold">Submit &mdash; parse &amp; verify in staging</button>
+            <button class="btn ghost" data-goto="lib">Cancel</button>
+            <span class="note">NEXT: QUEUED &rarr; PROCESSING &rarr; VERIFYING &rarr; PENDING APPROVAL &rarr; ACTIVE (SEP 1)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN: DOCUMENT DETAIL ============ -->
+      <section class="screen" id="s-det">
+        <div class="accwrap" style="max-width:880px;">
+          <div class="dochead">
+            <div>
+              <h3>Credit Card Issuance Guideline</h3>
+              <div class="dm2">GDL-CRD-0012 &middot; REV 3.1 &larr; 3.0 &middot; CARD BUSINESS &middot; EFFECTIVE 2026-08-20 &middot; DOCX &middot; 61 PAGES</div>
+            </div>
+            <div class="sum"><span class="stat proc">&#9684; RE-INDEXING 62%</span></div>
+          </div>
+          <div class="dstat">
+            <div class="db"><div class="l">LIFECYCLE</div><div class="v">ACTIVE (Rev 3.0 answering)</div></div>
+            <div class="db"><div class="l">CLAUSES</div><div class="v">220 total &middot; 18 changed</div></div>
+            <div class="db"><div class="l">SEARCH ACCESS</div><div class="v">1 dept &mdash; Card Business</div></div>
+            <div class="db"><div class="l">APPROVAL</div><div class="v">Not required (Manager&rsquo;s choice)</div></div>
+          </div>
+          <div class="rule">
+            <div class="rh"><div><div class="rt">Index progress &mdash; incremental (diff scope)</div>
+            <div class="rd">Only Ch.4 changed: 18 of 220 clauses re-embedded. Rev 3.0 keeps answering until the atomic switch.</div></div></div>
+            <div class="rb" style="display:block;">
+              <div class="pbar"><div class="fillp"></div></div>
+              <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);">JOB #8841 &middot; EMBEDDING &middot; 11 / 18 CLAUSES &middot; ETA ~2 MIN</div>
+              <div class="stagerow">
+                <span class="stg done" title="Open the Word/PDF file and extract raw text and structure (headings, articles, tables) from it.">&#10003; PARSING</span><span class="stg done" title="Cut the text into clause-sized pieces (Article N, 300–500 tokens) along clause boundaries — never mid-rule.">&#10003; CHUNKING</span><span class="stg done" title="Write LV2 chapter summaries and the LV1 document summary — the small texts that make cheap narrowing search possible.">&#10003; SUMMARIZING</span><span class="stg now" title="Convert each clause into a vector (meaning fingerprint) so different wording can still match. The slowest stage — ~45% of the work.">&#9684; EMBEDDING</span><span class="stg todo" title="Write everything into the live search indexes in ONE atomic transaction — all-or-nothing, never half-updated.">COMMIT</span><span class="stg todo" title="Count that all chunks are in the index and run one test search. Only after this passes does the badge turn INDEXED.">VERIFY</span>
+              </div>
+            </div>
+          </div>
+          <div class="acclog">
+            <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">VERSION HISTORY &mdash; SUPERSEDE CHAIN</p>
+            <div class="qrow"><span class="qn">3.1</span><b>Re-indexing now</b>&nbsp;&mdash; eff. 2026-08-20 &middot; change: Ch.4 limits table &middot; by Ms. Angie<span class="accpill" style="margin-left:auto;background:var(--brass-soft);color:var(--brass-dark)">IN PROGRESS</span></div>
+            <div class="qrow"><span class="qn">3.0</span><b>ACTIVE</b>&nbsp;&mdash; eff. 2026-05-02 &middot; currently answering questions<span class="accpill" style="margin-left:auto;background:var(--teal-soft);color:var(--teal)">ACTIVE</span></div>
+            <div class="qrow"><span class="qn">2.2</span>Superseded 2026-05-02 &rarr; replaced by 3.0 &middot; archive index<span class="accpill" style="margin-left:auto">OLD</span></div>
+            <div class="qrow"><span class="qn">2.1</span>Superseded 2025-11-14 &rarr; replaced by 2.2 &middot; archive index<span class="accpill" style="margin-left:auto">OLD</span></div>
+          </div>
+          <div class="savebar" style="margin-top:16px;">
+            <button class="btn ghost dmonly" title="Open the Upload form pre-filled for THIS document (doc code locked, next revision suggested). Keeps the version chain unbroken.">&#11014; New revision</button>
+            <button class="btn ghost dmonly" title="Open this document’s Access tab — decide who can find it in search: all staff, departments, roles, or named users.">Search access</button>
+            <button class="btn ghost dmonly" title="End of life WITHOUT replacement: moves to archive, stops answering; staff get ‘no current policy’. Kept for audit — never deleted. Requires confirmation.">Retire document</button>
+            <button class="btn ghost" data-goto="lib">&larr; Back to Library</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN: APPROVALS ============ -->
+      <section class="screen" id="s-apr">
+        <div class="accwrap" style="max-width:900px;">
+          <p class="section-title" style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 12px;">PENDING APPROVAL — COMPLIANCE DEPT (2)</p>
+
+          <div class="rule">
+            <div class="rh">
+              <div style="flex:1"><div class="rt">AML/CFT Policy — Rev 8.0 <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:400;color:var(--ink-mute)">MAJOR · submitted by Chan Thida · 2026-08-20 · effective 2026-09-01</span></div>
+              <div class="rd">Change summary: raised cumulative annual limit Art. 27(1); new Art. 27(4) on crypto-linked transfers</div></div>
+            </div>
+            <div class="rb" style="display:block;">
+              <div style="border:1px solid var(--line-soft);background:var(--paper);padding:10px 13px;font-size:11.5px;margin-bottom:10px;">
+                <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--brass-dark);letter-spacing:.08em;margin-bottom:6px;">CLAUSE DIFF — 2 OF 540 CLAUSES CHANGED</div>
+                <div style="color:#7c352a;"><s>Art. 27(1) …shall not exceed <b>USD 50,000</b> per calendar year…</s></div>
+                <div style="color:var(--teal);">Art. 27(1) …shall not exceed <b>USD 75,000</b> per calendar year… <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;">＋ Art. 27(4) new clause</span></div>
+              </div>
+              <button class="btn gold">✔ Approve — goes live Sep 1</button>
+              <button class="btn ghost" style="margin-left:8px;">✕ Reject (comment required)</button>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>
+            </div>
+          </div>
+
+          <div class="rule">
+            <div class="rh">
+              <div style="flex:1"><div class="rt">Customer Complaint Handling SOP — Rev 2.0 <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:400;color:var(--ink-mute)">MAJOR · submitted by Sok Piseth · 2026-08-21 · effective immediately</span></div>
+              <div class="rd">Change summary: response SLA shortened 5 → 3 business days; escalation matrix rewritten</div></div>
+            </div>
+            <div class="rb">
+              <button class="btn ghost">Open full diff (14 of 96 clauses)</button>
+            </div>
+          </div>
+
+          <div class="acclog">
+            <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY</p>
+            <div class="qrow"><span class="qn">08-18</span>FX Remittance Guideline Rev 4.2 — <b>&nbsp;Approved</b>&nbsp;by Lim Sovan<span class="accpill" style="margin-left:auto;background:var(--teal-soft);color:var(--teal)">APPROVED</span></div>
+            <div class="qrow"><span class="qn">08-11</span>Branch Cash Handling Rev 5.1 — <b>&nbsp;Rejected</b>&nbsp;by Lim Sovan — "Art. 8 conflicts with NBC Prakas B7-023, please align"<span class="accpill" style="margin-left:auto;background:var(--red-soft);color:var(--red)">REJECTED</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN: AUDIT LOGS ============ -->
+      <section class="screen" id="s-aud">
+        <div class="toolrow">
+          <span class="chip sel" title="Every question asked: who, what, which clauses were cited, token cost.">Q&amp;A LOGS</span>
+          <span class="chip" title="Publish, supersede, retire, index events per document revision.">DOCUMENT LIFECYCLE</span>
+          <span class="chip" title="Every grant/revocation of search access: who changed it, before/after.">ACCESS CHANGES</span>
+          <span class="chip" title="Approve/reject decisions with comments — the four-eyes trail.">APPROVALS</span>
+          <span class="chip" title="Settings, role and LLM configuration changes — Super Admin actions are logged too.">ADMIN ACTIONS</span>
+          <div style="flex:1"></div>
+          <button class="btn ghost" title="Exports are watermarked with exporter name + timestamp.">Export CSV</button>
+          <button class="btn ghost">Export PDF</button>
+        </div>
+        <table>
+          <thead><tr><th style="width:11%">TIME</th><th style="width:15%">ACTOR</th><th style="width:13%">EVENT</th><th>DETAIL</th><th style="width:12%">REF</th></tr></thead>
+          <tbody>
+            <tr><td class="rev">08-21 14:22</td><td>Sokha Dara<div class="dm">STAFF · CREDIT</div></td><td><span class="accpill">ASK.QUERY</span></td><td>Q: overseas remittance limit → cited FX Remittance 12(3), AML/CFT 27(1) · 1,830 tok · $0.004</td><td class="rev">QA-081447</td></tr>
+            <tr><td class="rev">08-21 11:05</td><td>Ms. Angie<div class="dm">DOC MGR · CARD</div></td><td><span class="accpill">DOC.REVISE</span></td><td>Credit Card Issuance Guideline → Rev 3.1 submitted · approval not required · diff: 18/220 clauses</td><td class="rev">JOB-8841</td></tr>
+            <tr><td class="rev">08-20 16:40</td><td>Lim Sovan<div class="dm">APPROVAL MGR · CMP</div></td><td><span class="accpill" style="background:var(--teal-soft);color:var(--teal)">APPROVAL</span></td><td>FX Remittance Rev 4.2 — APPROVED · uploader Chan Thida (four-eyes verified)</td><td class="rev">APV-0192</td></tr>
+            <tr><td class="rev">08-20 09:14</td><td>Chan Thida<div class="dm">DOC MGR · CMP</div></td><td><span class="accpill" style="background:var(--brass-soft);color:var(--brass-dark)">ACCESS</span></td><td>AML/CFT Policy: added role Branch Compliance Officer · before: 2 depts · after: 2 depts + 1 role</td><td class="rev">ACC-3320</td></tr>
+            <tr><td class="rev">08-19 18:02</td><td>SYSTEM</td><td><span class="accpill">DOC.PUBLISH</span></td><td>Loan Classification Rev 2.3 → ACTIVE (atomic) · Rev 2.2 superseded → archive · 14 cache entries invalidated</td><td class="rev">JOB-8840</td></tr>
+            <tr><td class="rev">08-18 10:30</td><td>Admin (IT)<div class="dm">SUPER ADMIN</div></td><td><span class="accpill" style="background:var(--red-soft);color:var(--red)">ADMIN.LLM</span></td><td>Embedding model updated · endpoint unchanged (on-prem boundary) · re-eval scheduled</td><td class="rev">CFG-0077</td></tr>
+          </tbody>
+        </table>
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:12px;">APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING SUPER ADMIN · RETENTION PER BANK POLICY (OPEN POINT Q6) · EXPORTS WATERMARKED</p>
+      </section>
+
+      <!-- ============ SCREEN: SETTINGS ============ -->
+      <section class="screen" id="s-set">
+        <div class="req-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px;">
+          <div class="rule"><div class="rh"><div><div class="rt" title="Like an ID card + job title deciding which keys you carry. Change takes effect on the person’s next request. Rule: least privilege.">Users &amp; Roles</div><div class="rd">Assign the 5 roles; a user may hold several (menus = union). Role→permission-key mapping lives in DB; every change audit-logged.</div></div></div>
+            <div class="rb"><span class="tagx usr">142 users</span><span class="tagx">5 roles · 27 permission keys</span><button class="addt">Manage</button></div></div>
+          <div class="rule"><div class="rh"><div><div class="rt" title="The org chart on the wall — one list feeding document ownership, scope chips, and manager scoping. Rename once, everywhere follows. Removing one requires transferring its documents first.">Departments</div><div class="rd">The source for access rules, scope chips, and Doc Manager / Approval Manager scoping.</div></div></div>
+            <div class="rb"><span class="tagx">Compliance</span><span class="tagx">Credit</span><span class="tagx">Card Business</span><span class="tagx usr">+9 more</span><button class="addt">Manage</button></div></div>
+          <div class="rule"><div class="rh"><div><div class="rt" title="Colored folders in a paper archive — the color carries rules. ‘Policy’ forces the approval gate for all FUTURE revisions; live documents untouched.">Document Types &amp; Code Scheme</div><div class="rd">Controls doc_code format and which types FORCE the approval gate regardless of uploader choice.</div></div></div>
+            <div class="rb"><span class="tagx gold">POL — approval always required</span><span class="tagx">GDL</span><span class="tagx">SOP</span><span class="tagx">MAN</span><button class="addt">Manage</button></div></div>
+          <div class="rule"><div class="rh"><div><div class="rt" title="Which expert the bank employs and where they sit (inside the building — documents never leave). Swapping the EMBEDDING model rebuilds the whole card catalog: every clause re-embedded + golden exam re-taken. A planned migration, not a Tuesday click.">LLM &amp; Embedding</div><div class="rd">Model + endpoint within the approved network boundary (open point Q1). Changing the embedding model schedules re-evaluation.</div></div></div>
+            <div class="rb"><span class="tagx usr">Answer model: on-prem endpoint</span><span class="tagx usr">Embedding: multilingual-v3</span><button class="addt">Configure</button></div></div>
+          <div class="rule"><div class="rh"><div><div class="rt" title="Front-desk FAQ sheet (cache, rewritten every 30d as a staleness safety net) + record-keeping law (retention, per regulator). Permission-scoping of cache is a built-in seatbelt — not configurable off.">Cache &amp; Retention</div><div class="rd">Semantic-cache TTL and audit/QA-log retention periods (Q6). Cache is permission-scoped by design — not configurable off.</div></div></div>
+            <div class="rb"><span class="tagx">Cache TTL 30d</span><span class="tagx">QA-log retention: per bank policy</span><button class="addt">Configure</button></div></div>
+          <div class="rule"><div class="rh"><div><div class="rt" title="The mystery-shopper exam: departments write questions with known correct clauses; the exam re-runs after every release/model change. Below threshold = don’t ship.">Evaluation Sets</div><div class="rd">Golden Q&amp;A pairs per department; runs execute per release and after model changes; results on the dashboard.</div></div></div>
+            <div class="rb"><span class="tagx">112 golden pairs · 6 depts</span><span class="tagx usr">Last run 08-18 · Top-1 91.4%</span><button class="addt">Manage</button></div></div>
+        </div>
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:14px;">SUPER ADMIN ONLY · EVERY CHANGE HERE IS WRITTEN TO ADMIN ACTIONS IN AUDIT LOGS — NO EXEMPTIONS</p>
+      </section>
+
+      <!-- ============ SCREEN: ADMIN ============ -->
+      <section class="screen" id="s-adm">
+        <div class="cards">
+          <div class="kpi"><div class="kl">DOCUMENTS INDEXED</div><div class="kv">1,247</div><div class="kd up">▲ 32 this month</div></div>
+          <div class="kpi"><div class="kl">QUESTIONS / DAY (AVG)</div><div class="kv">418</div><div class="kd up">▲ 12% vs last month</div></div>
+          <div class="kpi"><div class="kl">CACHE HIT RATE</div><div class="kv">46%</div><div class="kd up">saved ≈ $61 this month</div></div>
+          <div class="kpi"><div class="kl">TOKEN COST / MTD</div><div class="kv">$74.20</div><div class="kd dn">▼ flat despite +32 docs</div></div>
+        </div>
+
+        <div class="two">
+          <div class="panel">
+            <div class="ph">MONTHLY TOKEN COST vs DOCUMENT COUNT <span class="r">HIERARCHICAL INDEX KEEPS COST FLAT</span></div>
+            <div class="bars">
+              <div class="bar"><div class="col" style="height:52%"></div><div class="bl">MAR<br>1,080</div></div>
+              <div class="bar"><div class="col" style="height:55%"></div><div class="bl">APR<br>1,121</div></div>
+              <div class="bar"><div class="col" style="height:51%"></div><div class="bl">MAY<br>1,158</div></div>
+              <div class="bar"><div class="col" style="height:56%"></div><div class="bl">JUN<br>1,189</div></div>
+              <div class="bar"><div class="col" style="height:54%"></div><div class="bl">JUL<br>1,215</div></div>
+              <div class="bar"><div class="col gold" style="height:53%"></div><div class="bl">AUG<br>1,247</div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph">EVALUATION — GOLDEN SET ACCURACY <span class="r">LAST RUN 2026-08-18</span></div>
+            <div class="qrow"><span class="qn">TOP-1</span><b style="color:var(--teal)">91.4%</b>&nbsp;correct clause cited first</div>
+            <div class="qrow"><span class="qn">TOP-3</span><b style="color:var(--teal)">97.2%</b>&nbsp;correct clause in citations</div>
+            <div class="qrow"><span class="qn">HALLUC.</span><b style="color:var(--teal)">0</b>&nbsp;fabricated citations (target: 0)</div>
+            <div class="qrow"><span class="qn">REFUSAL</span><b>100%</b>&nbsp;correct "no clause" on unanswerable set</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="ph">INDEXING QUEUE <span class="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
+          <div class="qrow"><span class="qn">#8841</span>Credit Card Issuance Guideline Rev 3.1 — Ch.4 diff: 18 of 220 clauses re-embedded<span class="stat proc" style="margin-left:auto">◐ 62%</span></div>
+          <div class="qrow"><span class="qn">#8840</span>Loan Classification Policy Rev 2.3 — LV1/LV2 summaries refreshed, cache invalidated (14 entries)<span class="stat idx" style="margin-left:auto">● DONE</span></div>
+          <div class="qrow"><span class="qn">#8839</span>Staff Overseas Travel SOP — OCR confidence low on pages 12–14<span class="stat fail" style="margin-left:auto">▲ REVIEW</span></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const meta={ask:["WORKSPACE / ASK","Ask about internal policies"],lib:["WORKSPACE / DOCUMENT LIBRARY","Document Library"],acc:["DOCUMENT LIBRARY / ACCESS CONTROL","Search Access — AML/CFT Policy"],upl:["DOCUMENT LIBRARY / UPLOAD","Upload Document — New Revision"],det:["DOCUMENT LIBRARY / DETAIL","Credit Card Issuance Guideline"],apr:["ADMINISTRATION / APPROVALS","Approvals — Pending Revisions"],adm:["ADMINISTRATION / DASHBOARD","Admin Dashboard"],aud:["ADMINISTRATION / AUDIT LOGS","Audit Logs — Append-Only Record"],set:["ADMINISTRATION / SETTINGS","Settings"]};
+function goS(k){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('on'));
+  document.getElementById('s-'+k).classList.add('on');
+  document.getElementById('crumb').textContent=meta[k][0];
+  document.getElementById('ttl').textContent=meta[k][1];
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-goto]');
+  if(b){ const k=b.dataset.goto; if(k==='lib'){ go('lib', document.querySelector(".nav a[data-s='lib']")); } else { goS(k); } }
+});
+function goAcc(){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('on'));
+  document.getElementById('s-acc').classList.add('on');
+  document.getElementById('crumb').textContent=meta.acc[0];
+  document.getElementById('ttl').textContent=meta.acc[1];
+}
+const roleNames={staff:"STAFF · CREDIT DEPT",dm:"DOC MANAGER · COMPLIANCE",apm:"APPROVAL MGR · COMPLIANCE",aud:"AUDITOR · INTERNAL AUDIT",sa:"SUPER ADMIN · IT"};
+const screenRoles={ 's-adm':['dm','aud','sa'], 's-apr':['apm','sa'], 's-aud':['aud','sa'], 's-set':['sa'] };
+function setRole(r){
+  let anyAdmin=false;
+  document.querySelectorAll('.nav a').forEach(a=>{
+    const roles=(a.dataset.roles||'').split(',');
+    const show=roles.includes(r);
+    a.style.display=show?'flex':'none';
+    if(show && ((a.dataset.s && a.dataset.s!=='ask' && a.dataset.s!=='lib') || !a.dataset.s)) anyAdmin=true;
+  });
+  document.getElementById('admgrp').style.display=anyAdmin?'block':'none';
+  document.querySelector('.userbox .rl').textContent=roleNames[r];
+  const canManage=['dm','sa'].includes(r);
+  document.querySelectorAll('.dmonly').forEach(el=>{ el.style.display = canManage ? '' : 'none'; });
+  document.querySelectorAll('.dmonly-edit').forEach(el=>{
+    el.style.pointerEvents = canManage ? 'auto' : 'none';
+    el.textContent = canManage ? el.dataset.editTxt || el.textContent : (el.dataset.roTxt || el.textContent.replace(' ✎',''));
+    if(canManage && el.dataset.editTxt) el.textContent = el.dataset.editTxt;
+  });
+  const cur=document.querySelector('.screen.on');
+  if(cur && screenRoles[cur.id] && !screenRoles[cur.id].includes(r)){
+    go('ask', document.querySelector(".nav a[data-s='ask']"));
+  }
+}
+function go(s,el){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('on'));
+  document.getElementById('s-'+s).classList.add('on');
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('crumb').textContent=meta[s][0];
+  document.getElementById('ttl').textContent=meta[s][1];
+}
+document.querySelectorAll('.dmonly-edit').forEach(el=>{ el.dataset.editTxt = el.textContent; el.dataset.roTxt = el.textContent.replace(' ✎',''); });
+// Apply the selected role ONCE at page load — the same check as on change.
+setRole(document.getElementById('roleSel').value);
+</script>
+</body>
+</html>
