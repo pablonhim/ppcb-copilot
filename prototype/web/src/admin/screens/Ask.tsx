@@ -554,7 +554,7 @@ function RefRow({ doc, kind, onOpenDoc, onOpenFile }: {
       <div className="rf3">
         {doc.canDownload ? (
           <button className="btn ghost" data-reffile={`${doc.documentId}:${doc.revisionId}`}
-            onClick={() => onOpenFile(doc.documentId, doc.revisionId)}>⬇ Open file</button>
+            onClick={() => onOpenFile(doc.documentId, doc.revisionId)}>⬇ View origin attaches</button>
         ) : (
           <span className="rfno" title={doc.downloadNote ?? ''}>
             ⃠ {doc.downloadNote ?? 'not downloadable'}

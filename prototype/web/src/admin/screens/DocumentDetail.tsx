@@ -90,7 +90,7 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
             {cur?.hasFile ? (
               <button className="btn ghost" id="openFile" title="Open the source file in a viewer"
                 onClick={() => setFile(cur.id)}>
-                ⧉ Open file{cur.fileKind ? ` · ${cur.fileKind}` : ''}
+                ⧉ View origin attaches{cur.fileKind ? ` · ${cur.fileKind}` : ''}
               </button>
             ) : null}
             <span className={`stat ${statClass(b?.badge)}`}>{b?.label ?? '—'}</span>

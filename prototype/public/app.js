@@ -644,7 +644,7 @@ function threadItem(it, idx) {
         ${kind === 'cited' ? `· cited: ${esc((x.citedClauses || []).join(', '))}` : (x.matchedClause ? `· also mentions it in ${esc(x.matchedClause)}` : '')}</div>
       <div class="rf3">
         ${x.canDownload
-          ? `<button class="btn ghost" data-reffile="${x.documentId}:${x.revisionId}">⬇ Open file</button>`
+          ? `<button class="btn ghost" data-reffile="${x.documentId}:${x.revisionId}">⬇ View origin attaches</button>`
           : `<span class="rfno" title="${esc(x.downloadNote || '')}">⃠ ${esc(x.downloadNote || 'not downloadable')}</span>`}
         <button class="btn ghost" data-refdoc="${x.documentId}">Open document</button>
       </div>
@@ -736,7 +736,7 @@ function wireThread() {
   $$('.oldsrc[data-old-src]').forEach((el) => {
     el.onclick = () => { const [a, b] = el.dataset.oldSrc.split(':'); open(a, b, 'olderVersions'); };
   });
-  // "Open file" opens the viewer popup; "Open document" navigates to the clauses.
+  // "View origin attaches" opens the viewer popup; "Open document" navigates to the clauses.
   $$('button[data-reffile]').forEach((b) => {
     b.onclick = (e) => {
       e.stopPropagation();
@@ -940,7 +940,7 @@ async function drawDetail() {
         </div>
         <div class="sum">
           ${cur?.hasFile ? `<button class="btn ghost" id="openFile"
-            title="Open the source file in a viewer">⧉ Open file${cur.fileKind ? ` · ${esc(cur.fileKind)}` : ''}</button>` : ''}
+            title="Open the source file in a viewer">⧉ View origin attaches${cur.fileKind ? ` · ${esc(cur.fileKind)}` : ''}</button>` : ''}
           <span class="stat ${statClass(b.badge)}">${esc(b.label || '—')}</span></div>
       </div>
 

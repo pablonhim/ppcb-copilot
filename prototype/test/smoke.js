@@ -1049,6 +1049,27 @@ section('HTTP layer — the API is the security boundary, not the menu');
   ok('it returns only refusal events', refFilter.body.rows.every((r) => /REFUS/i.test(r.action)));
   ok('the response offers the outcome filters to the UI',
     (refFilter.body.outcomes || []).some((o) => o.key === 'REFUSED'));
+
+  /* Both front ends render these filter lists verbatim, so the ORDER and the
+   * LABEL are part of the contract. They used to be duplicated per client and
+   * drifted: the same ten filters in two orders, REVIEW named two ways. */
+  const cats = refFilter.body.categories || [];
+  ok('category filters are served as {key,label}, not bare keys',
+    cats.length > 0 && cats.every((c) => typeof c.key === 'string' && typeof c.label === 'string'),
+    JSON.stringify(cats[0]));
+  eq('with the whole audit vocabulary covered', cats.length, 10);
+  eq('ALL EVENTS leads the list', cats[0].key, 'ALL');
+  ok('and the order is fixed, not incidental',
+    cats.map((c) => c.key).join(',')
+      === 'ALL,QA,DOC_LIFECYCLE,ACCESS,APPROVAL,REVIEW,ADMIN,AUTH,EVAL,FEEDBACK',
+    cats.map((c) => c.key).join(','));
+  ok('every category the log actually contains is offered as a filter',
+    all('SELECT DISTINCT category FROM audit_log')
+      .every((r) => cats.some((c) => c.key === r.category)),
+    all('SELECT DISTINCT category FROM audit_log').map((r) => r.category).join(','));
+  ok('each label is filled in, so no chip renders as a raw key',
+    cats.every((c) => c.label.length > 2 && c.label === c.label.toUpperCase()),
+    cats.map((c) => c.label).join(' | '));
   const exp = await call('/api/audit/export?action=ANSWER_REFUSED,CITATION_ENFORCEMENT_REFUSAL', {}, asid);
   eq('the CSV export honours the active filter', exp.status, 200);
   eq('Auditor cannot upload documents', (await call('/api/documents', { method: 'POST', body: { title: 'x', deptId: 1, docTypeId: 1 } }, asid)).status, 403);

@@ -310,9 +310,9 @@ const docHtml = (x, old) => `
     <div class="qx">${esc(x.deptName)} · ${esc(x.docTypeName)} · effective ${esc(x.effectiveDate || 'n/a')}${
       (x.citedClauses || []).length ? ` · quoted: ${esc(x.citedClauses.join(', '))}` : ''}</div>
     <div class="lk">
-      <button data-open="${x.documentId}">READ IN APP</button>
+      <button data-open="${x.documentId}">VIEW</button>
       ${x.canDownload
-        ? `<button data-file="${x.documentId}:${x.revisionId}">OPEN FILE</button>`
+        ? `<button data-file="${x.documentId}:${x.revisionId}">VIEW ORIGIN ATTACHES</button>`
         : `<span class="nofile">${esc(x.downloadNote || 'no file')}</span>`}
     </div>
   </div>`;
@@ -322,7 +322,7 @@ const oldHtml = (c) => `
     <div class="dt"><span class="oldtag">OLD VERSION</span> ${esc(c.docTitle)}
       <span class="cl">Rev ${esc(c.revision)} · ${esc(c.clauseNo)} · superseded ${esc(c.supersededDate || '—')}</span></div>
     <div class="qx">“…${esc(c.excerpt)}…”</div>
-    <div class="lk"><button data-open="${c.documentId}">READ IN APP</button></div>
+    <div class="lk"><button data-open="${c.documentId}">VIEW</button></div>
   </div>`;
 
 function wire() {
@@ -447,7 +447,7 @@ async function openDoc(documentId, clauseNo, question) {
 const closeDrawer = () => $('#drawer')?.classList.remove('open');
 
 /* ------------------------------------------------ file popup (B2)
- * "OPEN FILE" used to hand the file to the browser in a new tab, which loses the
+ * "VIEW ORIGIN ATTACHES" used to hand the file to the browser in a new tab, which loses the
  * question and — for .docx — just triggers a download. The popup keeps the reader
  * in the conversation and can show either view:
  *   ORIGINAL   the real file, framed (PDF only — nothing else renders natively)

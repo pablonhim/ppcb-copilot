@@ -389,10 +389,10 @@ function DocCard({ doc, onReadInApp, onOpenFile }: {
         {doc.citedClauses?.length ? ` · quoted: ${doc.citedClauses.join(', ')}` : ''}
       </div>
       <div className="lk">
-        <button data-open={doc.documentId} onClick={() => onReadInApp(doc.documentId)}>READ IN APP</button>
+        <button data-open={doc.documentId} onClick={() => onReadInApp(doc.documentId)}>VIEW</button>
         {doc.canDownload ? (
           <button data-file={`${doc.documentId}:${doc.revisionId}`}
-            onClick={() => onOpenFile(doc.documentId, doc.revisionId)}>OPEN FILE</button>
+            onClick={() => onOpenFile(doc.documentId, doc.revisionId)}>VIEW ORIGIN ATTACHES</button>
         ) : (
           <span className="nofile">{doc.downloadNote ?? 'no file'}</span>
         )}
@@ -409,7 +409,7 @@ function OldCard({ old, onReadInApp }: { old: OlderVersion; onReadInApp: (id: nu
       </div>
       <div className="qx">“…{old.excerpt}…”</div>
       <div className="lk">
-        <button data-open={old.documentId} onClick={() => onReadInApp(old.documentId)}>READ IN APP</button>
+        <button data-open={old.documentId} onClick={() => onReadInApp(old.documentId)}>VIEW</button>
       </div>
     </div>
   );
