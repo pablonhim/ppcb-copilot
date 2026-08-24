@@ -818,6 +818,45 @@ section('§8.3 scope chips — narrowing is real, and the cache keys on it');
     `cacheHit=${flipped.cacheHit}, refused=${flipped.refused}`);
 }
 
+section('§9.0 — the seeded role keys match the code, and refusals read as English');
+{
+  const { ROLE_PERMS, IMMUTABLE_ROLES, permsForRole } = await import('../src/rbac.js');
+  const adminSvc = await import('../src/admin.js');
+  for (const role of Object.keys(ROLE_PERMS)) {
+    if (IMMUTABLE_ROLES.has(role)) continue;
+    const inDb = permsForRole(role).slice().sort();
+    const inCode = [...new Set(ROLE_PERMS[role])].sort();
+    eq(`${role} is seeded with exactly the keys §9.0 gives it`, inDb.join(','), inCode.join(','));
+  }
+  ok('every role can download, since DOC.DOWNLOAD is a Staff key every role inherits',
+    Object.keys(ROLE_PERMS).every((r) => permsForRole(r).includes('DOC.DOWNLOAD')),
+    Object.keys(ROLE_PERMS).filter((r) => !permsForRole(r).includes('DOC.DOWNLOAD')).join());
+
+  /* A live database can legitimately differ — a Super Admin may take a key away
+   * through Settings, which is the feature working. What must NOT happen is the
+   * refusal then reading like an internal error: "you do not hold DOC.DOWNLOAD"
+   * showed a teller a permission key and told them nothing they could act on. */
+  const noDownload = { ...sokha, perms: sokha.perms.filter((k) => k !== 'DOC.DOWNLOAD') };
+  const withFile = one(
+    `SELECT r.id FROM revisions r WHERE r.file_ref IS NOT NULL AND r.status = 'ACTIVE' LIMIT 1`);
+  if (withFile) {
+    const ref = answerSvc.referenceFor(withFile.id, noDownload);
+    eq('a role without the key cannot download', ref.canDownload, false);
+    ok('and the reason is given', !!ref.downloadNote, JSON.stringify(ref.downloadNote));
+    ok('in words, never as a bare permission key',
+      !/[A-Z]{3,}\.[A-Z]/.test(ref.downloadNote || ''), ref.downloadNote);
+    const full = answerSvc.referenceFor(withFile.id, sokha);
+    ok('while a role that holds it still downloads', full.canDownload, JSON.stringify(full.downloadNote));
+  }
+
+  // The guard that sent me hunting the wrong thing: an omitted field read as
+  // "this role would have no keys" rather than "the request was malformed".
+  await throws('setting role permissions with no perms array names the FIELD',
+    () => adminSvc.setRolePermissions('AUDITOR', undefined, admin), 'perms');
+  await throws('and an explicitly empty list still names the ROLE consequence',
+    () => adminSvc.setRolePermissions('AUDITOR', [], admin), 'do nothing');
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');

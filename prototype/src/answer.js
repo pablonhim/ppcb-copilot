@@ -97,7 +97,9 @@ export function referenceFor(revisionId, principal) {
     // Explains the button state instead of just disabling it silently.
     downloadNote: file?.missing ? 'source file not available on this server'
       : !rev.downloadable ? 'download disabled for this document — view in app only'
-        : !principal?.perms?.includes('DOC.DOWNLOAD') ? 'you do not hold DOC.DOWNLOAD' : null,
+        : !principal?.perms?.includes('DOC.DOWNLOAD')
+          ? 'your role cannot download source files — ask an administrator if you need it'
+          : null,
   };
 }
 

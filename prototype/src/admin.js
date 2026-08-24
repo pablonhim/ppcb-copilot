@@ -287,7 +287,10 @@ export function setRolePermissions(roleKey, permKeys, actor) {
     bad(`${roleKey} permissions cannot be changed — removing an administrative key from it `
       + 'would make the system unadministrable, with no way back through the UI', '§9.0', 409);
   }
-  const next = [...new Set(permKeys || [])];
+  if (!Array.isArray(permKeys)) {
+    bad('the request must carry a "perms" array of permission keys', '§9.0');
+  }
+  const next = [...new Set(permKeys)];
   for (const k of next) if (!PERMS.includes(k)) bad(`unknown permission key "${k}"`, '§9.0');
   if (!next.length) {
     bad('a role with no permission keys can sign in and do nothing — deactivate its members instead', '§9.0');
