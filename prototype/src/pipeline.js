@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run, tx } from './db.js';
-import { config, toStoredRef } from './config.js';
+import { config, toStoredRef, resolveRef } from './config.js';
 import { parseFile } from './parse.js';
 import {
   structure, buildLv3, extractiveChapterSummary, extractiveDocSummary,
@@ -85,7 +85,11 @@ async function processJob(jobId) {
   setStage(jobId, 'PARSING', 0, 1);
   let parsed;
   try {
-    parsed = parseFile(rev.file_ref);
+    /* resolveRef, not the raw column: a stored ref is relative to its root, and
+     * a bare relative path here would resolve against the process CWD instead —
+     * which happens to work when the server is started from prototype/ and fails
+     * everywhere else, the build container included. */
+    parsed = parseFile(resolveRef(rev.file_ref));
   } catch (e) {
     return failJob(jobId, e.code || 'PARSE_FAILED', e.message);
   }

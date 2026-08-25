@@ -141,6 +141,35 @@ section('B2 / §8.1 — reference documents and the attached source file');
     resolveRef('uploads/x.docx'));
   eq('an unrecognised ref is passed through rather than mangled',
     resolveRef('/somewhere/else/x.md'), '/somewhere/else/x.md');
+  /* The regression that made this necessary, and the one a test run from
+   * prototype/ cannot catch by accident.
+   *
+   * The ingestion pipeline read revisions.file_ref straight into parseFile().
+   * Once the ref became relative that resolved against the process CWD, which
+   * IS prototype/ when the server is started there — so everything passed — and
+   * is the repository root under `vercel build`, where the seed then died with
+   * ENOENT on .../samples/POL-HRM-0001... and shipped no database at all.
+   *
+   * So: read a real revision's file with the CWD moved somewhere else entirely.
+   */
+  {
+    const { parseFile } = await import('../src/parse.js');
+    const rev = one(`SELECT r.file_ref FROM revisions r WHERE r.file_ref IS NOT NULL
+                     AND r.file_ref LIKE 'samples/%' LIMIT 1`);
+    const cwd = process.cwd();
+    try {
+      process.chdir(path.resolve(cwd, '..'));
+      const parsed = parseFile(resolveRef(rev.file_ref));
+      ok('a source file is readable with the process CWD somewhere else entirely',
+        !!parsed && (parsed.text || '').length > 0, `${rev.file_ref} from ${process.cwd()}`);
+    } catch (e) {
+      ok('a source file is readable with the process CWD somewhere else entirely',
+        false, e.message);
+    } finally {
+      process.chdir(cwd);
+    }
+  }
+
 
   const res = await answerSvc.ask(rathana, 'What is the maximum cash advance on a credit card?', { bypassCache: true });
   ok('the answer lists reference documents', (res.references || []).length > 0);
