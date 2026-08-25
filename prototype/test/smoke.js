@@ -1014,9 +1014,19 @@ section('Date range — audit log and library filter on it, and rubbish never fi
 
 section('Sign-in role summaries say what the key sets actually allow');
 {
-  const { ROLE_PERMS: RP, ROLE_SUMMARY, IMMUTABLE_ROLES: IMM } = await import('../src/rbac.js');
+  const { ROLE_PERMS: RP, ROLE_SUMMARY, IMMUTABLE_ROLES: IMM, ADMIN_KEYS } = await import('../src/rbac.js');
   const roles = Object.keys(RP);
   eq('every role has a one-line summary', roles.filter((r) => !ROLE_SUMMARY[r]).length, 0);
+
+  /* ROLE_NAMES holds LABELS — they go in badges, group headings and profile
+   * pills, where a sentence would blow the layout apart. Worth asserting
+   * because nothing did: a bad edit put a 126-character summary into
+   * ROLE_NAMES.STAFF and all 443 assertions still passed. */
+  const { ROLE_NAMES: RN } = await import('../src/rbac.js');
+  eq('every role has a display name', roles.filter((r) => !RN[r]).length, 0);
+  ok('and each is a short label, not a sentence',
+    roles.every((r) => RN[r].length <= 24 && !/[.!?]/.test(RN[r])),
+    roles.map((r) => `${r}=${RN[r].length}`).join(' '));
   ok('each is one or two sentences, not a paragraph',
     roles.every((r) => ROLE_SUMMARY[r].length < 170), roles.map((r) => ROLE_SUMMARY[r].length).join(','));
 
@@ -1029,6 +1039,13 @@ section('Sign-in role summaries say what the key sets actually allow');
   ok('Staff really does upload nothing and approve nothing',
     !WRITE.some((k) => has('STAFF', k)) && !has('STAFF', 'APPROVAL.DECIDE'),
     RP.STAFF.join(','));
+  /* "No administration at all" is the claim the sign-in screen makes loudest,
+   * and it is the same fact the Staff redirect turns on — so it is checked
+   * against ADMIN_KEYS rather than trusted. If Staff were ever granted one of
+   * those keys, this fails here instead of quietly making the sentence false. */
+  ok('and really holds no administration key, as the summary now says',
+    !ADMIN_KEYS.some((k) => has('STAFF', k)),
+    ADMIN_KEYS.filter((k) => has('STAFF', k)).join(','));
   ok('Document Manager really does upload, revise and retire',
     has('DOC_MANAGER', 'DOC.UPLOAD') && has('DOC_MANAGER', 'DOC.REVISE') && has('DOC_MANAGER', 'DOC.RETIRE'));
   ok('and really cannot approve — the summary would be a lie otherwise (BR-13a)',

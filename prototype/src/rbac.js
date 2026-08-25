@@ -56,7 +56,7 @@ export const ROLE_NAMES = {
  * screen is drawn by two clients, and a copy in each would drift.
  */
 export const ROLE_SUMMARY = {
-  STAFF: 'Asks questions and reads the documents they are permitted to see. Uploads nothing, approves nothing.',
+  STAFF: 'Asks questions and reads the documents they are permitted to see. No administration at all: uploads nothing, approves nothing.',
   DOC_MANAGER: 'Uploads, revises and retires documents in their own departments, and sets who may find them. Cannot approve their own submission.',
   APPROVAL_MANAGER: 'Approves or rejects a revision before it goes live. Holds no upload or edit key at all, by design.',
   AUDITOR: 'Reads and exports the audit log, and sees every document’s metadata for oversight. Changes nothing.',
