@@ -33,17 +33,76 @@ const SUGGEST: [string, string][] = [
 ];
 
 /**
- * The assistant's mark. A four-point spark, drawn inline rather than loaded as
- * an <img> so it inherits the tile's colour through currentColor — the tile is
- * teal with white content today, and an asset with white baked into it would
- * quietly go invisible the day that changes.
+ * The assistant's mark: the letters AI.
+ *
+ * It was a four-point spark, which is a decoration — it said "assistant", not
+ * "a model was called for this one". The tile now carries the two words the
+ * reader is actually distinguishing between: AI against the cache bolt beside
+ * it. Text rather than an asset so it inherits the tile colour through
+ * currentColor, and so it stays legible at 28px on any display.
  */
 function AiMark() {
+  return <span className="ailbl" aria-hidden="true">AI</span>;
+}
+
+/**
+ * The mark for an answer no model was asked for. A bolt rather than a second
+ * spark: at 16px the two have to be told apart at a glance, and the bolt is
+ * already the cache's glyph in the footer line.
+ */
+function CacheMark() {
   return (
     <svg className="aimark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M11 2.5c.5 4.4 3.6 7.5 8 8-4.4.5-7.5 3.6-8 8-.5-4.4-3.6-7.5-8-8 4.4-.5 7.5-3.6 8-8Z" />
-      <path fill="currentColor" opacity=".65" d="M18.5 14.5c.25 2 1.5 3.25 3.5 3.5-2 .25-3.25 1.5-3.5 3.5-.25-2-1.5-3.25-3.5-3.5 2-.25 3.25-1.5 3.5-3.5Z" />
+      <path fill="currentColor" d="M13 2 6 13.5h4.5L9 22l9-11.5h-4.5L13 2Z" />
     </svg>
+  );
+}
+
+/* Did a MODEL actually write this?
+ *
+ * The test is TOKENS, not `cacheHit`. A refusal raised because nothing was
+ * retrievable never reaches the model either, so keying on the cache alone would
+ * badge it as model-written. Tokens are the honest signal: a cache hit reports
+ * zero (asserted in the suite), a pre-generation refusal reports zero, and both
+ * a generated answer and the citation-enforcement refusal that DID cost a call
+ * report more than zero. */
+const usedModel = (r: AskResponse) => ((r.tokensIn || 0) + (r.tokensOut || 0)) > 0;
+
+const MARK_TITLE = {
+  model: 'A model wrote this answer from the retrieved clauses — it cost tokens.',
+  cache: 'Served from the semantic cache: the same question in meaning was already answered for someone '
+    + 'with the same permissions, so no model was called and no tokens were spent (§10.6).',
+  refused: 'No model was called — nothing retrievable matched, so no answer was generated rather than '
+    + 'guessed (BR-01).',
+} as const;
+
+/**
+ * The tile beside an answer, which says whether a model was actually called:
+ * teal spark for one that cost tokens, brass bolt for one served without a call.
+ *
+ * The footer already reports this in words, but a footer is read once and a tile
+ * is scannable down the whole transcript — which is the question a cost-conscious
+ * reader actually has.
+ */
+function BotIcon({ res }: { res: AskResponse | null; }) {
+  /* No claim while the reply is still being written, and none for a request that
+   * failed outright: "no model was called" would be a statement about an answer
+   * that does not exist. */
+  if (!res) return <span className="ic" role="img" aria-label="Assistant"><AiMark /></span>;
+  if (usedModel(res)) {
+    return (
+      <span className="ic" role="img" aria-label="Written by a model" title={MARK_TITLE.model}>
+        <AiMark />
+      </span>
+    );
+  }
+  const cached = !!res.cacheHit;
+  return (
+    <span className="ic nocall" role="img"
+      aria-label={cached ? 'Served from the cache, no model call' : 'Refused without a model call'}
+      title={cached ? MARK_TITLE.cache : MARK_TITLE.refused}>
+      <CacheMark />
+    </span>
   );
 }
 
@@ -478,7 +537,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (turn.error) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
+        <div className="bot"><span className="ic" role="img" aria-label="Assistant"><AiMark /></span><div className="bd">
           <div className="norel"><b>SOMETHING WENT WRONG</b>{turn.error}</div>
         </div></div>
       </div>
@@ -487,7 +546,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (!r) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
+        <div className="bot"><span className="ic" role="img" aria-label="Assistant"><AiMark /></span><div className="bd">
           <div className="typing"><i /><i /><i /></div>
         </div></div>
       </div>
@@ -538,7 +597,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (r.refused) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
+        <div className="bot"><BotIcon res={r} /><div className="bd">
           <div className="norel">
             <b>NO RELEVANT CLAUSE FOUND</b>
             {r.answer} Nothing in the policies you can see answers this, so no answer was invented.
@@ -553,7 +612,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
 
   return (
     <div className="turn">{you}
-      <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
+      <div className="bot"><BotIcon res={r} /><div className="bd">
         <AnswerBody res={r} onCite={onCite} />
         {footer}
         <div className={`srcs${turn.open ? ' open' : ''}`}>

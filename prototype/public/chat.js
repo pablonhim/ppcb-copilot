@@ -494,15 +494,15 @@ function turnHtml(t, i) {
   const r = t.res;
   const you = `<div class="you"><div class="b">${esc(t.q)}</div></div>`;
   if (!r) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot">${botIcon(r)}<div class="bd">
       <div class="typing"><i></i><i></i><i></i></div></div></div></div>`;
   }
   if (r.error) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot">${botIcon(r)}<div class="bd">
       <div class="norel"><b>SOMETHING WENT WRONG</b>${esc(r.error)}</div></div></div></div>`;
   }
   if (r.refused) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot">${botIcon(r)}<div class="bd">
       <div class="norel"><b>NO RELEVANT CLAUSE FOUND</b>
         ${esc(r.answer)} Nothing in the policies you can see answers this, so no answer was invented.
         Try different wording, or ask the owning department.
@@ -534,7 +534,7 @@ function turnHtml(t, i) {
   ].join('');
 
   return `<div class="turn">${you}
-    <div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
+    <div class="bot">${botIcon(r)}<div class="bd">
       ${stale}
       <div class="ans">${body}${extra ? ` ${extra}` : ''}</div>
       ${footer(r, i, docs)}
@@ -558,9 +558,58 @@ function footer(r, i, docs = '') {
  * inherits the tile's colour through currentColor: the tile is teal with white
  * content today, and an asset with white baked in would quietly go invisible the
  * day that changes. Kept identical to the React client's AiMark. */
-const AI_MARK = '<svg class="aimark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">'
-  + '<path fill="currentColor" d="M11 2.5c.5 4.4 3.6 7.5 8 8-4.4.5-7.5 3.6-8 8-.5-4.4-3.6-7.5-8-8 4.4-.5 7.5-3.6 8-8Z"/>'
-  + '<path fill="currentColor" opacity=".65" d="M18.5 14.5c.25 2 1.5 3.25 3.5 3.5-2 .25-3.25 1.5-3.5 3.5-.25-2-1.5-3.25-3.5-3.5 2-.25 3.25-1.5 3.5-3.5Z"/></svg>';
+/* ---------------------------------------------------------------- bot mark
+ * The tile beside an answer says whether a MODEL was actually called.
+ *
+ *   teal spark  a model wrote this from the retrieved clauses, and it cost tokens
+ *   brass bolt  no model was called — the semantic cache answered it (§10.6), or
+ *               the question was refused before anything was generated
+ *
+ * The footer already reports this in words ("⚡ instant · no AI call" against a
+ * token count), but a footer is read once and a tile is scannable down the whole
+ * transcript — which is the question a cost-conscious reader actually has.
+ *
+ * The test is TOKENS, not `cacheHit`. A refusal raised because nothing was
+ * retrievable never reaches the model either, so keying on the cache alone would
+ * badge it as model-written. Tokens are the honest signal: a cache hit reports
+ * zero (asserted in the suite), a pre-generation refusal reports zero, and both
+ * a generated answer and the citation-enforcement refusal that DID cost a call
+ * report more than zero. */
+const usedModel = (r) => ((r && ((r.tokensIn || 0) + (r.tokensOut || 0))) > 0);
+
+/* The letters AI, not a spark. A spark is decoration — it said "assistant",
+   not "a model was called for this one". Text rather than an asset so it
+   inherits the tile colour through currentColor. */
+const AI_MARK = '<span class="ailbl" aria-hidden="true">AI</span>';
+
+/* A bolt rather than a second spark: at 16px the two have to be told apart at a
+ * glance, and the bolt is already the cache's glyph in the footer. */
+const CACHE_MARK = '<svg class="aimark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">'
+  + '<path fill="currentColor" d="M13 2 6 13.5h4.5L9 22l9-11.5h-4.5L13 2Z"/></svg>';
+
+const MARK_TITLE = {
+  model: 'A model wrote this answer from the retrieved clauses — it cost tokens.',
+  cache: 'Served from the semantic cache: the same question in meaning was already answered for someone '
+    + 'with the same permissions, so no model was called and no tokens were spent (§10.6).',
+  refused: 'No model was called — nothing retrievable matched, so no answer was generated rather than '
+    + 'guessed (BR-01).',
+};
+
+/** The tile for one answer. `null` while the reply is still being written. */
+function botIcon(r) {
+  /* No claim while the reply is still being written, and none for a request that
+     failed outright: "no model was called" would be a statement about an answer
+     that does not exist. */
+  if (!r || r.error) return `<span class="ic" role="img" aria-label="Assistant">${AI_MARK}</span>`;
+  if (usedModel(r)) {
+    return `<span class="ic" role="img" aria-label="Written by a model"
+      title="${esc(MARK_TITLE.model)}">${AI_MARK}</span>`;
+  }
+  const why = r.cacheHit ? 'cache' : 'refused';
+  const label = r.cacheHit ? 'Served from the cache, no model call' : 'Refused without a model call';
+  return `<span class="ic nocall" role="img" aria-label="${esc(label)}"
+    title="${esc(MARK_TITLE[why])}">${CACHE_MARK}</span>`;
+}
 
 const docHtml = (x, old) => `
   <div class="doc ${old ? 'old' : ''}">

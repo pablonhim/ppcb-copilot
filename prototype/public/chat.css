@@ -300,6 +300,19 @@ button,input,textarea{font-family:inherit;}
    sits on the text baseline and the descender gap pushes it off-centre in the
    tile; the tile is already a flex box, so block is all it needs. */
 .aimark{display:block;}
+/* The AI label inside the tile. Tabular-ish sans at a size that keeps two
+   capitals optically centred in 28px — the tile is a flex box, so no vertical
+   nudging is needed, but the letter-spacing is: "AI" set solid reads as a
+   single glyph. */
+.ailbl{font-family:'IBM Plex Sans',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:.06em;line-height:1;}
+/* The tile says whether a MODEL was called for this answer, so the transcript can
+   be scanned for cost rather than read line by line: teal spark = a model wrote
+   it and it cost tokens; brass bolt = no call, because the semantic cache
+   answered it (§10.6) or nothing retrievable matched. Brass is already the
+   cache colour in this client — the footer bolt and the source rule use it. */
+.bot .ic.nocall{background:var(--brass);}
+.bot .ic{cursor:help;}
 
 /* ==========================================================================
    LANGUAGE CONTROL — top bar, right, beside the theme button.

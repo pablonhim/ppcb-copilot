@@ -1192,6 +1192,55 @@ section('The scope filter is ONE setting, shared by Ask and chat');
     JSON.stringify(readScope(8, chips)), JSON.stringify(empty));
 }
 
+section('The answer tile says whether a MODEL was called, not whether it was cached');
+{
+  /* Both chat clients pick the tile beside an answer from the TOKEN count, not
+   * from `cacheHit`, and this pins why. A refusal raised because nothing was
+   * retrievable never reaches the model either — keying on the cache alone would
+   * badge it "written by a model", which is the one thing the tile exists to
+   * report honestly.
+   *
+   * So three states have to stay distinguishable from the /ask payload alone:
+   *   tokens > 0                     a model wrote it and it cost something
+   *   tokens = 0 and cacheHit        the semantic cache answered it (§10.6)
+   *   tokens = 0 and not cacheHit    refused before anything was generated
+   */
+  const spend = (r) => (r.tokensIn || 0) + (r.tokensOut || 0);
+  const tileQ = 'What is the enhanced due diligence threshold for a politically exposed person?';
+
+  const fresh = await answerSvc.ask(sokha, tileQ, { bypassCache: true });
+  eq('a fresh answer really was generated', fresh.refused, false);
+  ok('so it reports tokens spent, and wears the model tile', spend(fresh) > 0, String(spend(fresh)));
+  eq('and is not marked as a cache hit', fresh.cacheHit, false);
+
+  // Asked again through the cache rather than around it.
+  const replay = await answerSvc.ask(sokha, tileQ);
+  eq('the same question comes back from the cache', replay.cacheHit, true);
+  eq('spending nothing, so it wears the no-call tile', spend(replay), 0);
+  ok('while still carrying the answer and its citations',
+    !!replay.answer && replay.citations.length > 0, `${replay.citations.length} citations`);
+
+  /* The case that makes tokens the right test rather than cacheHit: a refusal
+   * with no model call is NOT a cache hit, and must not be badged as written by
+   * a model. */
+  const norel = await answerSvc.ask(sokha, 'What is the approved valuation range for Project Meridian?',
+    { bypassCache: true });
+  eq('a refusal that never reached the model is refused', norel.refused, true);
+  eq('spends nothing', spend(norel), 0);
+  eq('and is NOT a cache hit — so cacheHit alone would have mislabelled it',
+    norel.cacheHit, false);
+
+  /* Both clients read the same three fields off the payload, so the payload is
+   * the contract. A field quietly dropped from /ask would leave every tile
+   * claiming "written by a model". */
+  for (const [name, r] of [['a generated answer', fresh], ['a cached answer', replay], ['a refusal', norel]]) {
+    ok(`${name} carries the three fields the tile is chosen from`,
+      typeof r.tokensIn === 'number' && typeof r.tokensOut === 'number'
+        && typeof r.cacheHit === 'boolean',
+      JSON.stringify({ tokensIn: r.tokensIn, tokensOut: r.tokensOut, cacheHit: r.cacheHit }));
+  }
+}
+
 section('§9.0 — the seeded role keys match the code, and refusals read as English');
 {
   const { ROLE_PERMS, IMMUTABLE_ROLES, permsForRole } = await import('../src/rbac.js');
