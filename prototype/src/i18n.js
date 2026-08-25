@@ -89,6 +89,17 @@ const EN = {
   'login.signingIn': 'Signing in…',
   'login.expired': 'Your session has ended. Please sign in again.',
 
+  'menu.account': 'Account',
+  'menu.profile': 'My profile',
+  'menu.back': '← Back',
+  'profile.username': 'USERNAME',
+  'profile.email': 'EMAIL',
+  'profile.roles': 'ROLES',
+  'profile.departments': 'DEPARTMENTS',
+  'profile.branch': 'BRANCH',
+  'profile.keys': 'PERMISSION KEYS',
+  'profile.manages': 'manages',
+
   'lang.title': 'Interface language',
 };
 
@@ -142,6 +153,17 @@ const KM = {
   'login.signingIn': 'កំពុងចូល…',
   'login.expired': 'វគ្គរបស់អ្នកបានបញ្ចប់។ សូមចូលម្តងទៀត។',
 
+  'menu.account': 'គណនី',
+  'menu.profile': 'ប្រវត្តិរូបរបស់ខ្ញុំ',
+  'menu.back': '← ត្រឡប់',
+  'profile.username': 'ឈ្មោះអ្នកប្រើ',
+  'profile.email': 'អ៊ីមែល',
+  'profile.roles': 'តួនាទី',
+  'profile.departments': 'ផ្នែក',
+  'profile.branch': 'សាខា',
+  'profile.keys': 'សិទ្ធិប្រើប្រាស់',
+  'profile.manages': 'គ្រប់គ្រង',
+
   'lang.title': 'ភាសាចំណុចប្រទាក់',
 };
 
@@ -194,6 +216,17 @@ const KO = {
   'login.signIn': '로그인',
   'login.signingIn': '로그인 중…',
   'login.expired': '세션이 만료되었습니다. 다시 로그인해 주세요.',
+
+  'menu.account': '계정',
+  'menu.profile': '내 프로필',
+  'menu.back': '← 뒤로',
+  'profile.username': '사용자 이름',
+  'profile.email': '이메일',
+  'profile.roles': '역할',
+  'profile.departments': '부서',
+  'profile.branch': '지점',
+  'profile.keys': '권한 키',
+  'profile.manages': '관리',
 
   'lang.title': '인터페이스 언어',
 };

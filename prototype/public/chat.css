@@ -335,3 +335,52 @@ body, button, input, textarea {
   font-family: 'IBM Plex Sans', 'Noto Sans Khmer', 'Noto Sans KR', sans-serif;
 }
 .mono { font-family: 'IBM Plex Mono', 'Noto Sans Khmer', 'Noto Sans KR', monospace; }
+
+/* ==========================================================================
+   ACCOUNT MENU — the rail footer, opened from your own name
+
+   The footer used to be a name plus two loose links. It is one control now: the
+   name is the button, and what it opens is the account menu.
+
+   It opens UPWARD (bottom: 100%) because the trigger sits at the bottom of the
+   rail; a menu dropping down from there would open off the screen.
+
+   The profile is a second VIEW inside the same popup rather than a modal over
+   the page. It is a handful of read-only facts about the person already signed
+   in — throwing a full-screen overlay and a backdrop at that is more ceremony
+   than the content deserves, and it would cover the conversation they were
+   reading.
+   ========================================================================== */
+.acct{position:relative;}
+.acctbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  background:none;border:none;color:inherit;font:inherit;cursor:pointer;
+  padding:6px 6px;border-radius:var(--r-md);
+  transition:background var(--dur) var(--ease);}
+.acctbtn:hover,.acctbtn[aria-expanded="true"]{background:var(--rail-hover);}
+.acctbtn .cv{margin-left:auto;color:var(--rail-mute);font-size:10px;flex:none;}
+
+.acctmenu{position:absolute;bottom:100%;left:0;right:0;margin-bottom:6px;z-index:20;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);
+  box-shadow:var(--sh-3);padding:5px;
+  max-height:60vh;overflow-y:auto;}
+.acctmenu .who{padding:8px 9px 9px;border-bottom:1px solid var(--line-soft);margin-bottom:5px;}
+.acctmenu .who .n{font-size:12.5px;font-weight:600;color:var(--ink);}
+.acctmenu .who .u{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);}
+.acctitem{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  background:none;border:none;font:inherit;font-size:12.5px;color:var(--ink);
+  padding:8px 9px;border-radius:var(--r-sm);cursor:pointer;
+  transition:background var(--dur) var(--ease);}
+.acctitem:hover{background:var(--paper);}
+.acctitem .ic{width:15px;flex:none;text-align:center;color:var(--ink-mute);}
+.acctitem.danger{color:var(--red);}
+.acctitem.danger:hover{background:var(--red-soft);}
+.acctsep{height:1px;background:var(--line-soft);margin:5px 0;}
+
+/* The profile view: label above value, because a permission list and a branch
+   name are wildly different lengths and a two-column grid would leave one of
+   them ragged at every width. */
+.acctfacts{padding:2px 9px 6px;}
+.acctfacts dt{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.12em;
+  color:var(--ink-mute);margin-top:9px;}
+.acctfacts dd{font-size:12px;color:var(--ink);line-height:1.5;margin:2px 0 0;}
+.acctfacts .mg{font-family:'IBM Plex Mono',monospace;font-size:8.5px;color:var(--brass-dark);}

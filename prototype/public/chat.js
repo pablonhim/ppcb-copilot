@@ -46,6 +46,8 @@ function toast(title, text, kind) {
 const S = {
   me: null, convs: [], convId: null, turns: [], includeOld: false,
   busy: false, canAdmin: false,
+  // null = closed; 'root' or 'profile' while open.
+  acct: null,
   /* Scope narrowing, same contract as the admin Ask screen: chips come from
    * /scope-chips (generated per user, §8.3) and ride on /ask as deptIds /
    * docTypeIds. Empty means "everything I may see" — it can only narrow. */
@@ -149,6 +151,43 @@ const langBarHtml = () => (CAT.reviewed ? '' :
        aria-pressed="${l.code === CAT.lang}" class="${l.code === CAT.lang ? 'on' : ''}">${esc(l.label)}</button>`).join('')
   + '</span>';
 
+/* ------------------------------------------------ account menu
+ * Opened from your own name in the rail footer. Two views in one popup rather
+ * than a modal: the profile is a handful of read-only facts about the person
+ * already signed in, and a full-screen overlay for that would cover the
+ * conversation they were reading.
+ *
+ * Only items that EXIST. The reference this was modelled on carries Help centre,
+ * Release notes, Download apps and Report a bug; none of those exist here, and a
+ * menu item that goes nowhere is worse than a shorter menu.
+ */
+function acctMenuHtml() {
+  const u = S.me;
+  if (S.acct === 'profile') {
+    const depts = u.departments.length
+      ? u.departments.map((d) => `<div>${esc(d.name)}${d.managed ? `<span class="mg"> · ${esc(tr('profile.manages'))}</span>` : ''}</div>`).join('')
+      : esc(tr('nav.noDepartment'));
+    return `<div class="acctmenu" role="menu">
+      <button class="acctitem" data-acct="root">${esc(tr('menu.back'))}</button>
+      <dl class="acctfacts">
+        <dt>${esc(tr('profile.username'))}</dt><dd>${esc(u.username)}</dd>
+        ${u.email ? `<dt>${esc(tr('profile.email'))}</dt><dd>${esc(u.email)}</dd>` : ''}
+        <dt>${esc(tr('profile.roles'))}</dt><dd>${esc(u.roles.join(', ').replace(/_/g, ' '))}</dd>
+        <dt>${esc(tr('profile.departments'))}</dt><dd>${depts}</dd>
+        ${u.branch ? `<dt>${esc(tr('profile.branch'))}</dt><dd>${esc(u.branch.code)} ${esc(u.branch.name)}</dd>` : ''}
+        <dt>${esc(tr('profile.keys'))}</dt><dd>${u.perms.length}</dd>
+      </dl>
+    </div>`;
+  }
+  return `<div class="acctmenu" role="menu">
+    <div class="who"><div class="n">${esc(u.full_name)}</div><div class="u">${esc(u.username)}</div></div>
+    <button class="acctitem" role="menuitem" data-acct="profile"><span class="ic">👤</span>${esc(tr('menu.profile'))}</button>
+    ${S.canAdmin ? `<button class="acctitem" role="menuitem" id="toAdmin"><span class="ic">⚙</span>${esc(tr('nav.admin'))}</button>` : ''}
+    <div class="acctsep"></div>
+    <button class="acctitem danger" role="menuitem" id="out"><span class="ic">⏏</span>${esc(tr('nav.signOut'))}</button>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ shell */
 
 function shell() {
@@ -165,11 +204,15 @@ function shell() {
       <div class="convs" id="convs"></div>
       <div id="scope"></div>
       <div class="railfoot">
-        <div class="me"><span class="av">${esc(initials(S.me.full_name))}</span>
-          <span><span class="nm">${esc(S.me.full_name)}</span><br>
-          <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || 'no department')}</span></span></div>
-        ${S.canAdmin ? `<button class="lnk" id="toAdmin">${esc(tr('nav.admin'))}</button>` : ''}
-        <button class="lnk" id="out">${esc(tr('nav.signOut'))}</button>
+        <div class="acct" id="acct">
+          ${S.acct ? acctMenuHtml() : ''}
+          <button class="acctbtn" id="acctbtn" aria-haspopup="menu" aria-expanded="${!!S.acct}">
+            <span class="av">${esc(initials(S.me.full_name))}</span>
+            <span><span class="nm">${esc(S.me.full_name)}</span><br>
+            <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment'))}</span></span>
+            <span class="cv">${S.acct ? '▾' : '▴'}</span>
+          </button>
+        </div>
       </div>
     </aside>
     <main class="main">
@@ -211,8 +254,37 @@ function shell() {
   </div></div>`;
 
   $('#new').onclick = newChat;
-  $('#out').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; login(); };
-  if ($('#toAdmin')) $('#toAdmin').onclick = () => { window.location.href = '/'; };
+  /* Redraw just the footer, so opening the menu does not rebuild the shell and
+   * throw away a half-typed question. */
+  const drawAcct = () => {
+    const box = $('#acct');
+    if (!box) return;
+    box.innerHTML = (S.acct ? acctMenuHtml() : '')
+      + `<button class="acctbtn" id="acctbtn" aria-haspopup="menu" aria-expanded="${!!S.acct}">
+          <span class="av">${esc(initials(S.me.full_name))}</span>
+          <span><span class="nm">${esc(S.me.full_name)}</span><br>
+          <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment'))}</span></span>
+          <span class="cv">${S.acct ? '▾' : '▴'}</span>
+        </button>`;
+    wireAcct();
+  };
+  const wireAcct = () => {
+    $('#acctbtn').onclick = (e) => { e.stopPropagation(); S.acct = S.acct ? null : 'root'; drawAcct(); };
+    $$('[data-acct]').forEach((b) => {
+      b.onclick = () => { S.acct = b.dataset.acct; drawAcct(); };
+    });
+    if ($('#toAdmin')) $('#toAdmin').onclick = () => { window.location.href = '/'; };
+    if ($('#out')) {
+      $('#out').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; login(); };
+    }
+  };
+  wireAcct();
+  /* Escape and a click anywhere else both close it. Without the outside-click a
+   * menu opened by accident can only be dismissed by choosing something from it,
+   * which is how people sign out when they meant to look. */
+  document.addEventListener('mousedown', (e) => {
+    if (S.acct && !$('#acct')?.contains(e.target)) { S.acct = null; drawAcct(); }
+  });
   // shell() rebuilds the DOM, so the scope block has to be redrawn with it.
   $('#old').onclick = () => { S.includeOld = !S.includeOld; shell(); drawScope(); paint(); drawConvs(); };
   $('#send').onclick = send;

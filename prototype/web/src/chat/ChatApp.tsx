@@ -73,11 +73,35 @@ export function ChatApp() {
   const [drawer, setDrawer] = useState<{ documentId: number; clauseNo?: string | null | undefined; question?: string | null | undefined } | null>(null);
   const [fileOpen, setFileOpen] = useState<{ documentId: number; revisionId: number; question?: string | null } | null>(null);
 
+  /* null = closed. Two views in one popup rather than a modal: the profile is a
+   * handful of read-only facts about the person already signed in, and a
+   * full-screen overlay for that would cover the conversation they were
+   * reading. */
+  const [acct, setAcct] = useState<'root' | 'profile' | null>(null);
+  const acctRef = useRef<HTMLDivElement>(null);
+
   const streamRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => onThemeChange(setTheme), []);
   useEffect(() => onLangChange(setLang), []);
+
+  /* Escape and a click anywhere else both close it. Without the outside-click a
+   * menu opened by accident can only be dismissed by choosing something from
+   * it, which is how people end up signing out when they meant to look. */
+  useEffect(() => {
+    if (!acct) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAcct(null); };
+    const onClick = (e: MouseEvent) => {
+      if (!acctRef.current?.contains(e.target as Node)) setAcct(null);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [acct]);
 
   /* The catalogue is fetched, not bundled, so both clients read the same one.
    * Failing to load it leaves every lookup returning its key — visible, which is
@@ -242,19 +266,66 @@ export function ChatApp() {
           ) : null}
 
           <div className="railfoot">
-            <div className="me">
-              <span className="av">{initials(s.user.full_name)}</span>
-              <span>
-                <span className="nm">{s.user.full_name}</span><br />
-                <span className="rl">{s.user.departments.map((d) => d.name).join(', ') || 'no department'}</span>
-              </span>
-            </div>
-            {canAdmin ? (
-              <button className="lnk" id="toAdmin" onClick={() => { window.location.href = '/'; }}>
-                ⚙ Open admin workspace →
+            <div className="acct" ref={acctRef}>
+              {acct ? (
+                <div className="acctmenu" role="menu">
+                  {acct === 'root' ? (
+                    <>
+                      <div className="who">
+                        <div className="n">{s.user.full_name}</div>
+                        <div className="u">{s.user.username}</div>
+                      </div>
+                      <button className="acctitem" role="menuitem" onClick={() => setAcct('profile')}>
+                        <span className="ic">👤</span>{tr('menu.profile')}
+                      </button>
+                      {canAdmin ? (
+                        <button className="acctitem" role="menuitem" id="toAdmin"
+                          onClick={() => { window.location.href = '/'; }}>
+                          <span className="ic">⚙</span>{tr('nav.admin')}
+                        </button>
+                      ) : null}
+                      <div className="acctsep" />
+                      <button className="acctitem danger" role="menuitem" id="out"
+                        onClick={() => { void s.signOut(); }}>
+                        <span className="ic">⏏</span>{tr('nav.signOut')}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="acctitem" onClick={() => setAcct('root')}>{tr('menu.back')}</button>
+                      <dl className="acctfacts">
+                        <dt>{tr('profile.username')}</dt><dd>{s.user.username}</dd>
+                        {s.user.email ? <><dt>{tr('profile.email')}</dt><dd>{s.user.email}</dd></> : null}
+                        <dt>{tr('profile.roles')}</dt>
+                        <dd>{s.user.roles.join(', ').replace(/_/g, ' ')}</dd>
+                        <dt>{tr('profile.departments')}</dt>
+                        <dd>{s.user.departments.length
+                          ? s.user.departments.map((d) => (
+                            <div key={d.id}>{d.name}{d.managed
+                              ? <span className="mg"> · {tr('profile.manages')}</span> : null}</div>
+                          ))
+                          : tr('nav.noDepartment')}</dd>
+                        {s.user.branch ? (
+                          <><dt>{tr('profile.branch')}</dt>
+                            <dd>{s.user.branch.code} {s.user.branch.name}</dd></>
+                        ) : null}
+                        <dt>{tr('profile.keys')}</dt><dd>{s.user.perms.length}</dd>
+                      </dl>
+                    </>
+                  )}
+                </div>
+              ) : null}
+
+              <button className="acctbtn" aria-haspopup="menu" aria-expanded={acct !== null}
+                onClick={() => setAcct(acct ? null : 'root')}>
+                <span className="av">{initials(s.user.full_name)}</span>
+                <span>
+                  <span className="nm">{s.user.full_name}</span><br />
+                  <span className="rl">{s.user.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment')}</span>
+                </span>
+                <span className="cv">{acct ? '▾' : '▴'}</span>
               </button>
-            ) : null}
-            <button className="lnk" id="out" onClick={() => { void s.signOut(); }}>⏏ Sign out</button>
+            </div>
           </div>
         </aside>
 
