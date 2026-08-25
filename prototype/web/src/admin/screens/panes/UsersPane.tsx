@@ -31,6 +31,17 @@ const asPicks = (v: unknown): DeptPick[] => (Array.isArray(v) ? v as DeptPick[] 
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** The roles a user holds right now, as keys. */
+/**
+ * Role names for a row: the server's ranked labels, with role_keys as the
+ * fallback. A newer bundle talking to an older server finds roleLabels absent,
+ * and printing "none" there would be a false statement about permissions.
+ */
+const roleLabelsOf = (u: AdminUser): string[] => (
+  u.roleLabels?.length
+    ? u.roleLabels
+    : (u.role_keys ?? '').split(',').filter(Boolean).map((k) => k.replace(/_/g, ' '))
+);
+
 const heldRoles = (u: { role_keys?: string | null }): string[] =>
   (u.role_keys ?? '').split(',').filter(Boolean);
 
@@ -102,18 +113,23 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
                   <span className="mono" style={{ fontSize: '9.5px', color: 'var(--ink-mute)' }}>
                     {u.email ?? ''}</span></td>
                 <td className="mono">{u.username}</td>
-                {/* The PRIMARY role only, ranked by the server — the same
-                    ranking the sign-in screen groups by, so the two screens
-                    cannot disagree about which role is primary. The rest are
-                    named on the row's tooltip, and the Roles dialog still shows
-                    every one: an admin screen must not lose the fact that
-                    someone holds two. */}
-                <td className="roleset"
-                  title={(u.roleLabels ?? []).length > 1
-                    ? `Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}` : ''}>
-                  {u.primaryRoleLabel
-                    ? <span className="tagx role">◆ {u.primaryRoleLabel}{
-                      (u.roleLabels ?? []).length > 1 ? ` +${u.roleLabels.length - 1}` : ''}</span>
+                {/* The PRIMARY role, ranked by the server — the same ranking the
+                    sign-in screen groups by, so the two cannot disagree about
+                    which role is primary. The rest are named on the tooltip, and
+                    the Roles dialog still shows every one.
+
+                    role_keys is the FALLBACK, and it matters: a browser holding
+                    a newer bundle than the server it is talking to would find
+                    primaryRoleLabel absent and — before this — printed "none"
+                    for every user in the bank. On a permissions screen that is
+                    not a cosmetic glitch, it is a false statement about who can
+                    do what. "none" is now reachable only when the person really
+                    holds no role. */}
+                <td className="roleset" title={roleLabelsOf(u).length > 1
+                  ? `Holds ${roleLabelsOf(u).length} roles: ${roleLabelsOf(u).join(', ')}` : ''}>
+                  {roleLabelsOf(u).length
+                    ? <span className="tagx role">◆ {roleLabelsOf(u)[0]}{
+                      roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>
                     : <span className="mono" style={{ color: 'var(--ink-mute)' }}>none</span>}
                 </td>
                 <td className="mono" title="* = may manage that department">{u.dept_codes ?? '—'}</td>

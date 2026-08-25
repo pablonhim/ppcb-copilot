@@ -1410,6 +1410,20 @@ section('HTTP layer — the API is the security boundary, not the menu');
   const card = (await call('/api/demo-users')).body.find((u) => u.username === 'thida');
   eq('and the sign-in card agrees on the primary', card.primaryRole, row.primaryRole);
   eq('and on the whole ranked list', card.roleKeys.join(','), row.roleKeys.join(','));
+
+  /* "none" in a permissions table must mean the person really holds no role.
+   * It briefly meant something else: a browser holding a newer bundle than the
+   * server found roleLabels absent and printed "none" for every user in the
+   * bank — a false statement about who can do what, on the screen where that
+   * matters most. Both clients fall back to role_keys now, so this asserts the
+   * row always carries SOMETHING to fall back to. */
+  for (const u of adminMod2.listUsers()) {
+    ok(`${u.username} carries a role the table can render`,
+      !!(u.role_keys || '').split(',').filter(Boolean).length,
+      `role_keys=${JSON.stringify(u.role_keys)} roleLabels=${JSON.stringify(u.roleLabels)}`);
+    eq(`${u.username} labels and keys agree in count`,
+      u.roleLabels.length, (u.role_keys || '').split(',').filter(Boolean).length);
+  }
   const rankOrder = ['SUPER_ADMIN', 'AUDITOR', 'APPROVAL_MANAGER', 'DOC_MANAGER', 'STAFF'];
   const seenRanks = demo.body.map((u) => rankOrder.indexOf(u.primaryRole));
   ok('rows arrive sorted by authority, so grouping is a walk not a sort',

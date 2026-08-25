@@ -2183,6 +2183,14 @@ async function drawSettingsPane(pane) {
   let after = null;
 
   if (pane === 'users') {
+    /* The server's ranked labels, with role_keys as the FALLBACK. A browser
+     * holding a newer bundle than the server it is talking to finds roleLabels
+     * absent, and printing "none" for every user — as this did — is a false
+     * statement about who can do what, on the one screen where that matters
+     * most. "none" is now reachable only when the person really holds no role. */
+    const roleLabelsOf = (u) => (u.roleLabels && u.roleLabels.length
+      ? u.roleLabels
+      : (u.role_keys || '').split(',').filter(Boolean).map((k) => k.replace(/_/g, ' ')));
     const roleOpts = d.roles.map((r) => ({
       value: r.key, label: `${r.name} (${r.permCount} keys)`,
       hint: r.immutable ? 'Permission set is locked' : '',
@@ -2208,9 +2216,9 @@ async function drawSettingsPane(pane) {
         <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
           <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
           <td class="mono">${esc(u.username)}</td>
-          <td class="roleset" title="${(u.roleLabels || []).length > 1
-    ? esc(`Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}`) : ''}">${u.primaryRoleLabel
-    ? `<span class="tagx role">◆ ${esc(u.primaryRoleLabel)}${(u.roleLabels || []).length > 1 ? ` +${u.roleLabels.length - 1}` : ''}</span>`
+          <td class="roleset" title="${roleLabelsOf(u).length > 1
+    ? esc(`Holds ${roleLabelsOf(u).length} roles: ${roleLabelsOf(u).join(', ')}`) : ''}">${roleLabelsOf(u).length
+    ? `<span class="tagx role">◆ ${esc(roleLabelsOf(u)[0])}${roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>`
     : '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
           <td class="mono" title="* = may manage that department">${esc(u.dept_codes || '—')}</td>
           <td class="mono" style="font-size:9.5px" title="Derived from their department — a branch is not set on a person">${
