@@ -17,7 +17,7 @@
 import type {
   AccessResponse, AccessTargets, AdminBranchesResponse, AdminDepartment, AdminUsersResponse,
   ApprovalDiff, ApprovalHistoryRow, ApprovalLine, ApprovalRow, Approver, AskResponse,
-  AuditResponse, Conversation, ConversationDetail, CreateRevisionResult, DashboardResponse,
+  AuditResponse, Catalogue, Conversation, ConversationDetail, CreateRevisionResult, DashboardResponse,
   DecideResult, DemoUser, HistoryItem,
   DeptAssignment, DocumentDetail, DoctypesPane, DraftAccessRule, FileView, HistoryRow, JobRow,
   EvalRunResult, LibraryRow, LlmPane, Principal, ScopeChips, SessionResponse, SetAccessResult,
@@ -95,6 +95,7 @@ export const Api = {
   // session
   session: () => api<SessionResponse>('/session'),
   demoUsers: () => api<DemoUser[]>('/demo-users'),
+  i18n: (lang: string) => api<Catalogue>(`/i18n?lang=${encodeURIComponent(lang)}`),
   login: (username: string, password: string) =>
     api<{ token: string; user: Principal }>('/login', { method: 'POST', body: { username, password } }),
   logout: () => api<{ ok: boolean }>('/logout', { method: 'POST' }),

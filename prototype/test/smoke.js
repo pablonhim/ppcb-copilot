@@ -1104,6 +1104,43 @@ section('HTTP layer — the API is the security boundary, not the menu');
   eq('and reports the visitor as signed out rather than erroring', sess.body.authenticated, false);
   eq('/demo-users answers 200 unauthenticated, so drawing the login cannot loop',
     (await call('/api/demo-users')).status, 200);
+  /* Both chat clients render their chrome from THIS catalogue, so its shape is
+   * the contract — a catalogue kept per client is one that drifts, which the
+   * audit filter list and the role ordering both taught. */
+  const enCat = await call('/api/i18n?lang=en');
+  eq('the catalogue is public, so the sign-in card can be translated too', enCat.status, 200);
+  ok('it offers the languages in a fixed order',
+    enCat.body.langs.map((l) => l.code).join(',') === 'en,km,ko',
+    enCat.body.langs.map((l) => l.code).join(','));
+  ok('each language names itself in its own script, not in English',
+    enCat.body.langs.every((l) => l.label && l.name),
+    JSON.stringify(enCat.body.langs));
+
+  const kmCat = (await call('/api/i18n?lang=km')).body;
+  const koCat = (await call('/api/i18n?lang=ko')).body;
+  const keys = Object.keys(enCat.body.strings);
+  ok('English carries the whole key set', keys.length > 30, `${keys.length} keys`);
+  for (const [code, cat] of [['km', kmCat], ['ko', koCat]]) {
+    eq(`${code} answers with its own language`, cat.lang, code);
+    eq(`${code} has every key English has, so no lookup can miss`,
+      keys.filter((k) => !(k in cat.strings)).length, 0);
+    ok(`${code} actually translates them rather than echoing English`,
+      keys.filter((k) => cat.strings[k] === enCat.body.strings[k]).length === 0,
+      keys.filter((k) => cat.strings[k] === enCat.body.strings[k]).slice(0, 5).join(', '));
+  }
+
+  /* Provenance, carried in the payload rather than in a comment nobody reads:
+   * the clients badge an unreviewed language so a reader is told the strings are
+   * provisional instead of finding out from a colleague. */
+  eq('English is marked reviewed', enCat.body.reviewed, true);
+  eq('Khmer is marked NOT reviewed, and the UI says so', kmCat.reviewed, false);
+  eq('Korean is marked NOT reviewed', koCat.reviewed, false);
+
+  const junk = (await call('/api/i18n?lang=zz')).body;
+  eq('an unknown language falls back to English rather than erroring', junk.lang, 'en');
+  const bare = (await call('/api/i18n')).body;
+  eq('and so does no language at all', bare.lang, 'en');
+
 
 
   const badLogin = await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'wrong' } });

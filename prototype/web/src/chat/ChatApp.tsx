@@ -12,16 +12,22 @@ import type { AskResponse, Citation, Conversation, DocumentDetail, ReferenceDoc,
 import { Login } from '../shell/Login';
 import { useSession } from '../shell/useSession';
 import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
+import { EMPTY, applyLang, onLangChange, readLang, translator } from '../shell/lang';
+import type { Catalogue } from '../types';
 import { FileViewer } from '../ui/FileViewer';
 import { Highlight } from '../ui/Highlight';
 import { ToastHost, toast } from '../ui/Toasts';
 import { AnswerBody } from './AnswerBody';
 
+/* The QUESTIONS stay English on purpose. They are prompts against an English
+ * corpus: translating them would put a question to the retriever that the
+ * documents cannot answer, and a suggestion that reliably refuses is worse than
+ * no suggestion. Only the category label above each one is translated. */
 const SUGGEST: [string, string][] = [
-  ['LIMITS', 'What is the maximum cash advance on a credit card?'],
-  ['DEADLINES', 'How quickly must a suspicious transaction be reported?'],
-  ['ENTITLEMENTS', 'How many days of annual leave do I get?'],
-  ['THRESHOLDS', 'Do I need documents for a remittance below USD 5,000?'],
+  ['suggest.limits', 'What is the maximum cash advance on a credit card?'],
+  ['suggest.deadlines', 'How quickly must a suspicious transaction be reported?'],
+  ['suggest.entitlements', 'How many days of annual leave do I get?'],
+  ['suggest.thresholds', 'Do I need documents for a remittance below USD 5,000?'],
 ];
 
 /**
@@ -60,6 +66,10 @@ export function ChatApp() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [theme, setTheme] = useState(readTheme());
+  const [lang, setLang] = useState(readLang());
+  const [cat, setCat] = useState<Catalogue>(EMPTY);
+  // `tr`, not `t`: this file already binds `t` to a Turn in turns.map(...).
+  const tr = translator(cat);
   const [drawer, setDrawer] = useState<{ documentId: number; clauseNo?: string | null | undefined; question?: string | null | undefined } | null>(null);
   const [fileOpen, setFileOpen] = useState<{ documentId: number; revisionId: number; question?: string | null } | null>(null);
 
@@ -67,6 +77,14 @@ export function ChatApp() {
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => onThemeChange(setTheme), []);
+  useEffect(() => onLangChange(setLang), []);
+
+  /* The catalogue is fetched, not bundled, so both clients read the same one.
+   * Failing to load it leaves every lookup returning its key — visible, which is
+   * the point: a silently English screen would hide that the switch is broken. */
+  useEffect(() => {
+    Api.i18n(lang).then(setCat).catch(() => setCat(EMPTY));
+  }, [lang]);
 
   const loadConvs = useCallback(() => {
     Api.conversations().then(setConvs).catch(() => setConvs([]));
@@ -167,7 +185,7 @@ export function ChatApp() {
               </span>
               <span className="bt">PPCBank<br />Assistant</span>
             </div>
-            <button className="newchat" id="new" onClick={newChat}>＋ New chat</button>
+            <button className="newchat" id="new" onClick={newChat}>{tr('nav.newChat')}</button>
           </div>
           <div className="convs" id="convs">
             {convs.map((c) => {
@@ -190,13 +208,13 @@ export function ChatApp() {
           </div>
           {chips.departments.length || chips.docTypes.length ? (
             <div className="scopefil" id="scope">
-              <div className="ft">SCOPE <span className="opt">(OPTIONAL)</span></div>
+              <div className="ft">{tr('scope.title')} <span className="opt">{tr('scope.optional')}</span></div>
               <button
                 className={`scopepill${narrowed ? '' : ' on'}`}
                 title="Everything you are permitted to search. This is the default — the filters below only narrow it."
                 onClick={clearScope}
               >
-                All my departments
+                {tr('scope.all')}
               </button>
               {chips.departments.map((d) => (
                 <button
@@ -255,10 +273,25 @@ export function ChatApp() {
               onClick={() => setIncludeOld((v) => !v)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIncludeOld((v) => !v); } }}
             >
-              ⏱ OLD VERSIONS: {includeOld ? 'ON' : 'OFF'}
+              {includeOld ? tr('hdr.oldOn') : tr('hdr.oldOff')}
+            </span>
+            {cat.reviewed ? null : (
+              <span className="langnote" title="These strings were written for the prototype and have not been reviewed by PPCBank.">
+                DRAFT TRANSLATION
+              </span>
+            )}
+            <span className="langbar" role="group" aria-label={tr('lang.title')}>
+              {cat.langs.map((l) => (
+                <button key={l.code} type="button" lang={l.code} title={l.name}
+                  aria-pressed={l.code === cat.lang}
+                  className={l.code === cat.lang ? 'on' : ''}
+                  onClick={() => applyLang(l.code)}>
+                  {l.label}
+                </button>
+              ))}
             </span>
             <button className="themebtn" id="themebtn" title={themeTitle(theme)}
-              onClick={() => { const t = cycleTheme(); toast('Appearance', themeTitle(t)); }}>
+              onClick={() => { const th = cycleTheme(); toast('Appearance', themeTitle(th)); }}>
               {themeIcon(theme)}
             </button>
           </div>
@@ -267,15 +300,12 @@ export function ChatApp() {
             <div className="col" id="col">
               {turns.length === 0 ? (
                 <div className="hello">
-                  <h2>How can I help with policy today?</h2>
-                  <p>
-                    I answer only from the {s.user.departments.length
-                      ? 'documents you are permitted to see' : 'policy library'} — and I quote the clause every time.
-                  </p>
+                  <h2>{tr('hello.title')}</h2>
+                  <p>{s.user.departments.length ? tr('hello.subPermitted') : tr('hello.subAll')}</p>
                   <div className="sugg">
                     {SUGGEST.map(([k, q]) => (
                       <button key={q} data-q={q} onClick={() => void send(q)}>
-                        <span className="k">{k}</span>{q}
+                        <span className="k">{tr(k)}</span>{q}
                       </button>
                     ))}
                   </div>
@@ -300,7 +330,7 @@ export function ChatApp() {
                 SCOPE
                 {scopeNames.map((n) => <span className="sv" key={n}>{n}</span>)}
                 <button className="clr" onClick={clearScope}
-                  title="Search everything you are permitted to see again.">✕ CLEAR</button>
+                  title="Search everything you are permitted to see again.">{tr('scope.clear')}</button>
               </div>
             ) : null}
             <div className="compin">
@@ -309,7 +339,7 @@ export function ChatApp() {
                 ref={taRef}
                 rows={1}
                 value={draft}
-                placeholder="Ask about a policy, limit, deadline or procedure…"
+                placeholder={tr('composer.placeholder')}
                 onChange={(e) => {
                   setDraft(e.target.value);
                   const el = e.target;
@@ -322,9 +352,7 @@ export function ChatApp() {
               />
               <button className="send" id="send" title="Send" disabled={busy} onClick={() => void send(draft)}>↑</button>
             </div>
-            <div className="foot">
-              EVERY ANSWER QUOTES ITS SOURCE CLAUSE · IF NOTHING APPLIES IT SAYS SO · YOUR QUESTIONS ARE LOGGED
-            </div>
+            <div className="foot">{tr('composer.foot')}</div>
           </div>
         </main>
       </div>

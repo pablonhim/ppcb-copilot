@@ -81,6 +81,7 @@ async function api(p, o = {}) {
 
 /* ------------------------------------------------------------------ login */
 async function login(msg) {
+  if (!CAT.langs.length) await loadCatalogue(readLang());
   let users = [];
   try { users = await api('/demo-users'); } catch { /* ignore */ }
   const staff = users.filter((u) => /STAFF/.test(u.roles || ''));
@@ -113,6 +114,41 @@ async function go() {
   } catch (e) { login(e.message); }
 }
 
+/* ------------------------------------------------ language
+ * The catalogue comes from the server (/api/i18n) so this client and the React
+ * one read the same strings; a catalogue kept per client is one that drifts.
+ * The CHOICE is local, like the theme, so it survives a reload.
+ *
+ * A key the catalogue lacks returns the key itself rather than an empty string:
+ * a missing string is then visible in the UI instead of showing as a blank
+ * button nobody can explain.
+ */
+const LANG_KEY = 'ps-lang';
+let CAT = { lang: 'en', langs: [], reviewed: true, strings: {} };
+const tr = (k) => CAT.strings[k] ?? k;
+
+function readLang() {
+  try { return localStorage.getItem(LANG_KEY) || 'en'; } catch { return 'en'; }
+}
+async function loadCatalogue(code) {
+  try { CAT = await api(`/i18n?lang=${encodeURIComponent(code)}`); } catch { /* keys show through */ }
+  // Real `lang` on the document: it picks the font for Khmer and Korean, and a
+  // screen reader switches voice on it.
+  document.documentElement.setAttribute('lang', CAT.lang || 'en');
+}
+async function setLang(code) {
+  try { localStorage.setItem(LANG_KEY, code); } catch { /* private window */ }
+  await loadCatalogue(code);
+  shell(); drawScope(); paint(); drawConvs();
+}
+const langBarHtml = () => (CAT.reviewed ? '' :
+  `<span class="langnote" title="These strings were written for the prototype and have not been reviewed by PPCBank.">DRAFT TRANSLATION</span>`)
+  + `<span class="langbar" role="group" aria-label="${esc(tr('lang.title'))}">`
+  + (CAT.langs || []).map((l) =>
+    `<button type="button" lang="${esc(l.code)}" data-lang="${esc(l.code)}" title="${esc(l.name)}"
+       aria-pressed="${l.code === CAT.lang}" class="${l.code === CAT.lang ? 'on' : ''}">${esc(l.label)}</button>`).join('')
+  + '</span>';
+
 /* ------------------------------------------------------------------ shell */
 const ADMIN_KEYS = ['DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS'];
 
@@ -124,7 +160,7 @@ function shell() {
       <div class="top">
         <div class="brand"><span class="bi mark"><img src="/brand/ppcbank-mark.svg" alt="" width="28" height="28"></span>
           <span class="bt">PPCBank<br>Assistant</span></div>
-        <button class="newchat" id="new">＋ New chat</button>
+        <button class="newchat" id="new">${esc(tr('nav.newChat'))}</button>
       </div>
       <div class="convs" id="convs"></div>
       <div id="scope"></div>
@@ -132,8 +168,8 @@ function shell() {
         <div class="me"><span class="av">${esc(initials(S.me.full_name))}</span>
           <span><span class="nm">${esc(S.me.full_name)}</span><br>
           <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || 'no department')}</span></span></div>
-        ${S.canAdmin ? '<button class="lnk" id="toAdmin">⚙ Open admin workspace →</button>' : ''}
-        <button class="lnk" id="out">⏏ Sign out</button>
+        ${S.canAdmin ? `<button class="lnk" id="toAdmin">${esc(tr('nav.admin'))}</button>` : ''}
+        <button class="lnk" id="out">${esc(tr('nav.signOut'))}</button>
       </div>
     </aside>
     <main class="main">
@@ -144,17 +180,18 @@ function shell() {
           title="${S.includeOld
             ? 'ON — superseded clauses may be quoted, each labelled with the date it was replaced.'
             : 'OFF — only current policy answers. Turn on for historical questions.'}"
-          >⏱ OLD VERSIONS: ${S.includeOld ? 'ON' : 'OFF'}</span>
+          >${esc(S.includeOld ? tr('hdr.oldOn') : tr('hdr.oldOff'))}</span>
+        ${langBarHtml()}
         <button class="themebtn" id="themebtn" title="${esc(themeTitle())}">${themeIcon()}</button>
       </div>
       <div class="stream" id="stream"><div class="col" id="col"></div></div>
       <div class="comp">
         <div id="scopenow"></div>
         <div class="compin">
-          <textarea id="msg" rows="1" placeholder="Ask about a policy, limit, deadline or procedure…"></textarea>
+          <textarea id="msg" rows="1" placeholder="${esc(tr('composer.placeholder'))}"></textarea>
           <button class="send" id="send" title="Send">↑</button>
         </div>
-        <div class="foot">EVERY ANSWER QUOTES ITS SOURCE CLAUSE · IF NOTHING APPLIES IT SAYS SO · YOUR QUESTIONS ARE LOGGED</div>
+        <div class="foot">${esc(tr('composer.foot'))}</div>
       </div>
     </main>
   </div>
@@ -179,6 +216,7 @@ function shell() {
   // shell() rebuilds the DOM, so the scope block has to be redrawn with it.
   $('#old').onclick = () => { S.includeOld = !S.includeOld; shell(); drawScope(); paint(); drawConvs(); };
   $('#send').onclick = send;
+  $('.langbar button').forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
   const ta = $('#msg');
   ta.onkeydown = (e) => {
@@ -203,7 +241,8 @@ async function drawConvs() {
   const today = new Date().toISOString().slice(0, 10);
   const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-  const bucket = (d) => (d === today ? 'TODAY' : d === yest ? 'YESTERDAY' : d >= week ? 'THIS WEEK' : 'EARLIER');
+  const bucket = (d) => (d === today ? tr('nav.today') : d === yest ? tr('nav.yesterday')
+    : d >= week ? tr('nav.thisWeek') : tr('nav.earlier'));
   let html = '';
   let grp = null;
   for (const c of S.convs) {
@@ -213,7 +252,7 @@ async function drawConvs() {
   }
   const el = $('#convs');
   if (!el) return;
-  el.innerHTML = html || '<div class="grp">NO CHATS YET</div>';
+  el.innerHTML = html || `<div class="grp">${esc(tr('nav.noChats'))}</div>`;
   $$('.conv', el).forEach((b) => { b.onclick = () => openConv(+b.dataset.c); });
 }
 
@@ -233,8 +272,8 @@ function drawScope() {
     `<button class="scopepill ${cls}${on ? ' on' : ''}" ${attr} title="${esc(title)}">${esc(label)}</button>`;
 
   el.className = 'scopefil';
-  el.innerHTML = '<div class="ft">SCOPE <span class="opt">(OPTIONAL)</span></div>'
-    + pill('', !narrowed, 'All my departments',
+  el.innerHTML = `<div class="ft">${esc(tr('scope.title'))} <span class="opt">${esc(tr('scope.optional'))}</span></div>`
+    + pill('', !narrowed, tr('scope.all'),
       'Everything you are permitted to search. This is the default — the filters below only narrow it.',
       'id="scopeAll"')
     + departments.map((d) => pill('dept', S.deptIds.includes(d.id), d.name,
@@ -262,9 +301,9 @@ function drawScope() {
     ...docTypes.filter((t) => S.docTypeIds.includes(t.id)).map((t) => t.name),
   ];
   now.innerHTML = names.length
-    ? '<div class="scopenow">SCOPE'
+    ? `<div class="scopenow">${esc(tr('scope.title'))}`
       + names.map((n) => `<span class="sv">${esc(n)}</span>`).join('')
-      + '<button class="clr" id="scopeClear" title="Search everything you are permitted to see again.">✕ CLEAR</button></div>'
+      + `<button class="clr" id="scopeClear" title="Search everything you are permitted to see again.">${esc(tr('scope.clear'))}</button></div>`
     : '';
   if ($('#scopeClear')) {
     $('#scopeClear').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
@@ -687,6 +726,7 @@ function guardApiLinks(onDead) {
 
 /* ------------------------------------------------ boot */
 async function boot() {
+  await loadCatalogue(readLang());
   shell();
   // A convenience, not a guarantee: without chips the composer simply searches
   // everything the user is permitted to see.

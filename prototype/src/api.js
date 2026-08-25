@@ -17,6 +17,7 @@ import { providerName } from './llm.js';
 import { verifyHash } from './hash.js';
 import * as admin from './admin.js';
 import * as session from './session.js';
+import { catalogue as i18nCatalogue } from './i18n.js';
 
 // ---------------------------------------------------------------- auth
 // Hashing lives in ./hash.js so src/admin.js can use it too (api.js imports
@@ -287,6 +288,14 @@ export async function handleApi(req, res, url, body) {
       ? { authenticated: true, user: p0, menu: menuFor(p0), provider: providerName() }
       : { authenticated: false });
   }
+  /* UI language for the staff assistant. Unauthenticated on purpose: the
+   * sign-in card is itself translated, so the catalogue has to be readable
+   * before anyone has signed in — and a 401 here would trip the clients' own
+   * "401 means the session died" rule while drawing the login screen. */
+  if (seg[0] === 'i18n' && method === 'GET') {
+    return json(res, 200, i18nCatalogue(qp.get('lang')));
+  }
+
   if (seg[0] === 'demo-users' && method === 'GET') {
     /* Prototype convenience only: lets the login screen list the seeded personas.
      *

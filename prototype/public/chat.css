@@ -295,3 +295,43 @@ button,input,textarea{font-family:inherit;}
    sits on the text baseline and the descender gap pushes it off-centre in the
    tile; the tile is already a flex box, so block is all it needs. */
 .aimark{display:block;}
+
+/* ==========================================================================
+   LANGUAGE CONTROL — top bar, right, beside the theme button.
+
+   A segmented control rather than a dropdown: there are three options, each is
+   one or two glyphs wide, and a menu that has to be opened to see what it holds
+   is the wrong shape for a choice this small. Each option is written IN its own
+   script, so it is legible to the person who needs it without knowing English.
+   ========================================================================== */
+.langbar{display:inline-flex;align-items:center;border:1px solid var(--line);
+  border-radius:var(--r-pill);overflow:hidden;flex:none;}
+.langbar button{font-family:'IBM Plex Sans',sans-serif;font-size:10.5px;line-height:1;
+  background:var(--paper);border:none;padding:5px 9px;color:var(--ink-mute);cursor:pointer;
+  white-space:nowrap;transition:background var(--dur) var(--ease),color var(--dur) var(--ease);}
+.langbar button+button{border-left:1px solid var(--line);}
+.langbar button:hover{color:var(--ink);}
+.langbar button.on{background:var(--ink-surface);color:var(--on-ink);}
+
+/* Khmer and Korean are taller than Latin at the same size; without this the
+   control grows when a non-Latin label is selected and the top bar shifts. */
+.langbar button{min-height:22px;display:flex;align-items:center;}
+
+/* Said once, on the control itself, rather than in a banner nobody reads: the
+   non-English strings are provisional until the bank reviews them. */
+.langnote{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.08em;
+  color:var(--brass-dark);background:var(--brass-soft);border:1px solid var(--brass-line);
+  border-radius:var(--r-sm);padding:2px 6px;white-space:nowrap;}
+
+@media(max-width:860px){
+  .langnote{display:none;}
+}
+
+/* Khmer and Korean fall back through their Noto face before the generic. The
+   Latin face is kept FIRST so an English screen is unchanged — the browser only
+   reaches Noto for glyphs IBM Plex does not carry, which is exactly the Khmer
+   and Hangul ranges. One stack, no per-language body class. */
+body, button, input, textarea {
+  font-family: 'IBM Plex Sans', 'Noto Sans Khmer', 'Noto Sans KR', sans-serif;
+}
+.mono { font-family: 'IBM Plex Mono', 'Noto Sans Khmer', 'Noto Sans KR', monospace; }

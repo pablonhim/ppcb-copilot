@@ -207,6 +207,16 @@ export interface ConversationDetail {
   messages: ConversationMessage[];
 }
 
+/** UI language. The catalogue is served by /api/i18n; see src/i18n.js. */
+export interface LangOption { code: string; label: string; name: string }
+export interface Catalogue {
+  lang: string;
+  langs: LangOption[];
+  /** false for a language whose strings have not been reviewed by the bank. */
+  reviewed: boolean;
+  strings: Record<string, string>;
+}
+
 /** Scope chips carry `n`, the document count behind the chip. */
 export interface ScopeChip { id: number; code: string; name: string; n: number }
 export interface ScopeChips { departments: ScopeChip[]; docTypes: ScopeChip[] }
