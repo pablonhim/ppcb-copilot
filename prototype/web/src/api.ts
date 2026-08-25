@@ -91,6 +91,18 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
  * Named functions rather than raw paths at the call sites: a route that moves
  * is then one edit, and the return type is stated once.
  */
+export interface ApprovalQuery { q?: string; status?: string; from?: string; to?: string }
+
+const approvalQs = (p: ApprovalQuery): string => {
+  const s = new URLSearchParams();
+  if (p.q) s.set('q', p.q);
+  if (p.status && p.status !== 'ALL') s.set('status', p.status);
+  if (p.from) s.set('from', p.from);
+  if (p.to) s.set('to', p.to);
+  const qs = s.toString();
+  return qs ? `?${qs}` : '';
+};
+
 export const Api = {
   // session
   session: () => api<SessionResponse>('/session'),
@@ -151,12 +163,19 @@ export const Api = {
     api<CreateRevisionResult>(`/documents/${documentId}/revisions`, { method: 'POST', body }),
 
   // approvals
-  approvals: () => api<ApprovalRow[]>('/approvals'),
+  /* The filter goes to the SERVER for both lists. The history is capped at 100
+   * rows, so a text or date filter applied to the fetched page would only ever
+   * search the newest hundred and would report nothing where there was
+   * something — the library can filter text in the browser because it holds
+   * every row it is allowed to see; this cannot. */
+  approvalFilters: () => api<{ statuses: { key: string; label: string }[] }>('/approvals/filters'),
+  approvals: (p: ApprovalQuery = {}) => api<ApprovalRow[]>(`/approvals${approvalQs(p)}`),
   approvalLine: (revisionId: number) =>
     api<{ line: ApprovalLine | null; canDecide: { ok: boolean; why?: string } | null }>(`/approvals/${revisionId}/line`),
   decide: (revisionId: number, decision: 'APPROVE' | 'REJECT' | 'RETURN', comment?: string) =>
     api<DecideResult>(`/approvals/${revisionId}/decide`, { method: 'POST', body: { decision, comment } }),
-  approvalHistory: () => api<ApprovalHistoryRow[]>('/approvals/history'),
+  approvalHistory: (p: ApprovalQuery = {}) =>
+    api<ApprovalHistoryRow[]>(`/approvals/history${approvalQs(p)}`),
   approvalDiff: (revisionId: number) => api<ApprovalDiff>(`/approvals/${revisionId}/diff`),
   setApprovalLine: (revisionId: number, steps: { roleLabel: string; assigneeId: number | null }[]) =>
     api<Record<string, unknown>>(`/approvals/${revisionId}/line`, { method: 'PUT', body: { steps } }),
@@ -222,4 +241,11 @@ export const Api = {
     api<Record<string, unknown>>(`/admin/branches/${id}`, { method: 'PUT', body }),
   deleteBranch: (id: number) =>
     api<{ deleted: boolean }>(`/admin/branches/${id}`, { method: 'DELETE' }),
+  createDocType: (body: { code: string; name: string; prefix: string; forcesApproval: boolean }) =>
+    api<{ id: number; code: string }>('/admin/doctypes', { method: 'POST', body }),
+  updateDocType: (id: number, body: {
+    code?: string; name?: string; prefix?: string; forcesApproval?: boolean;
+  }) => api<{ warning: string | null }>(`/admin/doctypes/${id}`, { method: 'PUT', body }),
+  deleteDocType: (id: number) =>
+    api<{ deleted: boolean }>(`/admin/doctypes/${id}`, { method: 'DELETE' }),
 } as const;

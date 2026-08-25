@@ -336,6 +336,59 @@ async function drawConvs() {
  * WITHOUT rebuilding the shell — rebuilding would discard a half-typed
  * question, which is exactly when someone reaches for a filter.
  */
+/* ---------------------------------------------------------------- scope store
+ * The scope filter is ONE setting shared by the Ask screen and the chat client,
+ * not two. They are separate documents, so each used to hold its own selection:
+ * narrowing Ask to Compliance and then asking the same question in chat gave a
+ * different answer — correctly, since they were searching different sets, but
+ * nothing said so. Same key and same format as web/src/shell/scope.ts.
+ *
+ * Two guards matter more than the sharing itself:
+ *   1. Stamped with the user. Chips are per-user (§8.3) and localStorage is per
+ *      BROWSER, and this demo is used by signing in as one persona after
+ *      another — so a stored scope is ignored for anybody but its owner.
+ *   2. Intersected with the chips actually offered, so a department the user can
+ *      no longer see cannot narrow the search to nothing with no chip lit. */
+const SCOPE_KEY = 'ps-scope';
+const scopeNums = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isFinite(n)) : []);
+
+function storedScope(userId) {
+  try {
+    const raw = localStorage.getItem(SCOPE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    if (Number(v.u) !== Number(userId)) return null;
+    return { deptIds: scopeNums(v.d), docTypeIds: scopeNums(v.t) };
+  } catch { return null; }        // private window throws; a hand-edited key is junk
+}
+
+function readScope(userId, chips) {
+  const s = storedScope(userId);
+  const empty = { deptIds: [], docTypeIds: [] };
+  if (!s) return empty;
+  const has = (list, id) => (list || []).some((x) => x.id === id);
+  return {
+    deptIds: s.deptIds.filter((id) => has(chips && chips.departments, id)),
+    docTypeIds: s.docTypeIds.filter((id) => has(chips && chips.docTypes, id)),
+  };
+}
+
+/* A change made in the other tab. Without this, sharing the setting only holds
+   until somebody keeps both screens open. */
+window.addEventListener('storage', (e) => {
+  if (e.key !== SCOPE_KEY || !S.me) return;
+  ({ deptIds: S.deptIds, docTypeIds: S.docTypeIds } = readScope(S.me.id, S.chips));
+  drawScope();
+});
+
+function writeScope(userId, scope) {
+  try {
+    if (!scope.deptIds.length && !scope.docTypeIds.length) localStorage.removeItem(SCOPE_KEY);
+    else localStorage.setItem(SCOPE_KEY,
+      JSON.stringify({ u: Number(userId), d: scope.deptIds, t: scope.docTypeIds }));
+  } catch { /* blocked storage still leaves the in-page selection working */ }
+}
+
 function drawScope() {
   const el = $('#scope');
   if (!el) return;
@@ -359,12 +412,13 @@ function drawScope() {
       `data-t="${t.id}"`)).join('');
 
   const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  $('#scopeAll').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
+  const save = () => writeScope(S.me && S.me.id, { deptIds: S.deptIds, docTypeIds: S.docTypeIds });
+  $('#scopeAll').onclick = () => { S.deptIds = []; S.docTypeIds = []; save(); drawScope(); };
   $$('.scopepill[data-d]', el).forEach((b) => {
-    b.onclick = () => { S.deptIds = flip(S.deptIds, +b.dataset.d); drawScope(); };
+    b.onclick = () => { S.deptIds = flip(S.deptIds, +b.dataset.d); save(); drawScope(); };
   });
   $$('.scopepill[data-t]', el).forEach((b) => {
-    b.onclick = () => { S.docTypeIds = flip(S.docTypeIds, +b.dataset.t); drawScope(); };
+    b.onclick = () => { S.docTypeIds = flip(S.docTypeIds, +b.dataset.t); save(); drawScope(); };
   });
 
   // What the next question will actually search, above the composer. Shown only
@@ -381,7 +435,7 @@ function drawScope() {
       + `<button class="clr" id="scopeClear" title="Search everything you are permitted to see again.">${esc(tr('scope.clear'))}</button></div>`
     : '';
   if ($('#scopeClear')) {
-    $('#scopeClear').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
+    $('#scopeClear').onclick = () => { S.deptIds = []; S.docTypeIds = []; save(); drawScope(); };
   }
 }
 
@@ -430,6 +484,12 @@ function paint() {
   scrollEnd();
 }
 
+/* One line naming the filter a question was asked under — see ScopeWas.tsx for
+   why a refusal that cannot name its own scope is misleading. */
+const scopeWasHtml = (sc) => (sc && sc.label
+  ? `<div class="scopewas" title="The scope filter in force when this question was asked.">SEARCHED WITHIN ${esc(sc.label)}</div>`
+  : '');
+
 function turnHtml(t, i) {
   const r = t.res;
   const you = `<div class="you"><div class="b">${esc(t.q)}</div></div>`;
@@ -445,7 +505,8 @@ function turnHtml(t, i) {
     return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
       <div class="norel"><b>NO RELEVANT CLAUSE FOUND</b>
         ${esc(r.answer)} Nothing in the policies you can see answers this, so no answer was invented.
-        Try different wording, or ask the owning department.</div>
+        Try different wording, or ask the owning department.
+        ${scopeWasHtml(r.scope)}</div>
       ${footer(r, i)}</div></div></div>`;
   }
 
@@ -806,6 +867,7 @@ async function boot() {
   // A convenience, not a guarantee: without chips the composer simply searches
   // everything the user is permitted to see.
   try { S.chips = await api('/scope-chips'); } catch { S.chips = { departments: [], docTypes: [] }; }
+  ({ deptIds: S.deptIds, docTypeIds: S.docTypeIds } = readScope(S.me && S.me.id, S.chips));
   drawScope();
   await drawConvs();
   paint();

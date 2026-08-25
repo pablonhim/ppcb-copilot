@@ -70,6 +70,11 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--ink
 .afoot .cached{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:auto;}
 .norel{background:var(--red-soft);border:1px solid var(--red-line);border-radius:2px 12px 12px 12px;padding:13px 17px;max-width:95%;font-size:13px;color:var(--red-ink);line-height:1.6;}
 .norel b{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;margin-bottom:4px;}
+/* The scope a question was actually asked under. On its own line, in mono, so
+   it reads as a fact about the search rather than as more of the apology. */
+.scopewas{display:inline-block;margin-top:9px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;
+  letter-spacing:.08em;padding:3px 9px;border-radius:var(--r-pill,3px);cursor:help;
+  background:var(--card);border:1px solid var(--red-line);color:var(--red-ink);}
 .askbar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--paper) 30%);padding:22px 0 0;max-width:760px;}
 .askrow{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(28,43,69,.08);}
 .askrow input{flex:1;border:none;outline:none;padding:14px 18px;font-size:14px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);background:transparent;}
@@ -117,6 +122,10 @@ td .dm{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute
 .qrow{display:flex;padding:10px 16px;border-bottom:1px solid var(--line-soft);gap:12px;align-items:center;font-size:12.5px;}
 .qrow:last-child{border-bottom:none;}
 .qrow .qn{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);width:60px;flex:none;}
+/* A metric whose meaning is carried on the hover, not only in a document
+   nobody opens while looking at the number. */
+.qrow.help{cursor:help;}
+.qrow.help .qn{border-bottom:1px dotted var(--line);}
 
 .oldwrap{margin:0 18px 14px;border:1px dashed var(--line);background:var(--fill-3);}
 .oldhead{display:flex;align-items:center;gap:9px;padding:8px 13px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;color:var(--ink-mute);}

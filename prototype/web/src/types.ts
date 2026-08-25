@@ -181,6 +181,20 @@ export interface AnswerPayload {
   cacheSimilarity?: number | null;
   /** Replay only — EC-16: cited revisions superseded since the answer was given. */
   revisedSince?: RevisedSince[];
+  /**
+   * The scope filter this question was asked under, resolved to names. Null when
+   * nothing was narrowed. Present on a refusal and on any replayed answer, so a
+   * screen can say what was searched instead of leaving the reader to assume it
+   * was everything.
+   */
+  scope?: ScopeSummary | null;
+}
+
+export interface ScopeSummary {
+  deptNames: string[];
+  typeNames: string[];
+  effectiveFrom: string | null;
+  label: string;
 }
 
 export interface AskResponse extends AnswerPayload {

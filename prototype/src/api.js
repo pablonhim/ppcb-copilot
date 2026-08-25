@@ -103,6 +103,50 @@ function menuFor(p) {
   return m;
 }
 
+// ---------------------------------------------------------------- approvals
+/**
+ * One filter contract for BOTH approval lists, deliberately shaped like the
+ * library's: a text key, a status, and a date range.
+ *
+ * The range is on the SUBMITTED date, not the decided date, because submitted
+ * is the one date every row has — a pending row has not been decided yet. A
+ * range whose meaning changed depending on whether the row happened to be
+ * decided would be a filter that quietly lies about what it searched, which is
+ * the same failure as a scope chip that means different things on two screens.
+ */
+/* The statuses either list can be filtered to. PENDING selects the queue and
+ * APPROVED / REJECTED select the history, because those are the same field on
+ * the same table — the page shows them as two sections, the data does not. */
+const APPROVAL_STATUSES = [
+  { key: 'ALL', label: 'ALL' },
+  { key: 'PENDING', label: '⏳ PENDING' },
+  { key: 'APPROVED', label: '✓ APPROVED' },
+  { key: 'REJECTED', label: '✕ REJECTED' },
+];
+const APPROVAL_STATUS_KEYS = APPROVAL_STATUSES.map((x) => x.key);
+
+const approvalKey = (r) => [r.doc_code, r.title, r.revision,
+  r.uploader, r.submitted_by_name, r.decided_by_name, r.change_summary]
+  .filter(Boolean).join(" ").toLowerCase();
+
+/** Text key + submitted-date range. Status is applied by each route. */
+function approvalMatches(r, { q, fromDay, toDay }) {
+  if (q && !approvalKey(r).includes(q)) return false;
+  if (fromDay || toDay) {
+    const day = (r.created_at || "").slice(0, 10);
+    if (!day) return false;
+    if (fromDay && day < fromDay) return false;
+    if (toDay && day > toDay) return false;
+  }
+  return true;
+}
+
+const approvalFilterFrom = (qp) => ({
+  q: (qp.get("q") || "").trim().toLowerCase() || null,
+  fromDay: asDay(qp.get("from")),
+  toDay: asDay(qp.get("to")),
+});
+
 // ---------------------------------------------------------------- library
 function libraryRows(p, { q = null, deptId = null, status = null, from = null, to = null } = {}) {
   /* The range applies to the EFFECTIVE date of the revision on show — when the
@@ -682,6 +726,10 @@ export async function handleApi(req, res, url, body) {
     let rows = lifecycle.pendingApprovals({ deptIds: deptScope });
     // The §9.0 dagger: without APPROVAL.DECIDE you see only your own submissions.
     if (!can(p, 'APPROVAL.DECIDE')) rows = rows.filter((r) => r.submitted_by === p.id);
+    /* Filtering runs AFTER both permission cuts, never instead of one of them:
+     * a filter narrows what you may already see (BR-04). */
+    const filter = approvalFilterFrom(qp);
+    rows = rows.filter((r) => approvalMatches(r, filter));
     return json(res, 200, rows.map((r) => {
       const verdict = lifecycle.canDecideApproval(
         { submitted_by: r.submitted_by, assigned_to: r.assigned_to }, p.id);
@@ -690,18 +738,37 @@ export async function handleApi(req, res, url, body) {
         blockedReason: verdict.ok ? null : verdict.reason };
     }));
   }
+  if (seg[0] === 'approvals' && seg[1] === 'filters' && method === 'GET') {
+    require_(p, 'APPROVAL.QUEUE.VIEW');
+    return json(res, 200, { statuses: APPROVAL_STATUSES });
+  }
   if (seg[0] === 'approvals' && seg[1] === 'history' && method === 'GET') {
     require_(p, 'APPROVAL.HISTORY.VIEW');
+    /* Status and the date range go in the SQL, not after it: the LIMIT means a
+     * filter applied afterwards would only ever search the newest 100 rows and
+     * would report "nothing in March" from a list that stopped at April. */
+    const filter = approvalFilterFrom(qp);
+    const wantStatus = APPROVAL_STATUS_KEYS.includes(qp.get('status')) ? qp.get('status') : null;
+    const where = ["a.status <> 'PENDING'"];
+    const args = [];
+    /* The §9.0 dagger, in the SQL rather than after it. Applied to the fetched
+     * page it silently interacted with the LIMIT: a submitter saw only their own
+     * rows out of the newest hundred, so their older decisions were missing with
+     * nothing to indicate it. */
+    if (!can(p, 'APPROVAL.DECIDE') && !can(p, 'AUDIT.VIEW') && !can(p, 'ADMIN.USERS')) {
+      where.push('a.submitted_by = ?'); args.push(p.id);
+    }
+    if (wantStatus && wantStatus !== 'ALL') { where.push('a.status = ?'); args.push(wantStatus); }
+    if (filter.fromDay) { where.push("date(a.created_at) >= ?"); args.push(filter.fromDay); }
+    if (filter.toDay) { where.push("date(a.created_at) <= ?"); args.push(filter.toDay); }
     let rows = all(
       `SELECT a.*, r.revision, d.doc_code, d.title, d.dept_id,
               su.full_name AS submitted_by_name, du.full_name AS decided_by_name
          FROM approvals a JOIN revisions r ON r.id = a.revision_id
          JOIN documents d ON d.id = r.document_id
          LEFT JOIN users su ON su.id = a.submitted_by LEFT JOIN users du ON du.id = a.decided_by
-        WHERE a.status <> 'PENDING' ORDER BY a.decided_at DESC LIMIT 100`);
-    if (!can(p, 'APPROVAL.DECIDE') && !can(p, 'AUDIT.VIEW') && !can(p, 'ADMIN.USERS')) {
-      rows = rows.filter((r) => r.submitted_by === p.id);
-    }
+        WHERE ${where.join(' AND ')} ORDER BY a.decided_at DESC LIMIT 100`, ...args);
+    if (filter.q) rows = rows.filter((r) => approvalKey(r).includes(filter.q));
     return json(res, 200, rows);
   }
   if (seg[0] === 'approvals' && seg[1] && seg[2] === 'diff' && method === 'GET') {
@@ -1030,6 +1097,22 @@ export async function handleApi(req, res, url, body) {
   if (seg[0] === 'admin' && seg[1] === 'branches' && seg[2] && method === 'DELETE') {
     require_(p, 'ADMIN.USERS');
     return json(res, 200, admin.deleteBranch(Number(seg[2]), p));
+  }
+
+  /* Document types (§8.4). Same ADMIN.USERS gate as the rest of settings — a
+   * type carries the doc_code prefix and the forced-approval flag, so editing
+   * one changes how future documents are identified and gated. */
+  if (seg[0] === 'admin' && seg[1] === 'doctypes' && !seg[2] && method === 'POST') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 201, admin.createDocType(body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'doctypes' && seg[2] && method === 'PUT') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.updateDocType(Number(seg[2]), body, p));
+  }
+  if (seg[0] === 'admin' && seg[1] === 'doctypes' && seg[2] && method === 'DELETE') {
+    require_(p, 'ADMIN.USERS');
+    return json(res, 200, admin.deleteDocType(Number(seg[2]), p));
   }
 
   if (seg[0] === 'admin' && seg[1] === 'activate-scheduled' && method === 'POST') {

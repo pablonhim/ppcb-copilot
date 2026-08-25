@@ -15,7 +15,31 @@ import { can } from '../../shell/useSession';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import { statClass } from './Library';
 
-const money = (n: number) => `$${Number(n || 0).toFixed(4)}`;
+/* The golden-set card carries four numbers that decide whether a build ships,
+ * and none of them explains itself. The meaning lives on the hover, next to the
+ * number, rather than only in a document nobody opens while looking at it.
+ * Full write-up: Golden_Set_Evaluation_Explained.md */
+const EVAL_TIP = {
+  card: 'The mystery-shopper exam (§8.5): a fixed list of questions whose correct clause is already known, '
+    + 'asked again after every release or model change. The run bypasses the semantic cache and asks as the '
+    + 'user each item names, so it measures retrieval and permissions rather than the cache.',
+  top1: 'Of the golden questions, the share where the FIRST citation was the document and clause the '
+    + 'question was written against. Correct but ranked second counts as a miss — a person reads the top '
+    + 'answer. Items marked expect-refusal pass only if the system refused. Target ≥ 90% (AC-01).',
+  clauses: 'Average clauses handed to the answer model, counted over answers only — a refusal cites '
+    + 'nothing and is excluded from both sides. This is the cost and precision dial: if it climbs, the '
+    + 'LV1 → LV2 → LV3 narrowing has stopped narrowing. Target ≤ 5 (AC-03). Reported, but it does not '
+    + 'decide the verdict.',
+  halluc: 'Citations pointing at no real indexed clause. Every citation is looked up again in the chunks '
+    + 'table after the run — independently of the enforcement in answer.js that is supposed to make this '
+    + 'impossible. Above zero means that enforcement is broken, which is worse than a low score. '
+    + 'Target 0 (AC-05).',
+  verdict: 'GO only when TOP-1 ≥ 90% AND fabricated citations = 0. Both, no partial credit, no override '
+    + 'on this screen. Adding harder questions may lower the score — per §8.5 that is a better exam, '
+    + 'not a bug.',
+};
+
+const money = (n: number) => `${Number(n || 0).toFixed(4)}`;
 const pct = (n: number) => `${(Number(n || 0) * 100).toFixed(1)}%`;
 
 export function DashboardScreen({ user }: { user: Principal }) {
@@ -105,21 +129,21 @@ export function DashboardScreen({ user }: { user: Principal }) {
         </div>
 
         <div className="panel">
-          <div className="ph">EVALUATION — GOLDEN SET ACCURACY
+          <div className="ph" title={EVAL_TIP.card}>EVALUATION — GOLDEN SET ACCURACY
             <span className="r">{last ? `LAST RUN ${(last.started_at || '').slice(0, 10)}` : 'NEVER RUN'}</span>
           </div>
           {last ? (
             <>
-              <div className="qrow"><span className="qn">TOP-1</span>
+              <div className="qrow help" title={EVAL_TIP.top1}><span className="qn">TOP-1</span>
                 <b style={{ color: last.accuracy >= 0.9 ? 'var(--teal)' : 'var(--red)' }}>
                   {pct(last.accuracy)}</b>&nbsp;correct clause cited first (target ≥ 90%)</div>
-              <div className="qrow"><span className="qn">CLAUSES</span>
+              <div className="qrow help" title={EVAL_TIP.clauses}><span className="qn">CLAUSES</span>
                 <b>{Number(last.avg_chunks || 0).toFixed(2)}</b>
                 &nbsp;average per answer (AC-03 target ≤ 5)</div>
-              <div className="qrow"><span className="qn">HALLUC.</span>
+              <div className="qrow help" title={EVAL_TIP.halluc}><span className="qn">HALLUC.</span>
                 <b style={{ color: last.fabricated ? 'var(--red)' : 'var(--teal)' }}>
                   {last.fabricated}</b>&nbsp;fabricated citations (target: 0)</div>
-              <div className="qrow"><span className="qn">VERDICT</span>
+              <div className="qrow help" title={EVAL_TIP.verdict}><span className="qn">VERDICT</span>
                 <b style={{ color: verdictOk ? 'var(--teal)' : 'var(--red)' }}>
                   {verdictOk ? 'GO' : 'NO-GO'}</b>
                 &nbsp;— the exam is the go/no-go, not opinions</div>

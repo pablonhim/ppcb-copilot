@@ -11,11 +11,13 @@ import { Api } from '../api';
 import type { AskResponse, Citation, Conversation, DocumentDetail, ReferenceDoc, OlderVersion, ScopeChips } from '../types';
 import { Login } from '../shell/Login';
 import { useSession } from '../shell/useSession';
+import { useSharedScope } from '../shell/scope';
 import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
 import { EMPTY, applyLang, onLangChange, readLang, translator } from '../shell/lang';
 import type { Catalogue } from '../types';
 import { FileViewer } from '../ui/FileViewer';
 import { Highlight } from '../ui/Highlight';
+import { ScopeWas } from '../ui/ScopeWas';
 import { ToastHost, toast } from '../ui/Toasts';
 import { AnswerBody } from './AnswerBody';
 
@@ -61,8 +63,10 @@ export function ChatApp() {
    * per user by /scope-chips, and an empty selection means "everything I may
    * see". It can only narrow, never widen, so no permission check rides on it. */
   const [chips, setChips] = useState<ScopeChips>({ departments: [], docTypes: [] });
-  const [deptIds, setDeptIds] = useState<number[]>([]);
-  const [docTypeIds, setDocTypeIds] = useState<number[]>([]);
+  /* Shared with the Ask screen rather than held here, so the same question
+   * cannot answer differently depending on which screen it was typed into. */
+  const scope = useSharedScope(s.user?.id ?? 0, chips);
+  const { deptIds, docTypeIds } = scope;
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [theme, setTheme] = useState(readTheme());
@@ -175,9 +179,7 @@ export function ChatApp() {
 
   const newChat = () => { setConvId(null); setTurns([]); setTitle('New chat'); taRef.current?.focus(); };
 
-  const flip = (list: number[], id: number) =>
-    (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  const clearScope = () => { setDeptIds([]); setDocTypeIds([]); };
+  const clearScope = scope.clear;
 
   if (!s.ready) return <div className="lg"><div className="lgbox"><div className="tg">LOADING…</div></div></div>;
   if (!s.user) return <Login variant="chat" message={s.expired} onSignedIn={() => void s.refresh()} />;
@@ -246,7 +248,7 @@ export function ChatApp() {
                   className={`scopepill dept${deptIds.includes(d.id) ? ' on' : ''}`}
                   data-d={d.id}
                   title={`${d.n} ${d.name} document${d.n === 1 ? '' : 's'} you may see. A department you cannot access never appears here.`}
-                  onClick={() => setDeptIds((l) => flip(l, d.id))}
+                  onClick={() => scope.flipDept(d.id)}
                 >
                   {d.name}
                 </button>
@@ -257,7 +259,7 @@ export function ChatApp() {
                   className={`scopepill type${docTypeIds.includes(t.id) ? ' on' : ''}`}
                   data-t={t.id}
                   title={`Document type — ${t.n} within your permitted set.`}
-                  onClick={() => setDocTypeIds((l) => flip(l, t.id))}
+                  onClick={() => scope.flipType(t.id)}
                 >
                   {t.name}
                 </button>
@@ -541,6 +543,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
             <b>NO RELEVANT CLAUSE FOUND</b>
             {r.answer} Nothing in the policies you can see answers this, so no answer was invented.
             Try different wording, or ask the owning department.
+            <ScopeWas scope={r.scope} />
           </div>
           {footer}
         </div></div>

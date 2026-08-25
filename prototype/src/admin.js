@@ -1,6 +1,6 @@
 /* ===========================================================================
  * ADMINISTRATION — users, role assignment, role permissions, departments,
- * branches.
+ * branches, document types.
  *
  * Everything here is guarded by ADMIN.USERS at the route, so this module's job
  * is the RULES, not the authorisation. The rules are the point: an
@@ -581,6 +581,128 @@ export function deleteBranch(id, actor) {
   return tx(() => {
     run('DELETE FROM branches WHERE id = ?', id);
     audit(actor, 'ADMIN', 'BRANCH_DELETED', b.code, { name: b.name, kind: b.kind });
+    return { id, deleted: true };
+  });
+}
+
+// ---------------------------------------------------------------- document types
+/* §8.4: a document type is not a label, it is BEHAVIOUR. It carries two things
+ * that outlive the row itself:
+ *
+ *   1. The PREFIX, which becomes the first segment of every doc_code the type
+ *      issues (POL-CMP-0001) and is permanent by BR-11.
+ *   2. FORCES APPROVAL, which overrides whatever the uploader ticked (BR-13).
+ *
+ * So the prefix is treated like the department code it sits next to: renaming it
+ * is allowed but warned about loudly, because it does NOT rewrite the codes
+ * already issued. Prefixes are unique bank-wide — nextDocCode() finds the next
+ * sequence by matching "<prefix>-<dept>-%", so two types sharing a prefix would
+ * share a number line and the doc_code would stop identifying the type.
+ */
+const docTypeRefs = (id) => ({
+  documents: one('SELECT COUNT(*) c FROM documents WHERE doc_type_id = ?', id).c,
+});
+
+export function listDocTypes() {
+  return all(`SELECT dt.*,
+                (SELECT COUNT(*) FROM documents d WHERE d.doc_type_id = dt.id) AS documents
+                FROM doc_types dt ORDER BY dt.code`);
+}
+
+export function createDocType(input, actor) {
+  const code = checkCode(input.code, { min: 2, max: 8, label: 'type code' });
+  const name = checkFullName(input.name);
+  // The prefix defaults to the code because that is how all five seeded types
+  // are shaped; the field stays separate so a bank with its own ISO scheme can
+  // diverge (open point Q9).
+  const prefix = checkCode(input.prefix ?? input.code, { min: 2, max: 8, label: 'code prefix' });
+  const forces = (input.forcesApproval ?? input.forces_approval) ? 1 : 0;
+
+  if (one('SELECT id FROM doc_types WHERE code = ?', code)) {
+    bad(`document type "${code}" already exists`, '§8.4', 409);
+  }
+  if (one('SELECT id FROM doc_types WHERE prefix = ?', prefix)) {
+    const owner = one('SELECT code FROM doc_types WHERE prefix = ?', prefix);
+    bad(`prefix "${prefix}" is already used by type ${owner.code} — a prefix must identify one type, `
+      + 'because it is the first segment of every doc_code that type issues (BR-11)', 'BR-11', 409);
+  }
+  return tx(() => {
+    const info = run('INSERT INTO doc_types (code, name, prefix, forces_approval) VALUES (?,?,?,?)',
+      code, name, prefix, forces);
+    audit(actor, 'ADMIN', 'DOC_TYPE_CREATED', code,
+      { name, prefix, forcesApproval: !!forces });
+    return { id: Number(info.lastInsertRowid), code, name, prefix, forces_approval: forces };
+  });
+}
+
+export function updateDocType(id, input, actor) {
+  const t = one('SELECT * FROM doc_types WHERE id = ?', id) || bad('document type not found', '§8.4', 404);
+  const issued = docTypeRefs(id).documents;
+  const patch = {};
+  const warnings = [];
+
+  if (input.name !== undefined) patch.name = checkFullName(input.name);
+
+  if (input.code !== undefined) {
+    patch.code = checkCode(input.code, { min: 2, max: 8, label: 'type code' });
+    if (one('SELECT id FROM doc_types WHERE code = ? AND id <> ?', patch.code, id)) {
+      bad(`document type "${patch.code}" already exists`, '§8.4', 409);
+    }
+  }
+
+  if (input.prefix !== undefined) {
+    patch.prefix = checkCode(input.prefix, { min: 2, max: 8, label: 'code prefix' });
+    if (one('SELECT id FROM doc_types WHERE prefix = ? AND id <> ?', patch.prefix, id)) {
+      const owner = one('SELECT code FROM doc_types WHERE prefix = ? AND id <> ?', patch.prefix, id);
+      bad(`prefix "${patch.prefix}" is already used by type ${owner.code}`, 'BR-11', 409);
+    }
+    // Same consequence as renaming a department code, and for the same reason:
+    // the codes already issued keep the old prefix forever, so the type ends up
+    // with two number lines. Say it rather than let it be discovered later.
+    if (issued && patch.prefix !== t.prefix) {
+      warnings.push(`${issued} existing document code(s) keep the old prefix ${t.prefix} — `
+        + `doc_code is permanent (BR-11). New documents will be numbered ${patch.prefix}-…-0001 onwards`);
+    }
+  }
+
+  if ((input.forcesApproval ?? input.forces_approval) !== undefined) {
+    const next = (input.forcesApproval ?? input.forces_approval) ? 1 : 0;
+    if (next !== t.forces_approval) {
+      patch.forces_approval = next;
+      // Per the spec's own note on this setting: flipping it affects FUTURE
+      // revisions only. Live documents are untouched — this is not a way to
+      // retroactively send published policy back through the gate.
+      const live = one(`SELECT COUNT(*) c FROM documents d JOIN revisions rv ON rv.document_id = d.id
+                         WHERE d.doc_type_id = ? AND rv.status = 'ACTIVE'`, id).c;
+      if (live) {
+        warnings.push(`${live} live revision(s) are untouched — this applies to revisions submitted `
+          + 'from now on (BR-13)');
+      }
+    }
+  }
+
+  const warning = warnings.join(' · ') || null;
+  if (!Object.keys(patch).length) bad('nothing to update', '§8.4');
+
+  return tx(() => {
+    const sets = Object.keys(patch).map((k) => `${k} = ?`).join(', ');
+    run(`UPDATE doc_types SET ${sets} WHERE id = ?`, ...Object.values(patch), id);
+    audit(actor, 'ADMIN', 'DOC_TYPE_UPDATED', t.code,
+      { before: pick(t, Object.keys(patch)), after: patch, warning });
+    return { id, ...patch, warning };
+  });
+}
+
+export function deleteDocType(id, actor) {
+  const t = one('SELECT * FROM doc_types WHERE id = ?', id) || bad('document type not found', '§8.4', 404);
+  const refs = docTypeRefs(id);
+  if (refs.documents) {
+    bad(`${t.name} still classifies ${refs.documents} document(s) — a type cannot be removed while any `
+      + 'doc_code carries its prefix, because those codes are permanent (BR-11)', 'BR-11', 409);
+  }
+  return tx(() => {
+    run('DELETE FROM doc_types WHERE id = ?', id);
+    audit(actor, 'ADMIN', 'DOC_TYPE_DELETED', t.code, { name: t.name, prefix: t.prefix });
     return { id, deleted: true };
   });
 }

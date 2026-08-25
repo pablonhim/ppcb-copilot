@@ -34,6 +34,42 @@ function scopeKeyOf(scope = {}) {
   if (!d && !t && !f) return '';   // unnarrowed — the common case
   return JSON.stringify({ d, t, f });
 }
+/**
+ * The scope a question was asked under, resolved to names. Returns null when
+ * nothing was narrowed.
+ *
+ * The ids in qa_logs.scope_json mean nothing to a reader, and a refusal that
+ * cannot name the filter that produced it is actively misleading: asked with
+ * only Compliance selected, "visa" refuses, while the same question with no
+ * scope cites an all-staff Card Business guideline. Both answers are correct;
+ * the screen said "NO RELEVANT CLAUSE FOUND" without ever saying it had been
+ * looking in one department. Reopening it from history made that worse, because
+ * the chip bar still showed whatever is selected NOW.
+ */
+export function scopeSummary(scope) {
+  let s = scope;
+  if (typeof s === 'string') { try { s = JSON.parse(s || '{}'); } catch { s = {}; } }
+  s = s || {};
+  const ids = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isFinite(n)) : []);
+  const deptIds = ids(s.deptIds);
+  const typeIds = ids(s.docTypeIds);
+  const effectiveFrom = s.effectiveFrom || null;
+  if (!deptIds.length && !typeIds.length && !effectiveFrom) return null;
+
+  const names = (table, list) => (list.length
+    ? all(`SELECT name FROM ${table} WHERE id IN (${list.map(() => '?').join(',')}) ORDER BY name`, ...list)
+      .map((r) => r.name)
+    : []);
+  const deptNames = names('departments', deptIds);
+  const typeNames = names('doc_types', typeIds);
+
+  const parts = [];
+  if (deptNames.length) parts.push(deptNames.join(', '));
+  if (typeNames.length) parts.push(typeNames.join(', '));
+  if (effectiveFrom) parts.push(`effective from ${effectiveFrom}`);
+  return { deptNames, typeNames, effectiveFrom, label: parts.join(' · ') };
+}
+
 import { generateAnswer, priceOf, providerName } from './llm.js';
 import { audit } from './audit.js';
 
@@ -322,16 +358,27 @@ export async function ask(principal, question, {
   // a restricted document exists, and we do not call the model at all.
   if (!clauses.length) {
     const latencyMs = Date.now() - t0;
-    const answer = olderVersions.length && !includeOld
-      ? `${REFUSAL_TEXT} An older, superseded version of a related document exists — enable "Include old versions" to see it.`
-      : REFUSAL_TEXT;
+    const scoped = scopeSummary(scope);
+    const answer = [
+      REFUSAL_TEXT,
+      olderVersions.length && !includeOld
+        ? 'An older, superseded version of a related document exists — enable "Include old versions" to see it.'
+        : null,
+      // Without this the screen says the policy does not exist when what really
+      // happened is that the search was pointed at one department.
+      scoped
+        ? `The search was narrowed to ${scoped.label} — clear the scope filter to search`
+          + ' everything you are permitted to see.'
+        : null,
+    ].filter(Boolean).join(' ');
     const qaLogId = logQa(principal, {
       question: message, conversationId: convId, answer, citations: [], tokensIn: 0, tokensOut: 0, cost: 0,
       cacheHit: false, refused: true, includeOld, scope, latencyMs, trace, provider: providerName(),
     });
     return { qaLogId, conversationId: convId, followUp, answer, citations: [],
       olderVersions: olderVersions.map(citationOf), references: [], related: [],
-      refused: true, cacheHit: false, cost: 0, tokensIn: 0, tokensOut: 0, latencyMs, trace };
+      refused: true, cacheHit: false, cost: 0, tokensIn: 0, tokensOut: 0, latencyMs, trace,
+      scope: scoped };
   }
 
   // ---- generation ---------------------------------------------------------
@@ -469,6 +516,7 @@ export function reopen(principal, qaLogId) {
     latencyMs: row.latency_ms, provider: row.provider,
     trace: JSON.parse(row.trace_json || '{}'),
     revisedSince: stale,
+    scope: scopeSummary(row.scope_json),
     banner: stale.length
       ? `Policy revised since this answer (${stale.map((s) => `${s.docCode} Rev ${s.citedRevision} → ${s.currentRevision ?? 'retired'}`).join('; ')}) — re-ask for the current rule.`
       : null,

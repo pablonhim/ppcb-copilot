@@ -13,13 +13,23 @@
  *    index and the signatures already collected, while REJECT (04) discards
  *    the staging.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Api, ApiError } from '../../api';
 import type { ApprovalStep, Principal } from '../../types';
 import { can } from '../../shell/useSession';
 import { toast } from '../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import type { Nav } from '../AdminApp';
+
+/** A server-side search still has to feel like typing, so the value settles first. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
 
 export function ApprovalsScreen({ user, nav, revisionId, onPendingChange }: {
   user: Principal;
@@ -33,88 +43,176 @@ export function ApprovalsScreen({ user, nav, revisionId, onPendingChange }: {
 }
 
 /* ------------------------------------------------------------------- queue */
+/**
+ * The filter bar is deliberately the Document Library's, plus the one control
+ * the library has no use for: a status. PENDING and APPROVED / REJECTED are the
+ * same column on the same table — the page draws them as two sections, so the
+ * status decides which sections exist rather than filtering within one.
+ *
+ * Every part of the filter goes to the SERVER. The library can search text in
+ * the browser because it holds every row it is permitted to see; the approval
+ * history is capped at 100 rows, so a filter applied to the fetched page would
+ * search only the newest hundred and would answer "nothing in March" out of a
+ * list that stopped at April.
+ */
 function QueueView({ user, nav, onPendingChange }: {
   user: Principal; nav: Nav; onPendingChange: (n: number) => void;
 }) {
-  const q = useAsync(async () => {
-    const [rows, history] = await Promise.all([
-      Api.approvals(),
-      can(user, 'APPROVAL.HISTORY.VIEW') ? Api.approvalHistory().catch(() => []) : Promise.resolve([]),
-    ]);
-    onPendingChange(rows.length);
-    return { rows, history };
-  }, [user]);
+  const [key, setKey] = useState('');
+  const [status, setStatus] = useState('ALL');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  // Typing is not a request per keystroke, but the search still has to be the
+  // server's — so the value is debounced rather than moved into the browser.
+  const q = useDebounced(key, 250);
 
-  if (q.error) return <ErrorBox error={q.error} />;
-  if (!q.data) return <Loading what="approval queue" />;
-  const { rows, history } = q.data;
+  const filters = useAsync(() => Api.approvalFilters().catch(
+    () => ({ statuses: [{ key: 'ALL', label: 'ALL' }] })), []);
+
+  const wantPending = status === 'ALL' || status === 'PENDING';
+  const wantHistory = status !== 'PENDING' && can(user, 'APPROVAL.HISTORY.VIEW');
+  const filtered = !!(q || from || to || status !== 'ALL');
+
+  const data = useAsync(async () => {
+    const [rows, history] = await Promise.all([
+      wantPending ? Api.approvals({ q, from, to }) : Promise.resolve([]),
+      wantHistory ? Api.approvalHistory({ q, status, from, to }).catch(() => []) : Promise.resolve([]),
+    ]);
+    /* The sidebar badge counts what is REALLY pending. Reporting the filtered
+     * length would make narrowing the page look like clearing the queue. */
+    if (!filtered) onPendingChange(rows.length);
+    return { rows, history };
+  }, [user, q, status, from, to, wantPending, wantHistory, filtered]);
+
+  if (data.error) return <ErrorBox error={data.error} />;
+  if (!data.data) return <Loading what="approval queue" />;
+  const { rows, history } = data.data;
   const canDecide = can(user, 'APPROVAL.DECIDE');
+  const statuses = filters.data?.statuses ?? [{ key: 'ALL', label: 'ALL' }];
+  const clear = () => { setKey(''); setStatus('ALL'); setFrom(''); setTo(''); };
 
   return (
     <div className="accwrap" style={{ maxWidth: 900 }}>
-      <p className="sectionlbl">
-        {canDecide
-          ? `PENDING APPROVAL (${rows.length})`
-          : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}
-      </p>
-
-      {rows.length ? rows.map((r) => (
-        <div key={r.revision_id} className="rule">
-          <div className="rh"><div style={{ flex: 1 }}>
-            <div className="rt">
-              {r.title} — Rev {r.revision}
-              <span className="mono" style={{ fontSize: 10, fontWeight: 400, color: 'var(--ink-mute)' }}>
-                {' '}{r.doc_code} · submitted by {r.uploader ?? '—'} · {(r.created_at || '').slice(0, 10)} ·
-                {' '}effective {r.effective_date ?? 'immediately'} · index {r.job_state ?? '—'}
-              </span>
-            </div>
-            <div className="rd">Change summary: {r.change_summary ?? '(none provided)'}</div>
-            <div className="rd" style={{ marginTop: 4 }}>
-              Routed to: <b>{r.routing || 'all approvers in the department'}</b>
-            </div>
-          </div></div>
-          <div className="rb">
-            {r.canDecide ? (
-              <>
-                <button className="btn gold" data-rev={r.revision_id}
-                  onClick={() => nav.openApproval(r.revision_id)}>
-                  Open clause diff &amp; decide
-                </button>
-                <span className="mono" style={{ fontSize: 9, color: 'var(--ink-mute)', marginLeft: 12 }}>
-                  FOUR-EYES: UPLOADER CANNOT SELF-APPROVE
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="stat fail">BLOCKED</span>
-                <span className="mono" style={{ fontSize: 9, color: 'var(--ink-mute)', marginLeft: 10 }}>
-                  {(r.blockedReason ?? 'no decision right').toUpperCase()}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      )) : <div className="empty">Nothing pending.</div>}
-
-      <div className="acclog">
-        <p className="sectionlbl">APPROVAL HISTORY</p>
-        {history.length ? history.map((h) => (
-          <div key={h.id} className="qrow">
-            <span className="qn">{(h.decided_at ?? '').slice(5, 10)}</span>
-            <span className="grow">
-              {h.doc_code} {h.title} Rev {h.revision} —{' '}
-              <b>{h.status === 'APPROVED' ? 'Approved' : 'Rejected'}</b> by {h.decided_by_name ?? '—'}
-              {h.comment ? ` — “${h.comment}”` : ''}
-            </span>
-            <span className="accpill" style={{
-              marginLeft: 'auto',
-              ...(h.status === 'APPROVED'
-                ? { background: 'var(--teal-soft)', color: 'var(--teal)' }
-                : { background: 'var(--red-soft)', color: 'var(--red)' }),
-            }}>{h.status}</span>
-          </div>
-        )) : <div className="empty">No decisions yet.</div>}
+      <div className="toolrow">
+        <div className="search">🔍 <input id="as" value={key}
+          placeholder="Search by document, code, person or change summary…"
+          onChange={(e) => setKey(e.target.value)} /></div>
+        {/* SUBMITTED, not decided: it is the one date every row has, and a range
+            whose meaning changed depending on whether a row happened to be
+            decided would be a filter that misreports what it searched. */}
+        <span className="daterange">
+          <span className="lbl">SUBMITTED</span>
+          <input type="date" aria-label="Submitted from" value={from} max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)} />
+          <span className="sep">→</span>
+          <input type="date" aria-label="Submitted to" value={to} min={from || undefined}
+            onChange={(e) => setTo(e.target.value)} />
+          {from || to ? (
+            <button className="clr" title="Clear the date range"
+              onClick={() => { setFrom(''); setTo(''); }}>✕</button>
+          ) : null}
+        </span>
       </div>
+
+      <div className="toolrow">
+        <span className="scopebar" style={{ margin: 0 }}><span className="lbl">STATUS</span></span>
+        {statuses.map((st) => (
+          <span
+            key={st.key}
+            className={`chip${status === st.key ? ' sel' : ''}`}
+            data-status={st.key}
+            role="button" tabIndex={0}
+            onClick={() => setStatus(st.key)}
+            onKeyDown={(e) => { if (e.key === 'Enter') setStatus(st.key); }}
+          >{st.label}</span>
+        ))}
+        {filtered ? (
+          <>
+            <div style={{ flex: 1 }} />
+            <button className="btn ghost" style={{ padding: '5px 11px', fontSize: '11.5px' }}
+              onClick={clear}>Clear filters</button>
+          </>
+        ) : null}
+      </div>
+
+      {wantPending ? (
+        <>
+          <p className="sectionlbl">
+            {canDecide
+              ? `PENDING APPROVAL (${rows.length})`
+              : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}
+            {filtered ? ' · FILTERED' : ''}
+          </p>
+
+          {rows.length ? rows.map((r) => (
+            <div key={r.revision_id} className="rule">
+              <div className="rh"><div style={{ flex: 1 }}>
+                <div className="rt">
+                  {r.title} — Rev {r.revision}
+                  <span className="mono" style={{ fontSize: 10, fontWeight: 400, color: 'var(--ink-mute)' }}>
+                    {' '}{r.doc_code} · submitted by {r.uploader ?? '—'} · {(r.created_at || '').slice(0, 10)} ·
+                    {' '}effective {r.effective_date ?? 'immediately'} · index {r.job_state ?? '—'}
+                  </span>
+                </div>
+                <div className="rd">Change summary: {r.change_summary ?? '(none provided)'}</div>
+                <div className="rd" style={{ marginTop: 4 }}>
+                  Routed to: <b>{r.routing || 'all approvers in the department'}</b>
+                </div>
+              </div></div>
+              <div className="rb">
+                {r.canDecide ? (
+                  <>
+                    <button className="btn gold" data-rev={r.revision_id}
+                      onClick={() => nav.openApproval(r.revision_id)}>
+                      Open clause diff &amp; decide
+                    </button>
+                    <span className="mono" style={{ fontSize: 9, color: 'var(--ink-mute)', marginLeft: 12 }}>
+                      FOUR-EYES: UPLOADER CANNOT SELF-APPROVE
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="stat fail">BLOCKED</span>
+                    <span className="mono" style={{ fontSize: 9, color: 'var(--ink-mute)', marginLeft: 10 }}>
+                      {(r.blockedReason ?? 'no decision right').toUpperCase()}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )) : (
+            <div className="empty">{filtered
+              ? 'Nothing pending matches this filter.'
+              : 'Nothing pending.'}</div>
+          )}
+        </>
+      ) : null}
+
+      {wantHistory ? (
+        <div className="acclog">
+          <p className="sectionlbl">APPROVAL HISTORY{filtered ? ' · FILTERED' : ''}</p>
+          {history.length ? history.map((h) => (
+            <div key={h.id} className="qrow">
+              <span className="qn">{(h.decided_at ?? '').slice(5, 10)}</span>
+              <span className="grow">
+                {h.doc_code} {h.title} Rev {h.revision} —{' '}
+                <b>{h.status === 'APPROVED' ? 'Approved' : 'Rejected'}</b> by {h.decided_by_name ?? '—'}
+                {h.comment ? ` — “${h.comment}”` : ''}
+              </span>
+              <span className="accpill" style={{
+                marginLeft: 'auto',
+                ...(h.status === 'APPROVED'
+                  ? { background: 'var(--teal-soft)', color: 'var(--teal)' }
+                  : { background: 'var(--red-soft)', color: 'var(--red)' }),
+              }}>{h.status}</span>
+            </div>
+          )) : (
+            <div className="empty">{filtered
+              ? 'No decision matches this filter.'
+              : 'No decisions yet.'}</div>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

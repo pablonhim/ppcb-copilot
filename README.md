@@ -51,6 +51,7 @@ different library and different answers; that is the demonstration.
 | **`PPCBank_Document_Format_Analysis.md`** | The two real documents PPCBank supplied, analysed: twelve gaps between the spec and the bank’s actual format, what was changed in response, and six new open questions (Q13–Q18). |
 | **`Cost_Saving_and_Data_Security_Methodology.md`** | Why cost stays bounded as the corpus grows, and how bank data stays inside the bank. |
 | **`Infrastructure_Sizing_Estimate.md`** | On-premise sizing, 1,000 → 10,000 documents, with the demand arithmetic shown rather than asserted. |
+| **`Golden_Set_Evaluation_Explained.md`** | The mystery-shopper exam (§8.5) explained: what TOP-1, CLAUSES, HALLUC. and VERDICT each measure, exactly how they are computed, and what to do when one goes the wrong way. |
 | **`Project_Story_and_Versioning_Best_Practice.md`** | How the design was reached, the decisions taken (D1–D16), and document-versioning practice. |
 | **`policy_search_system_mockup.html`** | The approved UI mockup. **The prototype follows it** — its stylesheet is the prototype's base stylesheet. |
 | **`Policy_Search_System_Proposal.pptx`** | The proposal deck. |

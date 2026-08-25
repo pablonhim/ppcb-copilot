@@ -611,6 +611,104 @@ section('§9.0 administration — validation, lockout guards, referential integr
     !stored.includes('Passw0rd9') && stored.includes(':'));
 }
 
+section('§8.4 — a document type is behaviour: the prefix and the forced gate are editable');
+{
+  const A = await import('../src/admin.js');
+  const typeBy = (code) => one('SELECT * FROM doc_types WHERE code = ?', code);
+
+  /* The pane was read-only for its whole life: five types existed because
+   * seed.js inserted them, and nothing in the API could add a sixth. The
+   * settings screen offered the forced gate as a *setting* while there was no
+   * way to set it. */
+  const made = A.createDocType(
+    { code: 'FRM', name: 'Form', prefix: 'FRM', forcesApproval: false }, admin);
+  ok('a Super Admin can add a document type', !!made.id);
+  eq('and it is stored with its prefix', typeBy('FRM').prefix, 'FRM');
+  eq('with the gate left to the uploader', typeBy('FRM').forces_approval, 0);
+
+  await throws('a duplicate type code is refused',
+    () => A.createDocType({ code: 'POL', name: 'Second Policy', prefix: 'PO2' }, admin),
+    'already exists');
+
+  /* nextDocCode() finds the next sequence by matching "<prefix>-<dept>-%", so
+   * two types sharing a prefix would share one number line and the doc_code
+   * would stop identifying the type it belongs to. */
+  await throws('and so is a prefix another type already owns',
+    () => A.createDocType({ code: 'FRM2', name: 'Other Form', prefix: 'POL' }, admin),
+    'already used by type POL');
+
+  // The prefix is not decoration: it becomes the code of every document filed.
+  const cmp = one("SELECT id FROM departments WHERE code = 'CMP'").id;
+  const firstForm = lifecycle.createDocument(
+    { title: 'Account opening form', deptId: cmp, docTypeId: made.id }, admin);
+  eq('a document of the new type is numbered from its prefix', firstForm.docCode, 'FRM-CMP-0001');
+
+  /* Renaming a prefix is allowed — a bank may adopt its own ISO scheme (open
+   * point Q9) — but it does NOT rewrite the codes already issued, because
+   * doc_code is permanent (BR-11). Warning rather than refusing matches the
+   * department-code rename directly above, and the warning is what makes it
+   * honest instead of surprising. */
+  const renamed = A.updateDocType(made.id, { prefix: 'FRX' }, admin);
+  ok('renaming a used prefix warns rather than silently succeeding',
+    /keep the old prefix FRM/.test(renamed.warning || ''), renamed.warning);
+  eq('the code already issued is untouched',
+    one('SELECT doc_code FROM documents WHERE id = ?', firstForm.id).doc_code, 'FRM-CMP-0001');
+  eq('and the next document starts a fresh line under the new prefix',
+    lifecycle.createDocument({ title: 'Closure form', deptId: cmp, docTypeId: made.id }, admin).docCode,
+    'FRX-CMP-0001');
+
+  await throws('a prefix cannot be moved onto one another type holds',
+    () => A.updateDocType(made.id, { prefix: 'GDL' }, admin), 'already used by type GDL');
+  await throws('and an edit that changes nothing is refused rather than audited',
+    () => A.updateDocType(made.id, {}, admin), 'nothing to update');
+
+  /* The gate is the other half of "a type is behaviour". Turning it ON says how
+   * many live revisions stay untouched — it is not a way to send published
+   * policy back through approval. */
+  const gdl = typeBy('GDL');
+  const liveGdl = one(
+    `SELECT COUNT(*) c FROM documents d JOIN revisions rv ON rv.document_id = d.id
+      WHERE d.doc_type_id = ? AND rv.status = 'ACTIVE'`, gdl.id).c;
+  const flipped = A.updateDocType(gdl.id, { forcesApproval: true }, admin);
+  ok('turning the gate on says how many live revisions stay untouched',
+    new RegExp(`${liveGdl} live revision`).test(flipped.warning || ''), flipped.warning);
+  eq('and they really are untouched',
+    one(`SELECT COUNT(*) c FROM documents d JOIN revisions rv ON rv.document_id = d.id
+          WHERE d.doc_type_id = ? AND rv.status = 'ACTIVE'`, gdl.id).c, liveGdl);
+  A.updateDocType(gdl.id, { forcesApproval: false }, admin);
+
+  // BR-13: what the flag actually DOES — the type overrides the uploader on the
+  // next revision, even though this uploader explicitly asked for no approval.
+  A.updateDocType(made.id, { forcesApproval: true }, admin);
+  const gated = lifecycle.createRevision({
+    documentId: firstForm.id,
+    filePath: path.join(config.samplesDir, 'POL-CMP-0001_AML-CFT-Policy_v1.0.md'),
+    changeSummary: 'proves a flipped gate applies to the next revision',
+    approvalRequired: false,
+  }, admin);
+  eq('a type that forces approval overrides the uploader (BR-13)',
+    one('SELECT status FROM revisions WHERE id = ?', gated.revisionId).status, 'PENDING_APPROVAL');
+
+  // Referential integrity, the same rule as departments: nothing a permanent
+  // doc_code points at may be deleted (BR-11 / BR-05).
+  await throws('a type still classifying documents cannot be deleted',
+    () => A.deleteDocType(made.id, admin), 'cannot be removed');
+  const spare = A.createDocType({ code: 'TMP', name: 'Typo', prefix: 'TMP' }, admin);
+  eq('but an unused one can, so a mistyped type is not stuck there forever',
+    A.deleteDocType(spare.id, admin).deleted, true);
+  eq('and it really is gone', typeBy('TMP'), undefined);
+
+  // BR-05: every one of those changes is answerable later.
+  const acts = all(`SELECT action FROM audit_log WHERE action LIKE 'DOC_TYPE_%' ORDER BY id`);
+  ok('creating, updating and deleting a type are all audited',
+    ['DOC_TYPE_CREATED', 'DOC_TYPE_UPDATED', 'DOC_TYPE_DELETED'].every((a) => acts.some((r) => r.action === a)),
+    acts.map((r) => r.action).join(','));
+  const updDetail = JSON.parse(one(
+    `SELECT detail_json FROM audit_log WHERE action = 'DOC_TYPE_UPDATED' ORDER BY id LIMIT 1`).detail_json);
+  ok('and an update records the value before and after it',
+    !!(updDetail.before && updDetail.after), JSON.stringify(updDetail));
+}
+
 section("Upload limits match PPCBank's own CBS rules");
 {
   const big = Buffer.alloc(51 * 1024 * 1024, 0x41).toString('base64');
@@ -874,6 +972,142 @@ section('§8.3 scope chips — narrowing is real, and the cache keys on it');
   ok('chips picked in a different order are the same cache key',
     flipped.cacheHit || flipped.refused,
     `cacheHit=${flipped.cacheHit}, refused=${flipped.refused}`);
+}
+
+section('A refusal names the scope that caused it, and a replay keeps it');
+{
+  /* The bug this pins. Thida is FX Business. Asked with only Compliance
+   * selected, "visa" refuses; asked with no scope, the same question cites an
+   * ALL_STAFF Card Business guideline. Both are correct — but the screen said
+   * "NO RELEVANT CLAUSE FOUND" without ever saying it had been looking in one
+   * department, and reopening it from history made that worse, because the chip
+   * bar still showed whatever is selected NOW. */
+  const deptId = (code) => one('SELECT id FROM departments WHERE code = ?', code).id;
+  const typeId = (code) => one('SELECT id FROM doc_types WHERE code = ?', code).id;
+
+  const scoped = await answerSvc.ask(thida, 'visa', {
+    scope: { deptIds: [deptId('CMP')] }, bypassCache: true });
+  eq('scoped to a department that owns nothing on the subject, it refuses', scoped.refused, true);
+  ok('and the refusal NAMES the department it searched',
+    /narrowed to Compliance/.test(scoped.answer), scoped.answer);
+  eq('with the scope carried structurally too, for the screen to badge',
+    scoped.scope?.label, 'Compliance');
+
+  const open = await answerSvc.ask(thida, 'visa', { bypassCache: true });
+  eq('the same question with no scope answers instead', open.refused, false);
+  ok('citing an all-staff document from another department',
+    open.citations.length > 0 && open.citations[0].docCode.startsWith('GDL-CRD'),
+    open.citations.map((c) => c.docCode).join(','));
+  eq('and reports no scope, because none was applied', open.scope ?? null, null);
+
+  /* The other half: a refusal with nothing narrowed must not invent a filter to
+   * blame, or "clear the scope filter" becomes advice about a filter that is
+   * already clear. */
+  /* Asked with no scope at all, using the question this suite already relies on
+   * refusing — a gibberish string is not a reliable refusal, because the
+   * concept-token embedder can still land on something. */
+  const bare = await answerSvc.ask(sokha, 'What is the approved valuation range for Project Meridian?',
+    { bypassCache: true });
+  eq('an unscoped question with no permitted match still refuses', bare.refused, true);
+  ok('but says nothing about a scope', !/narrowed to/.test(bare.answer), bare.answer);
+  eq('and carries none', bare.scope ?? null, null);
+
+  // The actual defect: reopening the refusal lost the scope entirely.
+  const replay = answerSvc.reopen(thida, scoped.qaLogId);
+  eq('a reopened refusal still knows what it searched', replay.scope?.label, 'Compliance');
+  eq('and a reopened unscoped answer still reports none',
+    answerSvc.reopen(thida, open.qaLogId).scope ?? null, null);
+
+  // Two filters at once have to read as one sentence, not as ids.
+  const both = await answerSvc.ask(thida, 'zzqqxx no such subject anywhere', {
+    scope: { deptIds: [deptId('CMP'), deptId('CRD')], docTypeIds: [typeId('GDL')] }, bypassCache: true });
+  eq('departments are listed by name, then the types',
+    both.scope.label, 'Card Business, Compliance · Guideline');
+  ok('and the sentence carries the same thing the badge does',
+    both.answer.includes(both.scope.label), both.answer);
+
+  /* The header badge, same screen. It read "0 DOCS INDEXED" over a fully
+   * indexed corpus for every role but two: it counted from /dashboard, which
+   * needs DASH.VIEW, and the 403 was swallowed into the initial zero. It counts
+   * from the library now — so what has to hold is that an Approval Manager
+   * really cannot reach the dashboard, and really can reach the library. */
+  eq('an Approval Manager holds no DASH.VIEW, which is why the badge cannot use it',
+    thida.perms.includes('DASH.VIEW'), false);
+  const visible = libraryRows(thida, {});
+  ok('but the library they can read reports a real indexed count',
+    visible.filter((r) => r.indexStatus?.badge === 'INDEXED').length > 0,
+    `${visible.length} visible rows`);
+}
+
+section('The scope filter is ONE setting, shared by Ask and chat');
+{
+  /* Ask and chat are separate documents, so each held its own scope in its own
+   * state. Narrowing Ask to Compliance and asking the same question in chat
+   * answered differently — correctly, since they were searching different sets,
+   * but nothing said so, and the same question answering differently depending
+   * on which screen it was typed into is not defensible for a policy system.
+   *
+   * The store is duplicated as a plain-JS copy in each dependency-free client
+   * and as web/src/shell/scope.ts, the way readTheme already is. What this
+   * asserts is the CONTRACT they all implement, read out of the real source so
+   * a divergent copy fails here rather than in a browser. */
+  const store = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const chatStore = fs.readFileSync(new URL('../public/chat.js', import.meta.url), 'utf8');
+  const reactStore = fs.readFileSync(new URL('../web/src/shell/scope.ts', import.meta.url), 'utf8');
+
+  for (const [name, src] of [['admin client', store], ['chat client', chatStore], ['React', reactStore]]) {
+    ok(`${name} keys the shared scope on 'ps-scope'`, /['"]ps-scope['"]/.test(src));
+    ok(`${name} stamps the stored scope with the user`, /Number\(v\.u\)\s*!==/.test(src));
+    ok(`${name} intersects a restore with the chips actually offered`,
+      /deptIds:\s*s\.deptIds\.filter/.test(src));
+    ok(`${name} converges when the other tab changes it`, /['"]storage['"]/.test(src));
+  }
+
+  /* Behaviour of the shared copy, exercised against a fake localStorage rather
+   * than trusted by reading it. Both plain clients carry the same four
+   * functions, so evaluating one proves the shape both rely on. */
+  const src = store.slice(store.indexOf("const SCOPE_KEY = 'ps-scope';"), store.indexOf('/* ============================== ASK'));
+  const mem = new Map();
+  const sandbox = {
+    localStorage: {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+      removeItem: (k) => mem.delete(k),
+    },
+    window: { addEventListener() { /* the listener is asserted textually above */ } },
+    S: { me: null, chips: null, screen: null },
+    drawAsk() {},
+  };
+  const make = new Function('localStorage', 'window', 'S', 'drawAsk',
+    `${src}\n return { readScope, writeScope, SCOPE_KEY };`);
+  const { readScope, writeScope } = make(sandbox.localStorage, sandbox.window, sandbox.S, sandbox.drawAsk);
+
+  const chips = { departments: [{ id: 1 }, { id: 2 }], docTypes: [{ id: 7 }] };
+  const empty = { deptIds: [], docTypeIds: [] };
+
+  eq('nothing stored means nothing narrowed', JSON.stringify(readScope(8, chips)), JSON.stringify(empty));
+
+  writeScope(8, { deptIds: [1], docTypeIds: [7] });
+  eq('what one screen saves, the other restores',
+    JSON.stringify(readScope(8, chips)), JSON.stringify({ deptIds: [1], docTypeIds: [7] }));
+
+  /* The guard that matters most in this demo: personas are signed in one after
+   * another in the same browser, and localStorage is per BROWSER. Thida's
+   * Compliance filter must not silently follow Sokha into their next question. */
+  eq('another user does not inherit it', JSON.stringify(readScope(9, chips)), JSON.stringify(empty));
+
+  /* And an id the server no longer offers this user must not narrow the search
+   * to nothing with no chip lit to explain it. */
+  eq('an id no longer offered is dropped on restore',
+    JSON.stringify(readScope(8, { departments: [{ id: 2 }], docTypes: [] })), JSON.stringify(empty));
+
+  writeScope(8, empty);
+  eq('clearing the scope removes the key rather than storing an empty one',
+    mem.has('ps-scope'), false);
+
+  mem.set('ps-scope', 'not json at all');
+  eq('a corrupted value reads as no scope instead of throwing',
+    JSON.stringify(readScope(8, chips)), JSON.stringify(empty));
 }
 
 section('§9.0 — the seeded role keys match the code, and refusals read as English');
@@ -1561,6 +1795,16 @@ section('HTTP layer — the API is the security boundary, not the menu');
   const evalTry = await call('/api/eval/run', { method: 'POST', body: {} }, sid);
   eq('Staff cannot trigger an evaluation run', evalTry.status, 403);
 
+  /* Document types are settings, and settings are ADMIN.USERS — Super Admin
+   * only. Nobody below that may invent the type that decides whether their own
+   * uploads need approving. */
+  const typePost = await call('/api/admin/doctypes',
+    { method: 'POST', body: { code: 'HAX', name: 'Ungated', prefix: 'HAX' } }, sid);
+  eq('Staff calling the document-type API directly gets 403', typePost.status, 403);
+  eq('and the refusal names the key it wanted', typePost.body.permissionKey, 'ADMIN.USERS');
+  eq('no type was created by the attempt',
+    one('SELECT COUNT(*) c FROM doc_types WHERE code = ?', 'HAX').c, 0);
+
   const maDoc = docBy('POL-CRE-0001');
   const restricted = await call(`/api/documents/${maDoc.id}`, {}, sid);
   eq('a restricted document returns 404, revealing nothing', restricted.status, 404);
@@ -1707,6 +1951,82 @@ section('HTTP layer — the API is the security boundary, not the menu');
     { method: 'POST', body: { samplePath: 'POL-CMP-0001_AML-CFT-Policy_v1.0.md', changeSummary: 'x' } }, dsid);
   eq('a Doc Manager cannot revise another department document', crossDept.status, 403);
 
+  /* And a Doc Manager — who uploads documents all day — still cannot add the
+   * type that decides whether their own uploads need approving at all. */
+  const dmType = await call('/api/admin/doctypes',
+    { method: 'POST', body: { code: 'HAX2', name: 'Ungated', prefix: 'HAX2' } }, dsid);
+  eq('a Doc Manager cannot add a document type either', dmType.status, 403);
+  const dmEdit = await call(`/api/admin/doctypes/${one("SELECT id FROM doc_types WHERE code = 'POL'").id}`,
+    { method: 'PUT', body: { forcesApproval: false } }, dsid);
+  eq('nor turn the approval gate off on an existing one', dmEdit.status, 403);
+  eq('and the gate really is still on',
+    one("SELECT forces_approval f FROM doc_types WHERE code = 'POL'").f, 1);
+
+
+  /* ---- approval filters, shaped like the Document Library's ---------------
+   * Derived from whatever the queue actually holds rather than from assumed
+   * fixtures, so these stay true as the sections above add approvals. */
+  const aprSid = (await call('/api/login',
+    { method: 'POST', body: { username: 'admin', password: 'demo1234' } })).body.token;
+  const daraId = one("SELECT id FROM users WHERE username = 'dara'").id;
+
+  const aprFilters = await call('/api/approvals/filters', {}, aprSid);
+  eq('the status list is served, not hard-coded per client', aprFilters.status, 200);
+  eq('with ALL leading it', aprFilters.body.statuses[0].key, 'ALL');
+  eq('and the three real statuses after it',
+    aprFilters.body.statuses.map((s) => s.key).join(','), 'ALL,PENDING,APPROVED,REJECTED');
+  ok('each carries a label, so no chip renders a raw key',
+    aprFilters.body.statuses.every((s) => s.label && s.label.length),
+    JSON.stringify(aprFilters.body.statuses));
+
+  const allPending = (await call('/api/approvals', {}, aprSid)).body;
+  ok('there are pending approvals to filter', allPending.length > 0, `${allPending.length}`);
+  const sample = allPending[0];
+
+  const byCode = (await call(`/api/approvals?q=${encodeURIComponent(sample.doc_code)}`, {}, aprSid)).body;
+  ok('the text key matches a document code',
+    byCode.length > 0 && byCode.every((r) => r.doc_code === sample.doc_code),
+    byCode.map((r) => r.doc_code).join(','));
+  ok('and the person who submitted it, not only the document',
+    (await call(`/api/approvals?q=${encodeURIComponent(sample.uploader)}`, {}, aprSid)).body
+      .some((r) => r.doc_code === sample.doc_code), sample.uploader);
+  eq('a key that matches nothing returns nothing rather than everything',
+    (await call('/api/approvals?q=zzzznosuchthing', {}, aprSid)).body.length, 0);
+
+  /* The range is on SUBMITTED, the one date every row has: a pending row has not
+   * been decided yet, so a decided-date range would silently drop the whole
+   * queue while appearing to filter it. */
+  const aprDay = (sample.created_at || '').slice(0, 10);
+  ok('a range containing the submitted day keeps the row',
+    (await call(`/api/approvals?from=${aprDay}&to=${aprDay}`, {}, aprSid)).body
+      .some((r) => r.doc_code === sample.doc_code), aprDay);
+  eq('a range entirely before it keeps nothing',
+    (await call('/api/approvals?to=1999-01-01', {}, aprSid)).body.length, 0);
+  eq('and rubbish in the date is ignored rather than filtering everything out',
+    (await call('/api/approvals?from=not-a-date', {}, aprSid)).body.length, allPending.length);
+
+  const hist = (await call('/api/approvals/history', {}, aprSid)).body;
+  const approved = (await call('/api/approvals/history?status=APPROVED', {}, aprSid)).body;
+  const rejected = (await call('/api/approvals/history?status=REJECTED', {}, aprSid)).body;
+  ok('status=APPROVED returns only approvals', approved.every((r) => r.status === 'APPROVED'),
+    [...new Set(approved.map((r) => r.status))].join(','));
+  ok('status=REJECTED returns only rejections', rejected.every((r) => r.status === 'REJECTED'),
+    [...new Set(rejected.map((r) => r.status))].join(','));
+  eq('and together they are the whole history — no decision is unreachable',
+    approved.length + rejected.length, hist.length);
+  ok('the queue is never mixed into the history', hist.every((r) => r.status !== 'PENDING'));
+
+  /* The point that matters most: a filter narrows what you may ALREADY see. It
+   * runs after both permission cuts, never instead of one of them (BR-04). */
+  const daraHist = (await call('/api/approvals/history', {}, dsid)).body;
+  ok('a submitter without APPROVAL.DECIDE sees only their own decisions',
+    daraHist.every((r) => r.submitted_by === daraId),
+    [...new Set(daraHist.map((r) => r.submitted_by))].join(','));
+  eq('and no filter value widens that',
+    (await call('/api/approvals/history?status=ALL&q=', {}, dsid)).body.length, daraHist.length);
+  ok('not even one naming somebody else',
+    (await call('/api/approvals/history?q=Vichea', {}, dsid)).body
+      .every((r) => r.submitted_by === daraId));
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

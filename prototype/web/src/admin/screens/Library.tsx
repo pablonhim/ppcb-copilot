@@ -82,8 +82,15 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
 
       <table>
         <thead><tr>
-          <th style={{ width: '26%' }}>DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>AUTHOR</th>
-          <th>EFFECTIVE</th><th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th />
+          {/* Every column EXCEPT the title carries a width, so the title is the one that
+              absorbs a wide window. Leaving them all to the auto layout put the surplus in
+              INDEX STATUS, whose pill is nowrap and cannot give it back — a 200px dead gap
+              beside a 16-character badge. */}
+          <th>DOCUMENT</th><th style={{ width: '11%' }}>DEPARTMENT</th>
+          <th style={{ width: '11%' }}>TYPE</th><th style={{ width: '12%' }}>AUTHOR</th>
+          <th style={{ width: '9%' }}>EFFECTIVE</th><th style={{ width: '5%' }}>REV</th>
+          <th style={{ width: '12%' }}>INDEX STATUS</th><th style={{ width: '13%' }}>SEARCH ACCESS</th>
+          <th style={{ width: '8%' }} />
         </tr></thead>
         <tbody>
           {shown.length ? shown.map((d) => {

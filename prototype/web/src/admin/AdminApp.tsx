@@ -91,10 +91,15 @@ export function AdminApp() {
   }, [s.user]);
 
   const loadCounts = useCallback(async (user: Principal) => {
+    /* Counted from the library, not the dashboard. /dashboard needs DASH.VIEW,
+     * which only an Auditor and a Super Admin hold — so for everybody else the
+     * request 403d, the catch swallowed it, and the header confidently printed
+     * "0 DOCS INDEXED" over a fully indexed corpus. A badge that is merely
+     * unavailable must not render as a number. */
     try {
-      const d = await Api.dashboard();
-      setDocsIndexed(d.documents ?? 0);
-    } catch { /* a reduced dashboard is a 403 for some roles; the badge is cosmetic */ }
+      const rows = await Api.library();
+      setDocsIndexed(rows.filter((r) => r.indexStatus?.badge === 'INDEXED').length);
+    } catch { /* DOC.VIEW is in every role that reaches this shell; still cosmetic */ }
     if (can(user, 'APPROVAL.QUEUE.VIEW')) {
       try { setPending((await Api.approvals()).length); } catch { setPending(0); }
     }

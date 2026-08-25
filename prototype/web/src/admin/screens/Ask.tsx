@@ -20,6 +20,8 @@ import type {
 import { can } from '../../shell/useSession';
 import { Highlight } from '../../ui/Highlight';
 import { FileViewer } from '../../ui/FileViewer';
+import { useSharedScope } from '../../shell/scope';
+import { ScopeWas } from '../../ui/ScopeWas';
 import { toast } from '../../ui/Toasts';
 import type { Nav } from '../AdminApp';
 
@@ -42,8 +44,9 @@ export function AskScreen({ user, nav, includeOld, onIncludeOldOff }: {
   onIncludeOldOff: () => void;
 }) {
   const [chips, setChips] = useState<ScopeChips>({ departments: [], docTypes: [] });
-  const [deptIds, setDeptIds] = useState<number[]>([]);
-  const [docTypeIds, setDocTypeIds] = useState<number[]>([]);
+  /* Shared with the chat client rather than held here — see shell/scope.ts. */
+  const scope = useSharedScope(user.id, chips);
+  const { deptIds, docTypeIds } = scope;
   const [q, setQ] = useState('');
   const [thread, setThread] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
@@ -72,8 +75,6 @@ export function AskScreen({ user, nav, includeOld, onIncludeOldOff }: {
     if (el) el.scrollTop = el.scrollHeight;
   }, [thread]);
 
-  const flip = (list: number[], id: number) =>
-    (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
   const ask = useCallback(async (text: string) => {
     const asked = text.trim();
@@ -126,16 +127,16 @@ export function AskScreen({ user, nav, includeOld, onIncludeOldOff }: {
             <span className="lbl">SCOPE</span>
             <span className={`chip ${allSel ? 'sel' : ''}`} id="chipAll" role="button" tabIndex={0}
               title="Union of all departments whose documents YOU are permitted to search — generated from your access rules, different per user."
-              onClick={() => { setDeptIds([]); setDocTypeIds([]); }}
-              onKeyDown={(e) => { if (e.key === 'Enter') { setDeptIds([]); setDocTypeIds([]); } }}>
+              onClick={scope.clear}
+              onKeyDown={(e) => { if (e.key === 'Enter') scope.clear(); }}>
               All my departments
             </span>
             {chips.departments.map((d) => (
               <span key={`d${d.id}`} className={`chip dept ${deptIds.includes(d.id) ? 'sel' : ''}`}
                 data-d={d.id} role="button" tabIndex={0}
                 title={`Metadata filter: only ${d.name} documents you are permitted to see. Collections you cannot access never appear as chips.`}
-                onClick={() => setDeptIds((l) => flip(l, d.id))}
-                onKeyDown={(e) => { if (e.key === 'Enter') setDeptIds((l) => flip(l, d.id)); }}>
+                onClick={() => scope.flipDept(d.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter') scope.flipDept(d.id); }}>
                 {d.name}
               </span>
             ))}
@@ -143,8 +144,8 @@ export function AskScreen({ user, nav, includeOld, onIncludeOldOff }: {
               <span key={`t${t.id}`} className={`chip type ${docTypeIds.includes(t.id) ? 'sel' : ''}`}
                 data-t={t.id} role="button" tabIndex={0}
                 title="Metadata filter over document type, within your permitted set."
-                onClick={() => setDocTypeIds((l) => flip(l, t.id))}
-                onKeyDown={(e) => { if (e.key === 'Enter') setDocTypeIds((l) => flip(l, t.id)); }}>
+                onClick={() => scope.flipType(t.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter') scope.flipType(t.id); }}>
                 {t.name}
               </span>
             ))}
@@ -304,10 +305,16 @@ function AnswerCard({ idx, res: r, question, nav, onOpenFile }: {
 
   if (r.refused) {
     return (
+      /* The scope is shown as its own line, not left inside the prose. "Broaden the
+       * scope filter" used to print even when nothing was narrowed, and never said
+       * WHICH filter was in force when something was — so a refusal caused by a
+       * single selected department read as "this policy does not exist". */
       <div className="norel" data-idx={idx}>
         <b>NO RELEVANT CLAUSE FOUND</b>
         <Highlight text={r.answer} question={question} /> No answer was generated to avoid an
-        uncited response. You may broaden the scope filter or contact the owning Document Manager.
+        uncited response.
+        {r.scope ? null : ' Nothing you are permitted to see covers it — contact the owning Document Manager.'}
+        <ScopeWas scope={r.scope} />
       </div>
     );
   }

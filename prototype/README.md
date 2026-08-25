@@ -138,7 +138,9 @@ library, and different answers** — that is the point of the demo.
 9. **Audit.** As `sophea`, browse the append-only log and export CSV — the file
    carries a watermark naming the exporter.
 10. **Evaluation.** As `admin`, **Run evaluation set** → accuracy, average
-    clauses per answer, fabricated-citation count, and an explicit GO / NO-GO.
+    clauses per answer, fabricated-citation count, and an explicit GO / NO-GO. Each
+    figure explains itself on hover; the full write-up is
+    [`../Golden_Set_Evaluation_Explained.md`](../Golden_Set_Evaluation_Explained.md).
 
 ## 3. What is actually implemented
 

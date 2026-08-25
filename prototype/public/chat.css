@@ -83,6 +83,11 @@ button,input,textarea{font-family:inherit;}
 .chip:hover{background:var(--brass-hover);}
 .norel{background:var(--red-soft);border:1px solid var(--red-line);border-radius:11px;padding:13px 16px;font-size:14px;color:var(--red-ink);line-height:1.6;}
 .norel b{display:block;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;margin-bottom:5px;}
+/* The scope a question was actually asked under. On its own line, in mono, so
+   it reads as a fact about the search rather than as more of the apology. */
+.scopewas{display:inline-block;margin-top:9px;font-family:'IBM Plex Mono',monospace;font-size:9.5px;
+  letter-spacing:.08em;padding:3px 9px;border-radius:var(--r-pill,3px);cursor:help;
+  background:var(--card);border:1px solid var(--red-line);color:var(--red-ink);}
 .warn{background:var(--brass-soft);border:1px solid var(--brass-line);color:var(--brass-dark);border-radius:10px;padding:10px 13px;font-size:12.5px;margin-bottom:10px;}
 
 /* sources */

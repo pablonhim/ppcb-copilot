@@ -509,6 +509,7 @@ async function preload() {
   const may = (k) => S.me?.perms?.includes(k);
   try { S.chips = may('ASK.QUERY') ? await api('/scope-chips') : { departments: [], docTypes: [] }; }
   catch { S.chips = { departments: [], docTypes: [] }; }
+  S.scope = readScope(S.me && S.me.id, S.chips);
   try { const d = await api('/documents'); S.docsIndexed = d.filter((x) => x.indexStatus?.badge === 'INDEXED').length; }
   catch { S.docsIndexed = 0; }
   // Only ask for the approval queue if this role may see it — firing a request
@@ -617,6 +618,59 @@ function draw() {
   if (k === 'prof') return drawProfile();
 }
 
+/* ---------------------------------------------------------------- scope store
+ * The scope filter is ONE setting shared by the Ask screen and the chat client,
+ * not two. They are separate documents, so each used to hold its own selection:
+ * narrowing Ask to Compliance and then asking the same question in chat gave a
+ * different answer — correctly, since they were searching different sets, but
+ * nothing said so. Same key and same format as web/src/shell/scope.ts.
+ *
+ * Two guards matter more than the sharing itself:
+ *   1. Stamped with the user. Chips are per-user (§8.3) and localStorage is per
+ *      BROWSER, and this demo is used by signing in as one persona after
+ *      another — so a stored scope is ignored for anybody but its owner.
+ *   2. Intersected with the chips actually offered, so a department the user can
+ *      no longer see cannot narrow the search to nothing with no chip lit. */
+const SCOPE_KEY = 'ps-scope';
+const scopeNums = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isFinite(n)) : []);
+
+function storedScope(userId) {
+  try {
+    const raw = localStorage.getItem(SCOPE_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    if (Number(v.u) !== Number(userId)) return null;
+    return { deptIds: scopeNums(v.d), docTypeIds: scopeNums(v.t) };
+  } catch { return null; }        // private window throws; a hand-edited key is junk
+}
+
+function readScope(userId, chips) {
+  const s = storedScope(userId);
+  const empty = { deptIds: [], docTypeIds: [] };
+  if (!s) return empty;
+  const has = (list, id) => (list || []).some((x) => x.id === id);
+  return {
+    deptIds: s.deptIds.filter((id) => has(chips && chips.departments, id)),
+    docTypeIds: s.docTypeIds.filter((id) => has(chips && chips.docTypes, id)),
+  };
+}
+
+/* A change made in the other tab. Without this, sharing the setting only holds
+   until somebody keeps both screens open. */
+window.addEventListener('storage', (e) => {
+  if (e.key !== SCOPE_KEY || !S.me) return;
+  S.scope = readScope(S.me.id, S.chips);
+  if (S.screen === 'ask') drawAsk();
+});
+
+function writeScope(userId, scope) {
+  try {
+    if (!scope.deptIds.length && !scope.docTypeIds.length) localStorage.removeItem(SCOPE_KEY);
+    else localStorage.setItem(SCOPE_KEY,
+      JSON.stringify({ u: Number(userId), d: scope.deptIds, t: scope.docTypeIds }));
+  } catch { /* blocked storage still leaves the in-page selection working */ }
+}
+
 /* ============================== ASK ============================== */
 function drawAsk() {
   setHead('ask');
@@ -662,11 +716,12 @@ function drawAsk() {
   $('#askBtn').onclick = doAsk;
   $('#q').onkeydown = (e) => { if (e.key === 'Enter') doAsk(); };
   $('#newq').onclick = () => { S.thread = []; S.curHist = null; drawAsk(); };
-  $('#chipAll').onclick = () => { S.scope = { deptIds: [], docTypeIds: [] }; drawAsk(); };
+  const saveScope = () => writeScope(S.me && S.me.id, S.scope);
+  $('#chipAll').onclick = () => { S.scope = { deptIds: [], docTypeIds: [] }; saveScope(); drawAsk(); };
   // Only rendered while historical scope is on; the switch itself is in the top bar.
   if ($('#chipOldMirror')) $('#chipOldMirror').onclick = () => { S.includeOld = false; renderShell(); };
-  $$('.chip.dept').forEach((c) => { c.onclick = () => { flip(S.scope.deptIds, +c.dataset.d); drawAsk(); }; });
-  $$('.chip.type').forEach((c) => { c.onclick = () => { flip(S.scope.docTypeIds, +c.dataset.t); drawAsk(); }; });
+  $$('.chip.dept').forEach((c) => { c.onclick = () => { flip(S.scope.deptIds, +c.dataset.d); saveScope(); drawAsk(); }; });
+  $$('.chip.type').forEach((c) => { c.onclick = () => { flip(S.scope.docTypeIds, +c.dataset.t); saveScope(); drawAsk(); }; });
   $('#hq').oninput = (e) => loadHistory(e.target.value);
   wireThread();
   loadHistory();
@@ -677,14 +732,28 @@ const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.s
 const scrollThread = () => { const t = $('#thread'); if (t) t.scrollTop = t.scrollHeight; };
 
 /** One transcript entry, in the mockup's markup. */
+/* One line naming the filter a question was asked under. Rendered on a refusal,
+   and on any answer reopened from history — where the chip bar shows what is
+   selected NOW, which is not what produced the answer on screen. */
+const scopeWasHtml = (sc) => (sc && sc.label
+  ? `<div class="scopewas" title="The scope filter in force when this question was asked. Reopening a
+ logged answer does not change your current selection — history is never re-run (BR-12).">SEARCHED
+ WITHIN ${esc(sc.label)}</div>`
+  : '');
+
 function threadItem(it, idx) {
   if (it.role === 'q') return `<div class="q">${esc(it.text)}</div>`;
   const r = it.res;
 
   if (r.refused) {
+    /* The scope is shown as its own line, not left inside the prose. "Broaden
+     * the scope filter" used to print even when nothing was narrowed, and never
+     * said WHICH filter was in force when something was — so a refusal caused
+     * by a single selected department read as "this policy does not exist". */
     return `<div class="norel" data-idx="${idx}"><b>NO RELEVANT CLAUSE FOUND</b>
       ${esc(r.answer)} No answer was generated to avoid an uncited response.
-      You may broaden the scope filter or contact the owning Document Manager.</div>`;
+      ${r.scope ? '' : 'Nothing you are permitted to see covers it — contact the owning Document Manager.'}
+      ${scopeWasHtml(r.scope)}</div>`;
   }
 
   // .cite chips are woven INTO the prose where the answer refers to a clause,
@@ -955,8 +1024,13 @@ async function drawLibrary(from = '', to = '') {
     </div>
     <table>
       <thead><tr>
-        <th style="width:26%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>AUTHOR</th><th>EFFECTIVE</th>
-        <th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th></th>
+        <!-- Every column EXCEPT the title carries a width, so the title is the one
+             that absorbs a wide window. Leaving them all to the auto layout put the
+             surplus in INDEX STATUS, whose pill is nowrap and therefore cannot give
+             it back: a 200px dead gap beside a 16-character badge. -->
+        <th>DOCUMENT</th><th style="width:11%">DEPARTMENT</th><th style="width:11%">TYPE</th>
+        <th style="width:12%">AUTHOR</th><th style="width:9%">EFFECTIVE</th><th style="width:5%">REV</th>
+        <th style="width:12%">INDEX STATUS</th><th style="width:13%">SEARCH ACCESS</th><th style="width:8%"></th>
       </tr></thead>
       <tbody>${rows.map(libRow).join('')
     || `<tr><td colspan="9" class="empty">${from || to
@@ -1609,17 +1683,68 @@ async function drawUpload() {
 }
 
 /* ============================== APPROVALS ============================== */
-async function drawApprovals() {
+/* The filter bar is deliberately the Document Library's, plus the one control the
+ * library has no use for: a status. PENDING and APPROVED / REJECTED are the same
+ * column on the same table — the page draws them as two sections, so the status
+ * decides which sections exist rather than filtering inside one.
+ *
+ * Every part of it goes to the SERVER, including the text key. The library can
+ * search text in the browser because it holds every row it may see; the approval
+ * history is capped at 100 rows, so a filter applied to the fetched page would
+ * search only the newest hundred and would answer "nothing in March" out of a
+ * list that stopped at April. */
+const APR = { q: '', status: 'ALL', from: '', to: '' };
+const aprFiltered = () => !!(APR.q || APR.from || APR.to || APR.status !== 'ALL');
+const aprQs = () => {
+  const s = new URLSearchParams();
+  if (APR.q) s.set('q', APR.q);
+  if (APR.status && APR.status !== 'ALL') s.set('status', APR.status);
+  if (APR.from) s.set('from', APR.from);
+  if (APR.to) s.set('to', APR.to);
+  const qs = s.toString();
+  return qs ? `?${qs}` : '';
+};
+
+async function drawApprovals({ refocus = false } = {}) {
   setHead('apr');
   paint('<div class="loading">LOADING APPROVAL QUEUE…</div>');
   try {
-    const rows = await api('/approvals');
-    const hist = await api('/approvals/history').catch(() => []);
+    const wantPending = APR.status === 'ALL' || APR.status === 'PENDING';
+    const wantHistory = APR.status !== 'PENDING' && S.me.perms.includes('APPROVAL.HISTORY.VIEW');
+    const [rows, hist, filters] = await Promise.all([
+      wantPending ? api(`/approvals${aprQs()}`) : [],
+      wantHistory ? api(`/approvals/history${aprQs()}`).catch(() => []) : [],
+      api('/approvals/filters').catch(() => ({ statuses: [{ key: 'ALL', label: 'ALL' }] })),
+    ]);
     const canDecide = S.me.perms.includes('APPROVAL.DECIDE');
+    const filtered = aprFiltered();
+    /* The sidebar badge counts what is REALLY pending. Reporting the filtered
+     * length would make narrowing the page look like clearing the queue. */
+    if (!filtered) S.pendingCount = rows.length;
+    const note = filtered ? ' · FILTERED' : '';
+
     paint(`
+    <div class="toolrow">
+      <div class="search">🔍 <input id="as" value="${esc(APR.q)}"
+        placeholder="Search by document, code, person or change summary…"></div>
+      <!-- SUBMITTED, not decided: it is the one date every row has, and a range whose
+           meaning changed depending on whether a row happened to be decided would be
+           a filter that misreports what it searched. -->
+      ${dateRangeHtml({ label: 'SUBMITTED', from: APR.from, to: APR.to,
+    idFrom: 'afrom', idTo: 'ato', idClear: 'aclear' })}
+    </div>
+    <div class="toolrow">
+      <span class="scopebar" style="margin:0"><span class="lbl">STATUS</span></span>
+      ${(filters.statuses || []).map((st) => `<span class="chip ${APR.status === st.key ? 'sel' : ''}"
+        data-status="${esc(st.key)}" role="button" tabindex="0">${esc(st.label)}</span>`).join('')}
+      ${filtered ? '<div style="flex:1"></div><button class="btn ghost" id="aclr"'
+        + ' style="padding:5px 11px;font-size:11.5px">Clear filters</button>' : ''}
+    </div>
+
     <div class="accwrap" style="max-width:900px;">
+      ${wantPending ? `
       <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 12px;">
-        ${canDecide ? `PENDING APPROVAL (${rows.length})` : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}</p>
+        ${canDecide ? `PENDING APPROVAL (${rows.length})` : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}${note}</p>
 
       ${rows.length ? rows.map((r) => `
         <div class="rule">
@@ -1633,23 +1758,50 @@ async function drawApprovals() {
           </div>
           <div class="rb">
             ${r.canDecide
-              ? `<button class="btn gold" data-rev="${r.revision_id}">Open clause diff &amp; decide</button>
+    ? `<button class="btn gold" data-rev="${r.revision_id}">Open clause diff &amp; decide</button>
                  <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>`
-              : `<span class="stat fail">BLOCKED</span>
+    : `<span class="stat fail">BLOCKED</span>
                  <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:10px;">${esc((r.blockedReason || 'no decision right').toUpperCase())}</span>`}
           </div>
-        </div>`).join('') : '<div class="empty">Nothing pending.</div>'}
+        </div>`).join('')
+    : `<div class="empty">${filtered ? 'Nothing pending matches this filter.' : 'Nothing pending.'}</div>`}` : ''}
 
+      ${wantHistory ? `
       <div class="acclog">
-        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY</p>
+        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY${note}</p>
         ${hist.length ? hist.map((h) => `<div class="qrow"><span class="qn">${esc((h.decided_at || '').slice(5, 10))}</span>
           <span class="grow">${esc(h.doc_code)} ${esc(h.title)} Rev ${esc(h.revision)} — <b>${h.status === 'APPROVED' ? 'Approved' : 'Rejected'}</b>
           by ${esc(h.decided_by_name || '—')}${h.comment ? ` — "${esc(h.comment)}"` : ''}</span>
           <span class="accpill" style="margin-left:auto;${h.status === 'APPROVED' ? 'background:var(--teal-soft);color:var(--teal)' : 'background:var(--red-soft);color:var(--red)'}">${esc(h.status)}</span></div>`).join('')
-          : '<div class="empty">No decisions yet.</div>'}
-      </div>
+    : `<div class="empty">${filtered ? 'No decision matches this filter.' : 'No decisions yet.'}</div>`}
+      </div>` : ''}
     </div>`);
+
     $$('button[data-rev]').forEach((b) => { b.onclick = () => { S.revId = +b.dataset.rev; draw(); }; });
+    $$('.chip[data-status]').forEach((c) => {
+      c.onclick = () => { APR.status = c.dataset.status; drawApprovals(); };
+    });
+    // Typing is not a request per keystroke, but the search is still the
+    // server's — so the value settles first rather than moving into the browser.
+    let t = null;
+    const box = $('#as');
+    box.oninput = (e) => {
+      const v = e.target.value;
+      clearTimeout(t);
+      t = setTimeout(() => { APR.q = v; drawApprovals({ refocus: true }); }, 250);
+    };
+    $('#afrom').onchange = (e) => { APR.from = e.target.value; drawApprovals(); };
+    $('#ato').onchange = (e) => { APR.to = e.target.value; drawApprovals(); };
+    if ($('#aclear')) $('#aclear').onclick = () => { APR.from = ''; APR.to = ''; drawApprovals(); };
+    if ($('#aclr')) {
+      $('#aclr').onclick = () => {
+        APR.q = ''; APR.status = 'ALL'; APR.from = ''; APR.to = '';
+        drawApprovals();
+      };
+    }
+    /* The whole screen repaints, so without this the caret would jump out of
+       the search box on the first keystroke that reached the server. */
+    if (refocus) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
   } catch (e) { paint(alertHtml(e)); }
 }
 
@@ -1710,6 +1862,27 @@ async function drawApprovalDiff() {
 }
 
 /* ============================== ADMIN DASHBOARD ============================== */
+/* The golden-set card carries four numbers that decide whether a build ships,
+ * and none of them explains itself. The meaning lives on the hover, next to the
+ * number, rather than only in a document nobody opens while looking at it.
+ * Full write-up: Golden_Set_Evaluation_Explained.md */
+const EVAL_TIP = {
+  card: 'The mystery-shopper exam (§8.5): a fixed list of questions whose correct clause is already known, '
+    + 'asked again after every release or model change. The run bypasses the semantic cache and asks as the '
+    + 'user each item names, so it measures retrieval and permissions rather than the cache.',
+  top1: 'Of the golden questions, the share where the FIRST citation was the document and clause the question '
+    + 'was written against. Correct but ranked second counts as a miss — a person reads the top answer. Items '
+    + 'marked expect-refusal pass only if the system refused. Target ≥ 90% (AC-01).',
+  clauses: 'Average clauses handed to the answer model, counted over answers only — a refusal cites nothing '
+    + 'and is excluded from both sides. This is the cost and precision dial: if it climbs, the LV1 → LV2 → LV3 '
+    + 'narrowing has stopped narrowing. Target ≤ 5 (AC-03). Reported, but it does not decide the verdict.',
+  halluc: 'Citations pointing at no real indexed clause. Every citation is looked up again in the chunks table '
+    + 'after the run — independently of the enforcement in answer.js that is supposed to make this impossible. '
+    + 'Above zero means that enforcement is broken, which is worse than a low score. Target 0 (AC-05).',
+  verdict: 'GO only when TOP-1 ≥ 90% AND fabricated citations = 0. Both, no partial credit, no override on '
+    + 'this screen. Adding harder questions may lower the score — per §8.5 that is a better exam, not a bug.',
+};
+
 async function drawAdmin() {
   setHead('adm');
   paint('<div class="loading">LOADING DASHBOARD…</div>');
@@ -1749,12 +1922,12 @@ async function drawAdmin() {
         </div>
       </div>
       <div class="panel">
-        <div class="ph">EVALUATION — GOLDEN SET ACCURACY <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>
+        <div class="ph" title="${esc(EVAL_TIP.card)}">EVALUATION — GOLDEN SET ACCURACY <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>
         ${last ? `
-          <div class="qrow"><span class="qn">TOP-1</span><b style="color:${last.accuracy >= 0.9 ? 'var(--teal)' : 'var(--red)'}">${pct(last.accuracy)}</b>&nbsp;correct clause cited first (target ≥ 90%)</div>
-          <div class="qrow"><span class="qn">CLAUSES</span><b>${Number(last.avg_chunks || 0).toFixed(2)}</b>&nbsp;average per answer (AC-03 target ≤ 5)</div>
-          <div class="qrow"><span class="qn">HALLUC.</span><b style="color:${last.fabricated ? 'var(--red)' : 'var(--teal)'}">${last.fabricated}</b>&nbsp;fabricated citations (target: 0)</div>
-          <div class="qrow"><span class="qn">VERDICT</span><b style="color:${last.accuracy >= 0.9 && !last.fabricated ? 'var(--teal)' : 'var(--red)'}">${last.accuracy >= 0.9 && !last.fabricated ? 'GO' : 'NO-GO'}</b>&nbsp;— the exam is the go/no-go, not opinions</div>`
+          <div class="qrow help" title="${esc(EVAL_TIP.top1)}"><span class="qn">TOP-1</span><b style="color:${last.accuracy >= 0.9 ? 'var(--teal)' : 'var(--red)'}">${pct(last.accuracy)}</b>&nbsp;correct clause cited first (target ≥ 90%)</div>
+          <div class="qrow help" title="${esc(EVAL_TIP.clauses)}"><span class="qn">CLAUSES</span><b>${Number(last.avg_chunks || 0).toFixed(2)}</b>&nbsp;average per answer (AC-03 target ≤ 5)</div>
+          <div class="qrow help" title="${esc(EVAL_TIP.halluc)}"><span class="qn">HALLUC.</span><b style="color:${last.fabricated ? 'var(--red)' : 'var(--teal)'}">${last.fabricated}</b>&nbsp;fabricated citations (target: 0)</div>
+          <div class="qrow help" title="${esc(EVAL_TIP.verdict)}"><span class="qn">VERDICT</span><b style="color:${last.accuracy >= 0.9 && !last.fabricated ? 'var(--teal)' : 'var(--red)'}">${last.accuracy >= 0.9 && !last.fabricated ? 'GO' : 'NO-GO'}</b>&nbsp;— the exam is the go/no-go, not opinions</div>`
           : '<div class="empty">No evaluation run yet.</div>'}
         <div class="qrow">${S.me.perms.includes('DASH.EVAL.RUN')
           ? '<button class="btn ghost" id="runEval" style="padding:5px 11px;font-size:11.5px">Run evaluation set</button>'
@@ -2737,13 +2910,15 @@ async function drawSettingsPane(pane) {
 
   if (pane === 'doctypes') {
     body = `
-    <div class="panel" style="max-width:1100px">
-      <div class="ph">DOCUMENT TYPES <span class="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER</span></div>
+    <div class="panel" style="max-width:1240px">
+      <div class="ph">DOCUMENT TYPES <span class="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER
+        <button class="addbtn" id="addType">+ Add type</button></span></div>
       <table>
         <thead><tr>
-          <th style="width:8%">CODE</th><th style="width:22%">NAME</th><th style="width:8%">PREFIX</th>
-          <th style="width:16%">APPROVAL GATE</th><th style="width:9%">DOCUMENTS</th>
-          <th style="width:9%">ACTIVE</th><th style="width:8%">PENDING</th><th>CODE RANGE</th>
+          <th style="width:7%">CODE</th><th style="width:18%">NAME</th><th style="width:7%">PREFIX</th>
+          <th style="width:14%">APPROVAL GATE</th><th style="width:8%">DOCUMENTS</th>
+          <th style="width:7%">ACTIVE</th><th style="width:7%">PENDING</th><th>CODE RANGE</th>
+          <th style="width:12%">MANAGE</th>
         </tr></thead>
         <tbody>${d.rows.map((t) => `<tr>
           <td class="mono"><b>${esc(t.code)}</b></td>
@@ -2757,10 +2932,12 @@ async function drawSettingsPane(pane) {
           <td class="mono">${t.pending || 0}</td>
           <td class="mono" style="font-size:9.5px">${t.documents
     ? `${esc(t.first_code)} … ${esc(t.last_code)}` : '<span style="color:var(--ink-mute)">none yet</span>'}</td>
+          <td class="acts"><button data-edt="${t.id}">Edit</button>
+            <button data-xdt="${t.id}" class="warn">Delete</button></td>
         </tr>`).join('')}</tbody>
       </table>
     </div>
-    <div class="panel" style="max-width:1100px">
+    <div class="panel" style="max-width:1240px">
       <div class="ph">CLAUSE-COVERAGE FLOOR BY TYPE <span class="r">BELOW THIS, INGESTION RAISES CLAUSE_COVERAGE_LOW</span></div>
       <table>
         <thead><tr><th style="width:18%">TYPE</th><th style="width:12%">FLOOR</th><th>WHY IT DIFFERS</th></tr></thead>
@@ -2772,7 +2949,87 @@ async function drawSettingsPane(pane) {
       + 'The real PPCBank sample POU-019/0826 scores 0.71 while being perfectly well formed.'}</td>
         </tr>`).join('')}</tbody>
       </table>
-    </div>`;
+    </div>
+    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);max-width:1240px">
+      A TYPE IS BEHAVIOUR, NOT A LABEL. THE PREFIX BECOMES THE FIRST SEGMENT OF EVERY doc_code THE TYPE ISSUES
+      (<b>POL</b>-CMP-0001) AND THOSE CODES ARE PERMANENT (BR-11) — RENAMING A PREFIX DOES NOT REWRITE THEM.<br>
+      &ldquo;ALWAYS REQUIRED&rdquo; OVERRIDES WHATEVER THE UPLOADER TICKED (BR-13), AND APPLIES TO REVISIONS
+      SUBMITTED FROM THAT MOMENT ON — LIVE DOCUMENTS ARE UNTOUCHED.<br>
+      THE COVERAGE FLOORS BELOW ARE READ-ONLY: THEY COME FROM DEPLOYMENT CONFIGURATION, NOT FROM THIS SCREEN.</p>`;
+
+    after = () => {
+      const refresh = () => drawSettingsPane('doctypes');
+      const byId = (id) => d.rows.find((x) => x.id === Number(id));
+
+      $('#addType').onclick = () => editForm({
+        title: 'Add document type',
+        note: 'The <b>prefix</b> becomes the first segment of every <span class="mono">doc_code</span> this type '
+          + 'issues (<span class="mono"><b>POL</b>-CMP-0001</span>). It is unique bank-wide, because the prefix '
+          + 'is what makes a code identify its type.',
+        submit: 'Create type',
+        fields: [
+          { k: 'code', label: 'Type code', type: 'text', hint: '2–8 letters or digits, e.g. CIR' },
+          { k: 'name', label: 'Type name', type: 'text', hint: 'What a person calls it, e.g. Circular' },
+          { k: 'prefix', label: 'Code prefix', type: 'text',
+            hint: 'Usually the same as the code. Leave it matching unless the bank&rsquo;s own scheme differs' },
+          { k: 'forcesApproval', label: 'Approval gate', type: 'toggle', v: false,
+            on: 'approval is ALWAYS required for this type',
+            hint: 'On: the approval gate is forced regardless of what the uploader ticks (BR-13). '
+              + 'Off: the uploader chooses' },
+        ],
+        onSave: async (v) => {
+          await api('/admin/doctypes', { method: 'POST', body: {
+            code: v.code, name: v.name, prefix: v.prefix || v.code, forcesApproval: !!v.forcesApproval } });
+          toast('Document type created', `${String(v.code || '').toUpperCase()} — ${v.name}`);
+          refresh();
+        },
+      });
+
+      $$('button[data-edt]').forEach((btn) => { btn.onclick = () => {
+        const t = byId(btn.dataset.edt);
+        editForm({
+          title: `Edit ${t.name}`,
+          note: t.documents
+            ? `${t.documents} document code(s) already carry the prefix <b>${esc(t.prefix)}</b>. `
+              + 'Changing it does not rewrite them — doc_code is permanent (BR-11) — so the type would '
+              + 'end up with two number lines.'
+            : 'No document uses this type yet, so the code and prefix can still be changed freely.',
+          fields: [
+            { k: 'code', label: 'Type code', type: 'text', v: t.code },
+            { k: 'name', label: 'Type name', type: 'text', v: t.name },
+            { k: 'prefix', label: 'Code prefix', type: 'text', v: t.prefix,
+              hint: 'Unique bank-wide — a prefix must identify exactly one type' },
+            { k: 'forcesApproval', label: 'Approval gate', type: 'toggle', v: !!t.forces_approval,
+              on: 'approval is ALWAYS required for this type',
+              hint: 'Flipping this affects revisions submitted from now on. '
+                + 'Live documents are untouched — it is not a way to re-gate published policy' },
+          ],
+          onSave: async (v) => {
+            const out = await api(`/admin/doctypes/${t.id}`, { method: 'PUT', body: {
+              code: v.code, name: v.name, prefix: v.prefix, forcesApproval: !!v.forcesApproval } });
+            toast('Document type updated', out.warning || t.name, out.warning ? 'warn' : '');
+            refresh();
+          },
+        });
+      }; });
+
+      $$('button[data-xdt]').forEach((btn) => { btn.onclick = () => {
+        const t = byId(btn.dataset.xdt);
+        confirmAction({
+          title: `Delete ${t.name}?`,
+          note: t.documents
+            ? `This type classifies <b>${t.documents} document(s)</b>, and their codes carry its prefix `
+              + `<b>${esc(t.prefix)}</b> permanently (BR-11). Deletion will be refused.`
+            : 'No document uses this type, so it can be removed outright.',
+          submit: 'Delete type',
+          onSave: async () => {
+            await api(`/admin/doctypes/${t.id}`, { method: 'DELETE' });
+            toast('Document type deleted', t.name);
+            refresh();
+          },
+        });
+      }; });
+    };
   }
 
   if (pane === 'llm') {
