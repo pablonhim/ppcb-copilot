@@ -1011,6 +1011,49 @@ section('Date range — audit log and library filter on it, and rubbish never fi
   }
 }
 
+
+section('Sign-in role summaries say what the key sets actually allow');
+{
+  const { ROLE_PERMS: RP, ROLE_SUMMARY, IMMUTABLE_ROLES: IMM } = await import('../src/rbac.js');
+  const roles = Object.keys(RP);
+  eq('every role has a one-line summary', roles.filter((r) => !ROLE_SUMMARY[r]).length, 0);
+  ok('each is one or two sentences, not a paragraph',
+    roles.every((r) => ROLE_SUMMARY[r].length < 170), roles.map((r) => ROLE_SUMMARY[r].length).join(','));
+
+  /* The point of these assertions: a summary that flatters a role is worse than
+   * no summary, because the sign-in screen is where most people meet the
+   * permission model. Each claim below is checked against ROLE_PERMS. */
+  const has = (r, k) => RP[r].includes(k);
+  const WRITE = ['DOC.UPLOAD', 'DOC.REVISE', 'DOC.RETIRE', 'DOC.ACCESS.MANAGE'];
+
+  ok('Staff really does upload nothing and approve nothing',
+    !WRITE.some((k) => has('STAFF', k)) && !has('STAFF', 'APPROVAL.DECIDE'),
+    RP.STAFF.join(','));
+  ok('Document Manager really does upload, revise and retire',
+    has('DOC_MANAGER', 'DOC.UPLOAD') && has('DOC_MANAGER', 'DOC.REVISE') && has('DOC_MANAGER', 'DOC.RETIRE'));
+  ok('and really cannot approve — the summary would be a lie otherwise (BR-13a)',
+    !has('DOC_MANAGER', 'APPROVAL.DECIDE'));
+  ok('Approval Manager really decides approvals',
+    has('APPROVAL_MANAGER', 'APPROVAL.DECIDE'));
+  ok('and really holds NO upload or edit key, exactly as the summary claims',
+    !WRITE.some((k) => has('APPROVAL_MANAGER', k)), RP.APPROVAL_MANAGER.join(','));
+  ok('Auditor really reads and exports the log',
+    has('AUDITOR', 'AUDIT.VIEW') && has('AUDITOR', 'AUDIT.EXPORT'));
+  ok('and really changes nothing',
+    !WRITE.some((k) => has('AUDITOR', k)) && !has('AUDITOR', 'APPROVAL.DECIDE')
+      && !RP.AUDITOR.some((k) => k.startsWith('ADMIN.')), RP.AUDITOR.join(','));
+  ok('Super Admin really does hold every other role\u2019s keys',
+    roles.filter((r) => r !== 'SUPER_ADMIN')
+      .every((r) => RP[r].every((k) => has('SUPER_ADMIN', k))));
+  ok('and its own permissions really cannot be edited away', IMM.has('SUPER_ADMIN'));
+
+  /* Positional wording is a trap: SUPER_ADMIN is the FIRST group on the screen,
+   * so a summary saying "everything above" would point at nothing. */
+  ok('no summary refers to a position on the page',
+    !Object.values(ROLE_SUMMARY).some((t) => /\b(above|below)\b/i.test(t)),
+    Object.entries(ROLE_SUMMARY).filter(([, t]) => /\b(above|below)\b/i.test(t)).map(([r]) => r).join(','));
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');

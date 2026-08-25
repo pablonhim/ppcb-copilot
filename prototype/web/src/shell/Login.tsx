@@ -145,6 +145,11 @@ export function Login({ variant, message, onSignedIn }: Props) {
                   </span>
                 </button>
               ))}
+              {/* One more cell in the same grid, so it fills whatever the cards
+                  leave rather than needing a column of its own. */}
+              {g.users[0]?.primaryRoleSummary
+                ? <div className="rolewhat">{g.users[0].primaryRoleSummary}</div>
+                : null}
             </div>
           </div>
         ))}

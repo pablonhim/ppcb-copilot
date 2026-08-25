@@ -446,7 +446,11 @@ const personaHtml = (u) => {
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => `
       <div class="rolegrp" data-role="${esc(g.key || '')}">
         <div class="rolehd"><span class="sw"></span>${esc(g.label)}<span class="ct">${g.users.length}</span><span class="ln"></span></div>
-        <div class="rolerow">${g.users.map(personaHtml).join('')}</div>
+        <div class="rolerow">${g.users.map(personaHtml).join('')}${
+  // One more cell in the same grid, so it fills whatever the cards leave
+  // rather than needing a column of its own.
+  g.users[0]?.primaryRoleSummary
+    ? `<div class="rolewhat">${esc(g.users[0].primaryRoleSummary)}</div>` : ''}</div>
       </div>`).join('');
 
 async function renderLogin(msg) {

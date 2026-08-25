@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
 import { config, resolveRef, asDay } from './config.js';
-import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, LANDING } from './rbac.js';
+import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
@@ -339,6 +339,8 @@ export async function handleApi(req, res, url, body) {
           roleLabels: roleKeys.map((k) => ROLE_NAMES[k] || k),
           primaryRole: roleKeys[0] || null,
           primaryRoleLabel: roleKeys.length ? (ROLE_NAMES[roleKeys[0]] || roleKeys[0]) : 'No role',
+          // One sentence on what the group can do; see rbac.js ROLE_SUMMARY.
+          primaryRoleSummary: roleKeys.length ? (ROLE_SUMMARY[roleKeys[0]] || '') : '',
           password: 'demo1234',
         };
       })

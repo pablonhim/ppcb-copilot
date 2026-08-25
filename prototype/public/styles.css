@@ -829,3 +829,25 @@ tr.grouprow > td {
    to it from CSS. */
 .daterange input::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer;}
 .daterange input::-webkit-calendar-picker-indicator:hover{opacity:.9;}
+
+/* ==========================================================================
+   WHAT THE ROLE CAN DO — sign-in
+
+   Sits in the persona grid as one more cell, so it fills the space the cards
+   leave rather than needing a column of its own: a group with one persona gets
+   the summary beside it, a group with three pushes it to the next line. No
+   fixed layout to break at a width nobody tested.
+
+   Deliberately quiet — no border, no fill. It is a caption for the group, and a
+   second bordered box beside the cards would compete with the thing you are
+   meant to click.
+   ========================================================================== */
+.rolewhat{font-size:11.5px;line-height:1.5;color:var(--ink-mute);
+  padding:9px 4px 9px 13px;border-left:1px solid var(--role-line);
+  display:flex;align-items:center;}
+
+@media(max-width:720px){
+  /* Below the cards rather than beside them: the left rule reads as a divider
+     from the card above, which is wrong, so it becomes a top rule. */
+  .rolewhat{border-left:none;border-top:1px solid var(--role-line);padding:9px 4px 4px;}
+}

@@ -74,6 +74,8 @@ export interface DemoUser {
   roleLabels: string[];
   primaryRole: string | null;
   primaryRoleLabel: string;
+  /** One sentence on what that role can do; see rbac.js ROLE_SUMMARY. */
+  primaryRoleSummary: string;
   departments: string | null;
 }
 

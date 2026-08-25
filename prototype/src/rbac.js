@@ -44,6 +44,25 @@ export const ROLE_NAMES = {
   SUPER_ADMIN: 'Super Admin',
 };
 
+/* What each role can actually DO, in one sentence.
+ *
+ * Written from ROLE_PERMS above, not from an idea of the job title: the sign-in
+ * screen is the first place anyone meets the permission model, and a summary
+ * that flatters a role is worse than none. Where a role is defined as much by
+ * what it CANNOT do — an Approval Manager holds no upload key at all (BR-13a) —
+ * the sentence says so, because that is the half people get wrong.
+ *
+ * Kept here beside the key sets so the two are edited together. The sign-in
+ * screen is drawn by two clients, and a copy in each would drift.
+ */
+export const ROLE_SUMMARY = {
+  STAFF: 'Asks questions and reads the documents they are permitted to see. Uploads nothing, approves nothing.',
+  DOC_MANAGER: 'Uploads, revises and retires documents in their own departments, and sets who may find them. Cannot approve their own submission.',
+  APPROVAL_MANAGER: 'Approves or rejects a revision before it goes live. Holds no upload or edit key at all, by design.',
+  AUDITOR: 'Reads and exports the audit log, and sees every document’s metadata for oversight. Changes nothing.',
+  SUPER_ADMIN: 'Everything the other roles can do, plus users, roles, departments and settings. Its own permissions cannot be edited away.',
+};
+
 // §8.0(5) default landing page per role, most-privileged first.
 export const LANDING = [
   ['SUPER_ADMIN', 'admin'], ['AUDITOR', 'audit'], ['APPROVAL_MANAGER', 'approvals'],
