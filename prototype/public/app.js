@@ -2143,7 +2143,7 @@ async function drawSettingsPane(pane) {
         <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
           <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
           <td class="mono">${esc(u.username)}</td>
-          <td>${(u.role_keys || '').split(',').filter(Boolean).map(roleTag).join('')
+          <td class="roleset">${(u.role_keys || '').split(',').filter(Boolean).map(roleTag).join('')
     || '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
           <td class="mono" title="* = may manage that department">${esc(u.dept_codes || '—')}</td>
           <td class="mono" style="font-size:9.5px" title="Derived from their department — a branch is not set on a person">${

@@ -98,7 +98,7 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
                   <span className="mono" style={{ fontSize: '9.5px', color: 'var(--ink-mute)' }}>
                     {u.email ?? ''}</span></td>
                 <td className="mono">{u.username}</td>
-                <td>
+                <td className="roleset">
                   {(u.role_keys ?? '').split(',').filter(Boolean).length
                     ? (u.role_keys ?? '').split(',').filter(Boolean).map((k) => (
                       <span key={k} className="tagx role">◆ {k.replace(/_/g, ' ')}</span>
