@@ -63,8 +63,8 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
 
       <table>
         <thead><tr>
-          <th style={{ width: '30%' }}>DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>EFFECTIVE</th>
-          <th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th />
+          <th style={{ width: '26%' }}>DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>AUTHOR</th>
+          <th>EFFECTIVE</th><th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th />
         </tr></thead>
         <tbody>
           {shown.length ? shown.map((d) => {
@@ -81,6 +81,13 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
                 </td>
                 <td>{d.dept_name}</td>
                 <td>{d.doc_type_name}</td>
+                {/* The uploader of the revision this row shows — the current one.
+                    An earlier revision may have a different author; the version
+                    history on the document page names each. */}
+                <td title={d.current?.uploadedBy
+                  ? `Filed revision ${d.current.revision} of this document` : ''}>
+                  {d.current?.uploadedBy ?? '—'}
+                </td>
                 <td className="rev">{d.current?.effectiveDate ?? '—'}</td>
                 <td className="rev">{d.current?.revision ?? '—'}</td>
                 <td>
@@ -109,7 +116,7 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
               </tr>
             );
           }) : (
-            <tr><td colSpan={8} className="empty">
+            <tr><td colSpan={9} className="empty">
               {rows.length ? 'Nothing matches that search.' : 'No documents you can see.'}
             </td></tr>
           )}

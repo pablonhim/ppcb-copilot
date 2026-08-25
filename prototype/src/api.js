@@ -136,6 +136,9 @@ function libraryRows(p, { q = null, deptId = null, status = null } = {}) {
         revisionId: current.id, revision: current.revision, status: current.status,
         effectiveDate: current.effective_date, clauseCount: current.clause_count,
         changeSummary: current.change_summary,
+        // Who filed THIS revision. Null where the uploader row has gone.
+        uploadedBy: current.uploaded_by_name || null,
+        uploadedById: current.uploaded_by || null,
       } : null,
       pending: chain.filter((r) => r.status === 'PENDING_APPROVAL' || r.status === 'DRAFT' || r.status === 'SCHEDULED')
         .map((r) => ({ revisionId: r.id, revision: r.revision, status: r.status })),

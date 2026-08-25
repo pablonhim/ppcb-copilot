@@ -926,10 +926,10 @@ async function drawLibrary() {
     </div>
     <table>
       <thead><tr>
-        <th style="width:30%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>EFFECTIVE</th>
+        <th style="width:26%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>AUTHOR</th><th>EFFECTIVE</th>
         <th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th></th>
       </tr></thead>
-      <tbody>${rows.map(libRow).join('') || '<tr><td colspan="8" class="empty">No documents you can see.</td></tr>'}</tbody>
+      <tbody>${rows.map(libRow).join('') || '<tr><td colspan="9" class="empty">No documents you can see.</td></tr>'}</tbody>
     </table>
     <p class="askhint">${rows.length} DOCUMENT${rows.length === 1 ? '' : 'S'} VISIBLE TO YOU ·
       DOCUMENTS OUTSIDE YOUR ACCESS RULES ARE ABSENT FROM THIS LIST AND FROM SEARCH — NOT GREYED OUT</p>`);
@@ -970,6 +970,9 @@ function libRow(d) {
   return `<tr class="clickrow" data-row="${d.id}" title="Open ${esc(d.doc_code)}">
     <td><div class="dt">${esc(d.title)}</div><div class="dm">${esc(d.doc_code)} · ${esc(sub)}</div></td>
     <td>${esc(d.dept_name)}</td><td>${esc(d.doc_type_name)}</td>
+    <!-- The uploader of the revision this row shows — the current one. An earlier
+         revision may have a different author; the version history names each. -->
+    <td title="${d.current?.uploadedBy ? esc(`Filed revision ${d.current.revision} of this document`) : ''}">${esc(d.current?.uploadedBy || '—')}</td>
     <td class="rev">${esc(d.current?.effectiveDate || '—')}</td>
     <td class="rev">${esc(d.current?.revision || '—')}</td>
     <td><span class="stat ${statClass(b.badge)}">${esc(b.label || '—')}</span>

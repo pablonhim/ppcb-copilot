@@ -273,6 +273,9 @@ export interface LibraryRow {
     effectiveDate: string | null;
     clauseCount: number;
     changeSummary: string | null;
+    /** Who filed this revision; null if that user row has gone. */
+    uploadedBy: string | null;
+    uploadedById: number | null;
   } | null;
   pending: { revisionId: number; revision: string; status: RevisionStatus }[];
   revisionCount: number;

@@ -665,7 +665,14 @@ export function versionChain(documentId) {
             r.replaced_by, r.change_summary, r.approval_required,
             (SELECT revision FROM revisions x WHERE x.id = r.replaced_by) AS replaced_by_revision,
             (SELECT COUNT(*) FROM chunks c WHERE c.revision_id = r.id AND c.level = 3) AS clause_count,
-            (SELECT state FROM ingestion_jobs j WHERE j.revision_id = r.id ORDER BY j.id DESC LIMIT 1) AS job_state
+            (SELECT state FROM ingestion_jobs j WHERE j.revision_id = r.id ORDER BY j.id DESC LIMIT 1) AS job_state,
+            r.uploaded_by,
+            /* Joined live rather than denormalised: unlike the audit log, which
+             * freezes actor_name because history must never be rewritten (BR-05),
+             * this column answers "who do I ask about this document" — and that
+             * is the person's CURRENT name. A subselect, not a JOIN, so a
+             * revision whose uploader row is missing still returns. */
+            (SELECT full_name FROM users u WHERE u.id = r.uploaded_by) AS uploaded_by_name
        FROM revisions r WHERE r.document_id = ?
       ORDER BY r.rev_major DESC, r.rev_minor DESC`, documentId);
 }

@@ -36,7 +36,7 @@ const { seed } = await import('../src/seed.js');
 const { loadPrincipal } = await import('../src/rbac.js');
 const answerSvc = await import('../src/answer.js');
 const lifecycle = await import('../src/lifecycle.js');
-const { saveUpload: apiSaveUpload } = await import('../src/api.js');
+const { saveUpload: apiSaveUpload, libraryRows } = await import('../src/api.js');
 const pipeline = await import('../src/pipeline.js');
 const cache = await import('../src/cache.js');
 const sessionSvc = await import('../src/session.js');
@@ -913,6 +913,49 @@ section('§9.0 — the seeded role keys match the code, and refusals read as Eng
     () => adminSvc.setRolePermissions('AUDITOR', undefined, admin), 'perms');
   await throws('and an explicitly empty list still names the ROLE consequence',
     () => adminSvc.setRolePermissions('AUDITOR', [], admin), 'do nothing');
+}
+
+
+section('§8.1 library — every document names who filed the revision on show');
+{
+  const rows = libraryRows(admin, {});
+  const withCurrent = rows.filter((r) => r.current);
+  ok('the library lists documents', withCurrent.length > 0, `${withCurrent.length} rows`);
+  eq('every row with a current revision names its author',
+    withCurrent.filter((r) => !r.current.uploadedBy).length, 0);
+
+  /* The name is the uploader of the revision ON SHOW, not of the document. A
+   * document outlives the person who filed any one version: revision 1 may be
+   * from someone who has left and revision 4 from whoever owns it now. */
+  const mismatched = withCurrent.filter((r) => {
+    const rev = one('SELECT uploaded_by FROM revisions WHERE id = ?', r.current.revisionId);
+    const user = one('SELECT full_name FROM users WHERE id = ?', rev.uploaded_by);
+    return (user?.full_name ?? null) !== r.current.uploadedBy;
+  });
+  eq('and it is the uploader of THAT revision, not of the document', mismatched.length, 0,
+    mismatched.slice(0, 3).map((r) => r.doc_code).join(', '));
+
+  // A revised document proves the point: the chain carries an author per entry.
+  const revised = all(`SELECT document_id FROM revisions GROUP BY document_id HAVING COUNT(*) > 1 LIMIT 1`)[0];
+  if (revised) {
+    const chain = lifecycle.versionChain(revised.document_id);
+    ok('each entry in a version history carries its own author',
+      chain.every((r) => 'uploaded_by_name' in r),
+      chain.map((r) => `${r.revision}:${r.uploaded_by_name}`).join(' '));
+  }
+
+  /* Joined live, not frozen: this column answers "who do I ask about this
+   * document", and that is the person's CURRENT name. The audit log is the
+   * opposite — it freezes actor_name because history is never rewritten
+   * (BR-05) — and the two must not be confused for one another. */
+  const sample = withCurrent.find((r) => r.current.uploadedById);
+  if (sample) {
+    const before = sample.current.uploadedBy;
+    run('UPDATE users SET full_name = ? WHERE id = ?', 'Renamed Person', sample.current.uploadedById);
+    const after = libraryRows(admin, {}).find((r) => r.id === sample.id);
+    eq('a renamed uploader shows under their new name', after.current.uploadedBy, 'Renamed Person');
+    run('UPDATE users SET full_name = ? WHERE id = ?', before, sample.current.uploadedById);
+  }
 }
 
 section('AC-04 — incremental re-index touches only changed clauses');
