@@ -1701,6 +1701,21 @@ section('HTTP layer — the API is the security boundary, not the menu');
       keys.filter((k) => cat.strings[k] === enCat.body.strings[k]).slice(0, 5).join(', '));
   }
 
+  /* The account menu draws its own icon column: every row renders
+   * <span class="ic">, and .acctitem .ic is fixed-width. A label that carried a
+   * glyph of its own therefore printed the icon TWICE and pushed its text out of
+   * line with the rows that did not — "⚙ ⚙ Open admin workspace". Two of the
+   * three labels did exactly that, in all three languages. The row owns the
+   * icon, so these labels are text. */
+  const MENU_LABELS = ['menu.profile', 'nav.admin', 'nav.signOut'];
+  for (const [code, cat] of [['en', enCat.body], ['km', kmCat], ['ko', koCat]]) {
+    for (const k of MENU_LABELS) {
+      const v = cat.strings[k] || '';
+      ok(`${code} ${k} starts with a word, not an icon the row already draws`,
+        /^\p{L}/u.test(v), JSON.stringify(v));
+    }
+  }
+
   /* Provenance, carried in the payload rather than in a comment nobody reads:
    * the clients badge an unreviewed language so a reader is told the strings are
    * provisional instead of finding out from a colleague. */

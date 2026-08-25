@@ -49,8 +49,8 @@ const EN = {
   'nav.yesterday': 'YESTERDAY',
   'nav.thisWeek': 'THIS WEEK',
   'nav.earlier': 'EARLIER',
-  'nav.admin': '⚙ Open admin workspace →',
-  'nav.signOut': '⏏ Sign out',
+  'nav.admin': 'Open admin workspace →',
+  'nav.signOut': 'Sign out',
   'nav.noDepartment': 'no department',
 
   'hdr.newChat': 'New chat',
@@ -113,8 +113,8 @@ const KM = {
   'nav.yesterday': 'ម្សិលមិញ',
   'nav.thisWeek': 'សប្តាហ៍នេះ',
   'nav.earlier': 'មុននេះ',
-  'nav.admin': '⚙ បើកកន្លែងគ្រប់គ្រង →',
-  'nav.signOut': '⏏ ចាកចេញ',
+  'nav.admin': 'បើកកន្លែងគ្រប់គ្រង →',
+  'nav.signOut': 'ចាកចេញ',
   'nav.noDepartment': 'គ្មានផ្នែក',
 
   'hdr.newChat': 'ការសន្ទនាថ្មី',
@@ -177,8 +177,8 @@ const KO = {
   'nav.yesterday': '어제',
   'nav.thisWeek': '이번 주',
   'nav.earlier': '이전',
-  'nav.admin': '⚙ 관리 화면 열기 →',
-  'nav.signOut': '⏏ 로그아웃',
+  'nav.admin': '관리 화면 열기 →',
+  'nav.signOut': '로그아웃',
   'nav.noDepartment': '부서 없음',
 
   'hdr.newChat': '새 대화',
