@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
 import { config, resolveRef, asDay } from './config.js';
-import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING } from './rbac.js';
+import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
@@ -323,13 +323,13 @@ export async function handleApi(req, res, url, body) {
      *
      * Rows arrive sorted, so a client groups by walking the list and starting a
      * new group whenever primaryRole changes. It never needs the rank itself. */
-    const rank = LANDING.map(([key]) => key);
-    const rankOf = (key) => { const i = rank.indexOf(key); return i < 0 ? rank.length : i; };
     /* active = 1 only. Every card here signs you in the moment it is clicked,
      * so offering a deactivated account is offering a button that can only fail:
      * login() matches on "username = ? AND active = 1", and the screen answers
      * "invalid credentials" for an account that exists and is simply switched
      * off. A shortcut list must not contain shortcuts that cannot work. */
+    // Every role, in rank order — the sort below reads a position from it.
+    const order = rankRoles(Object.keys(ROLE_PERMS));
     const rows = all(
       `SELECT u.username, u.full_name, GROUP_CONCAT(r.key) roles FROM users u
          LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
@@ -337,8 +337,7 @@ export async function handleApi(req, res, url, body) {
         GROUP BY u.id ORDER BY u.id`)
       .map((u) => {
         // Most-privileged first, so roleKeys[0] is the one that decides the group.
-        const roleKeys = (u.roles || '').split(',').filter(Boolean)
-          .sort((a, b) => rankOf(a) - rankOf(b));
+        const roleKeys = rankRoles((u.roles || '').split(','));
         return {
           ...u,
           roleKeys,
@@ -350,7 +349,7 @@ export async function handleApi(req, res, url, body) {
           password: 'demo1234',
         };
       })
-      .sort((a, b) => rankOf(a.primaryRole) - rankOf(b.primaryRole)
+      .sort((a, b) => order.indexOf(a.primaryRole) - order.indexOf(b.primaryRole)
         || a.full_name.localeCompare(b.full_name));
     return json(res, 200, rows);
   }

@@ -102,11 +102,18 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
                   <span className="mono" style={{ fontSize: '9.5px', color: 'var(--ink-mute)' }}>
                     {u.email ?? ''}</span></td>
                 <td className="mono">{u.username}</td>
-                <td className="roleset">
-                  {(u.role_keys ?? '').split(',').filter(Boolean).length
-                    ? (u.role_keys ?? '').split(',').filter(Boolean).map((k) => (
-                      <span key={k} className="tagx role">◆ {k.replace(/_/g, ' ')}</span>
-                    ))
+                {/* The PRIMARY role only, ranked by the server — the same
+                    ranking the sign-in screen groups by, so the two screens
+                    cannot disagree about which role is primary. The rest are
+                    named on the row's tooltip, and the Roles dialog still shows
+                    every one: an admin screen must not lose the fact that
+                    someone holds two. */}
+                <td className="roleset"
+                  title={(u.roleLabels ?? []).length > 1
+                    ? `Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}` : ''}>
+                  {u.primaryRoleLabel
+                    ? <span className="tagx role">◆ {u.primaryRoleLabel}{
+                      (u.roleLabels ?? []).length > 1 ? ` +${u.roleLabels.length - 1}` : ''}</span>
                     : <span className="mono" style={{ color: 'var(--ink-mute)' }}>none</span>}
                 </td>
                 <td className="mono" title="* = may manage that department">{u.dept_codes ?? '—'}</td>

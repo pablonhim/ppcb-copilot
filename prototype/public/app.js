@@ -2183,7 +2183,6 @@ async function drawSettingsPane(pane) {
   let after = null;
 
   if (pane === 'users') {
-    const roleTag = (k) => `<span class="tagx role">◆ ${esc(k.replace(/_/g, ' '))}</span>`;
     const roleOpts = d.roles.map((r) => ({
       value: r.key, label: `${r.name} (${r.permCount} keys)`,
       hint: r.immutable ? 'Permission set is locked' : '',
@@ -2209,8 +2208,10 @@ async function drawSettingsPane(pane) {
         <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
           <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
           <td class="mono">${esc(u.username)}</td>
-          <td class="roleset">${(u.role_keys || '').split(',').filter(Boolean).map(roleTag).join('')
-    || '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
+          <td class="roleset" title="${(u.roleLabels || []).length > 1
+    ? esc(`Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}`) : ''}">${u.primaryRoleLabel
+    ? `<span class="tagx role">◆ ${esc(u.primaryRoleLabel)}${(u.roleLabels || []).length > 1 ? ` +${u.roleLabels.length - 1}` : ''}</span>`
+    : '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
           <td class="mono" title="* = may manage that department">${esc(u.dept_codes || '—')}</td>
           <td class="mono" style="font-size:9.5px" title="Derived from their department — a branch is not set on a person">${
     u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : '<span style="color:var(--ink-mute)">no department</span>'}</td>

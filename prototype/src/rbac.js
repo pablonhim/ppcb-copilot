@@ -85,6 +85,22 @@ export const LANDING = [
   ['DOC_MANAGER', 'library'], ['STAFF', 'ask'],
 ];
 
+/**
+ * Role keys, most-privileged first — so `rankRoles(keys)[0]` is the one a screen
+ * files a person under.
+ *
+ * Reuses the §8.0(5) landing-page ranking rather than inventing a second order,
+ * and lives here so the sign-in screen and the Users & Roles table cannot
+ * disagree about which of someone's roles is the primary one. They already did:
+ * the table listed Thida as "Doc Manager, Approval Manager" (database order)
+ * while the sign-in filed her under Approval Manager.
+ */
+export function rankRoles(keys) {
+  const order = LANDING.map(([key]) => key);
+  const rankOf = (k) => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
+  return [...new Set(keys || [])].filter(Boolean).sort((a, b) => rankOf(a) - rankOf(b));
+}
+
 /** Full principal: roles, permission keys (union across roles), departments. */
 /**
  * SUPER_ADMIN's key set is not editable at runtime.

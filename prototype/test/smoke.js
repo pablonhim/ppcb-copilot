@@ -1372,6 +1372,7 @@ section('HTTP layer — the API is the security boundary, not the menu');
    * matches on "username = ? AND active = 1" and the screen answers "invalid
    * credentials" for an account that exists and is merely switched off. */
   const adminMod = await import('../src/admin.js');
+  const adminMod2 = adminMod;
   const beforeCount = (await call('/api/demo-users')).body.length;
   const guineaPig = one("SELECT id, username FROM users WHERE username = 'rathana'");
   adminMod.updateUser(guineaPig.id, { active: false }, admin);
@@ -1384,6 +1385,31 @@ section('HTTP layer — the API is the security boundary, not the menu');
   eq('because signing in as one really is refused', cannot.status, 401);
   adminMod.updateUser(guineaPig.id, { active: true }, admin);
   eq('reactivating puts them back on the list', (await call('/api/demo-users')).body.length, beforeCount);
+
+  /* The Users table and the sign-in screen must agree on which of someone's
+   * roles is the primary one. They did not: the table listed roles in database
+   * order ("Doc Manager, Approval Manager") while the sign-in filed the same
+   * person under Approval Manager. One ranking, on the server, used by both. */
+  const { rankRoles } = await import('../src/rbac.js');
+  eq('the ranking puts the more privileged role first',
+    rankRoles(['DOC_MANAGER', 'APPROVAL_MANAGER']).join(','), 'APPROVAL_MANAGER,DOC_MANAGER');
+  eq('and it does not depend on the order it was given',
+    rankRoles(['APPROVAL_MANAGER', 'DOC_MANAGER']).join(','),
+    rankRoles(['DOC_MANAGER', 'APPROVAL_MANAGER']).join(','));
+  eq('duplicates and blanks are dropped', rankRoles(['STAFF', 'STAFF', '', null]).join(','), 'STAFF');
+
+  /* A two-role person: the table badges ONE role and names the rest on the
+   * tooltip, and it has to be the same one the sign-in groups them under. */
+  const twoRoles = one("SELECT id FROM users WHERE username = 'thida'");
+  adminMod2.setUserRoles(twoRoles.id, ['DOC_MANAGER', 'APPROVAL_MANAGER'], admin);
+  const row = adminMod2.listUsers().find((u) => u.id === twoRoles.id);
+  eq('the row still records BOTH roles for the dialog to read',
+    row.roleKeys.length, 2, row.roleKeys.join(','));
+  eq('but badges the primary one', row.primaryRoleLabel, 'Approval Manager');
+  eq('ranked most-privileged-first', row.roleKeys.join(','), 'APPROVAL_MANAGER,DOC_MANAGER');
+  const card = (await call('/api/demo-users')).body.find((u) => u.username === 'thida');
+  eq('and the sign-in card agrees on the primary', card.primaryRole, row.primaryRole);
+  eq('and on the whole ranked list', card.roleKeys.join(','), row.roleKeys.join(','));
   const rankOrder = ['SUPER_ADMIN', 'AUDITOR', 'APPROVAL_MANAGER', 'DOC_MANAGER', 'STAFF'];
   const seenRanks = demo.body.map((u) => rankOrder.indexOf(u.primaryRole));
   ok('rows arrive sorted by authority, so grouping is a walk not a sort',

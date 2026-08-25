@@ -28,7 +28,7 @@
  * ========================================================================= */
 import { all, one, run, tx } from './db.js';
 import { audit } from './audit.js';
-import { PERMS, ROLE_PERMS, IMMUTABLE_ROLES, permsForRole } from './rbac.js';
+import { PERMS, ROLE_PERMS, ROLE_NAMES, IMMUTABLE_ROLES, permsForRole, rankRoles } from './rbac.js';
 import { makeHash } from './hash.js';
 
 export class AdminError extends Error {
@@ -113,7 +113,7 @@ const roleIdsOf = (userId) => all(
  * department set that spans branches.
  */
 export function listUsers() {
-  return all(
+  const rows = all(
     `WITH home AS (
        SELECT ud.user_id, MIN(d.id) AS dept_id
          FROM user_departments ud JOIN departments d ON d.id = ud.dept_id
@@ -134,6 +134,16 @@ export function listUsers() {
        LEFT JOIN departments d ON d.id = h.dept_id
        LEFT JOIN branches b  ON b.id = d.branch_id
       ORDER BY u.username`);
+  return rows.map((u) => {
+    const roleKeys = rankRoles((u.role_keys || '').split(','));
+    return {
+      ...u,
+      roleKeys,
+      roleLabels: roleKeys.map((k) => ROLE_NAMES[k] || k),
+      primaryRole: roleKeys[0] || null,
+      primaryRoleLabel: roleKeys.length ? (ROLE_NAMES[roleKeys[0]] || roleKeys[0]) : null,
+    };
+  });
 }
 
 export function createUser(input, actor) {

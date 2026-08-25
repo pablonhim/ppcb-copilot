@@ -701,6 +701,11 @@ export type BranchKind = 'HEAD_OFFICE' | 'BRANCH' | 'PROVINCIAL' | 'SUB_BRANCH';
  * so these three fields are read-only wherever they appear.
  */
 export interface AdminUser {
+  /** Ranked most-privileged-first by the server; see rbac.js rankRoles. */
+  roleKeys: string[];
+  roleLabels: string[];
+  primaryRole: string | null;
+  primaryRoleLabel: string | null;
   id: number;
   username: string;
   full_name: string;
