@@ -6,7 +6,8 @@
  * it that way.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Api, ApiError, onSessionLost } from '../api';
+import { Api, ApiError, onSessionLost, SESSION_ENDED } from '../api';
+import { installApiLinkGuard } from './apiLinkGuard';
 import type { MenuItem, Principal } from '../types';
 
 export interface Session {
@@ -52,8 +53,11 @@ export function useSession(): Session {
    * told their session ended rather than silently finding themselves logged
    * out mid-task. */
   useEffect(() => {
-    onSessionLost((message) => { setUser(null); setMenu([]); setExpired(message); });
-    return () => onSessionLost(null);
+    const dropToLogin = (message: string) => { setUser(null); setMenu([]); setExpired(message); };
+    onSessionLost(dropToLogin);
+    // Download and export anchors bypass api() entirely; see apiLinkGuard.
+    const stopGuard = installApiLinkGuard(() => dropToLogin(SESSION_ENDED));
+    return () => { onSessionLost(null); stopGuard(); };
   }, []);
 
   const signIn = useCallback(async (username: string, password: string) => {

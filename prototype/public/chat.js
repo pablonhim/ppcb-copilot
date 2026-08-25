@@ -649,6 +649,34 @@ function markTerms(root, question) {
   }
 }
 
+/* ------------------------------------------------ API links
+ * Downloads and CSV exports are plain <a href="/api/..."> — the browser fetches
+ * them itself, so they never pass through api() and never see its 401 rule. On a
+ * dead session the server answers with JSON, and the browser RENDERS it: the
+ * file popup fills with {"error":"not authenticated"} instead of the document.
+ * That is the last place the words could still appear.
+ *
+ * One delegated listener covers every such link, now and later. The click is
+ * held, the session checked (/session answers 200 either way, so this can never
+ * be the thing that trips the rule), then the SAME anchor is clicked again with
+ * a marker so the guard steps aside — which keeps the browser's own download
+ * behaviour exactly as it was, rather than reimplementing it with location or a
+ * blob.
+ */
+function guardApiLinks(onDead) {
+  document.addEventListener('click', async (e) => {
+    const a = e.target?.closest?.('a[href^="/api/"]');
+    if (!a || a.dataset.sessionChecked) return;
+    e.preventDefault();
+    let alive = false;
+    try { alive = !!(await api('/session')).authenticated; } catch { return; }
+    if (!alive) { onDead(); return; }
+    a.dataset.sessionChecked = '1';
+    a.click();
+    delete a.dataset.sessionChecked;
+  }, true);
+}
+
 /* ------------------------------------------------ boot */
 async function boot() {
   shell();
@@ -662,6 +690,7 @@ async function boot() {
 }
 
 (async function start() {
+  guardApiLinks(() => { S.me = null; login('Your session has ended. Please sign in again.'); });
   console.info('[policy-assistant] UI build', document.body?.dataset?.build || 'unknown');
   try {
     const r = await api('/session');
