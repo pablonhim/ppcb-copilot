@@ -18,20 +18,19 @@ import type {
 import { can } from '../../shell/useSession';
 import { toast } from '../../ui/Toasts';
 import { useAsync } from '../../ui/useAsync';
+import type { PickedFile, UploadOptions } from '../../ui/FileDrop';
+import { FileDrop } from '../../ui/FileDrop';
 import type { Nav } from '../AdminApp';
 
-/** The sample corpus the prototype uploads from — there is no file picker. */
-const SAMPLES = [
-  'POL-CMP-0001_AML-CFT-Policy_v2.0.md',
-  'POL-CMP-0001_AML-CFT-Policy_v1.0.md',
-  'GDL-FXB-0001_FX-Remittance-Guideline_v3.0.md',
-  'GDL-CRD-0001_Credit-Card-Issuance-Guideline_v3.0.md',
-  'POL-HRM-0001_Code-of-Conduct_v5.0.md',
-  'POL-HRM-0002_Leave-Policy_v1.0.docx',
-  'SOP-OPS-0001_Branch-Cash-Handling_v2.0.md',
-  'POL-CRE-0001_MA-Project-Guideline_v1.0.md',
-  'SOP-HRM-0001_Staff-Overseas-Travel-SOP_v1.0_SCANNED.pdf',
-];
+/* The limits and the sample corpus are SERVED — see GET /upload/options. The
+ * list used to be hard-coded here and in the other client, and the two had
+ * drifted from the samples directory and from the server's real 50 MB limit. */
+const FALLBACK_OPTIONS: UploadOptions = {
+  maxBytes: 50 * 1024 * 1024,
+  maxFilenameChars: 100,
+  extensions: ['.txt', '.md', '.docx', '.pdf'],
+  samples: [],
+};
 
 type AccessMode = 'ALL_STAFF' | 'DEPT' | 'DEPT_ROLE' | 'USERS';
 type Route = 'ALL' | 'SPECIFIC';
@@ -46,10 +45,15 @@ export function UploadScreen({ user, nav, documentId }: {
   const meta = useAsync(async () => {
     const settings = await Api.settings().catch(() => null);
     const doc = documentId ? await Api.document(documentId).catch(() => null) : null;
-    return { settings, doc };
+    const options = await Api.uploadOptions().catch(() => FALLBACK_OPTIONS);
+    return { settings, doc, options };
   }, [documentId]);
 
-  const [samplePath, setSamplePath] = useState(SAMPLES[0] ?? '');
+  const [samplePath, setSamplePath] = useState('');
+  /* A real upload and a sample pick are mutually exclusive: whichever the
+   * uploader chose last is the one that is sent, and the other control says so
+   * rather than sitting there looking equally armed. */
+  const [picked, setPicked] = useState<PickedFile | null>(null);
   const [revKind, setRevKind] = useState<'MAJOR' | 'MINOR'>('MAJOR');
   const [title, setTitle] = useState('');
   const [deptId, setDeptId] = useState<number>(0);
@@ -72,6 +76,7 @@ export function UploadScreen({ user, nav, documentId }: {
   const doc: DocDetail | null = meta.data?.doc ?? null;
   const isRevision = !!doc;
   const settings = meta.data?.settings ?? null;
+  const options = meta.data?.options ?? FALLBACK_OPTIONS;
 
   const depts = useMemo(() => settings?.departments
     ?? user.departments.map((d) => ({ id: d.id, code: d.code, name: d.name })), [settings, user]);
@@ -89,6 +94,9 @@ export function UploadScreen({ user, nav, documentId }: {
   useEffect(() => {
     if (!docTypeId && types[0]) setDocTypeId(types[0].id);
   }, [types, docTypeId]);
+  useEffect(() => {
+    if (!samplePath && options.samples[0]) setSamplePath(options.samples[0]);
+  }, [options, samplePath]);
 
   const owningDept = isRevision ? doc.document.dept_id : deptId;
   const chosenType = types.find((t) => t.id === docTypeId);
@@ -134,8 +142,13 @@ export function UploadScreen({ user, nav, documentId }: {
     setBusy(true);
     setMessage(null);
     try {
+      /* A real file wins over the sample pick. Sending both would leave the
+       * server to guess, and saveUpload() takes samplePath first — so the file
+       * the uploader just dropped would be silently ignored. */
       const body = {
-        samplePath,
+        ...(picked
+          ? { filename: picked.filename, contentBase64: picked.contentBase64 }
+          : { samplePath }),
         changeSummary: changeSummary || null,
         effectiveDate: effectiveDate || null,
         approvalRequired: approvalOn,
@@ -165,12 +178,8 @@ export function UploadScreen({ user, nav, documentId }: {
 
   return (
     <div className="accwrap" style={{ maxWidth: 880 }}>
-      <div className="dropzone">
-        ⬆ &nbsp;Pick a file from the sample corpus — Word (.docx), PDF or Markdown · max 50 MB<br />
-        <span style={{ fontFamily: 'var(--mono)', fontSize: '9.5px' }}>
-          A CONTENT HASH IS COMPUTED ON UPLOAD — A DUPLICATE IS WARNED, NOT DOUBLE-INDEXED (EC-07)
-        </span>
-      </div>
+      <FileDrop options={options} picked={picked} disabled={busy}
+        onPick={setPicked} onClear={() => setPicked(null)} />
 
       <div className="formgrid">
         <div className="ffield"><label>DOCUMENT</label>
@@ -192,9 +201,16 @@ export function UploadScreen({ user, nav, documentId }: {
         </div>
 
         <div className="ffield"><label>SOURCE FILE</label>
-          <select id="file" value={samplePath} onChange={(e) => setSamplePath(e.target.value)}>
-            {SAMPLES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select></div>
+          {picked ? (
+            <input disabled style={DISABLED} value={`${picked.filename} — uploaded file`} />
+          ) : (
+            <select id="file" value={samplePath} onChange={(e) => setSamplePath(e.target.value)}>
+              {options.samples.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          )}
+          <div className="edhint">{picked
+            ? 'The dropped file is what gets submitted — remove it above to pick from the corpus instead.'
+            : 'Or drop your own file in the zone above.'}</div></div>
 
         <div className="ffield"><label>TITLE</label>
           {isRevision

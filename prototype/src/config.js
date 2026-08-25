@@ -60,6 +60,17 @@ export const config = {
     maxFilenameChars: num(process.env.UPLOAD_MAX_NAME, 100),
   },
 
+  /* The REQUEST cap, which is not the file cap. A file arrives base64-encoded
+   * inside a JSON body, and base64 inflates by 4/3 — so a file at exactly the
+   * documented 50 MB limit is a ~67 MB request. The transport cap used to be a
+   * flat 64 MB, which meant a legitimate 50 MB file was refused with a bare
+   * "payload too large" before saveUpload() could refuse it in the bank's own
+   * words, and the real ceiling was silently ~48 MB. Derived from the file
+   * limit so the two cannot drift apart again. */
+  get uploadBodyBytes() {
+    return Math.ceil(this.upload.maxBytes * 4 / 3) + 1024 * 1024;   // + JSON envelope
+  },
+
   pipeline: {
     stageWeights: { PARSING: 0.10, CHUNKING: 0.10, SUMMARIZING: 0.25, EMBEDDING: 0.45, COMMIT: 0.10 },
     maxAttempts: num(process.env.MAX_ATTEMPTS, 3),

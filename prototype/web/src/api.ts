@@ -14,6 +14,7 @@
  *     interface from types.ts, so a renamed field is a compile error instead of
  *     an `undefined` that renders as empty.
  */
+import type { UploadOptions } from './ui/FileDrop';
 import type {
   AccessResponse, AccessTargets, AdminBranchesResponse, AdminDepartment, AdminUsersResponse,
   ApprovalDiff, ApprovalHistoryRow, ApprovalLine, ApprovalRow, Approver, AskResponse,
@@ -161,6 +162,11 @@ export const Api = {
     api<CreateRevisionResult>('/documents', { method: 'POST', body }),
   createRevision: (documentId: number, body: Record<string, unknown>) =>
     api<CreateRevisionResult>(`/documents/${documentId}/revisions`, { method: 'POST', body }),
+
+  // upload
+  /* The limits and the sample corpus, served rather than copied into each
+     client — the copies had already drifted from the server and from disk. */
+  uploadOptions: () => api<UploadOptions>('/upload/options'),
 
   // approvals
   /* The filter goes to the SERVER for both lists. The history is capped at 100

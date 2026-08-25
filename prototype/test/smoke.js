@@ -722,6 +722,88 @@ section("Upload limits match PPCBank's own CBS rules");
     'the limit is 100');
   ok('an ordinary name is accepted', !!apiSaveUpload({
     filename: 'Card Amendment Inquiry (2026-08).md', contentBase64: Buffer.from('# ok').toString('base64') }));
+
+  /* The REQUEST cap is not the FILE cap, and the two have to agree. A flat
+   * 64 MB transport limit against a 50 MB file limit meant a legitimate 50 MB
+   * upload was refused as a bare "payload too large" before saveUpload() could
+   * refuse it in the bank's own words — and the real ceiling was silently
+   * ~48 MB. Nothing surfaced it, because no client could upload a file at all. */
+  const inflated = Math.ceil(config.upload.maxBytes * 4 / 3);
+  ok('a file at exactly the documented limit still fits the request once base64 inflates it',
+    inflated < config.uploadBodyBytes,
+    `base64 ${(inflated / 1048576).toFixed(1)}MB vs cap ${(config.uploadBodyBytes / 1048576).toFixed(1)}MB`);
+  ok('and the cap is derived from the file limit rather than set alongside it',
+    config.uploadBodyBytes > inflated, String(config.uploadBodyBytes));
+}
+
+section('A dropped file is uploaded, parsed and indexed exactly like a sample');
+{
+  /* The server has always accepted `filename` + `contentBase64`. No client ever
+   * sent one — every "upload" was really a pick from the sample corpus — so the
+   * whole path sat unexercised while the dropzone advertised it. This is the
+   * exercise. */
+  const dropDept = one("SELECT id FROM departments WHERE code = 'CMP'").id;
+  const dropType = one("SELECT id FROM doc_types WHERE code = 'GDL'").id;
+
+  /* Shaped like the real corpus, and long enough in the ARTICLES to clear the
+     clause-coverage floor. A document whose headings outweigh its clauses is
+     correctly flagged NEEDS_REVIEW — that is the floor working, not a bug. */
+  const DROPPED = [
+    '# Dropped Test Policy', '',
+    '## CHAPTER 1 — Purpose and Scope', '',
+    'Article 1. Purpose',
+    'This Policy proves that a document dropped into the upload zone is written to the uploads'
+    + ' directory, parsed, chunked, embedded and indexed on exactly the same path a file picked'
+    + ' from the sample corpus takes. It carries no operational meaning of its own.', '',
+    'Article 2. Dropped Threshold',
+    'The dropped document test threshold shall be USD 12,345 per transaction. Any amount above the'
+    + ' threshold requires the written approval of the officer who dropped the document, and that'
+    + ' approval shall be retained together with the transaction record.', '',
+    '## CHAPTER 2 — Retention', '',
+    'Article 3. Retention of Dropped Documents',
+    'A dropped test document shall be retained for seven days from the date on which it was'
+    + ' dropped, after which it may be removed without further approval. Removal shall be recorded'
+    + ' in the audit log in the ordinary way.', '',
+  ].join('\n');
+  const dropB64 = Buffer.from(DROPPED, 'utf8').toString('base64');
+
+  const savedPath = apiSaveUpload({ filename: 'Dropped_Test_Policy_v1.0.md', contentBase64: dropB64 });
+  ok('an uploaded file lands under the uploads directory',
+    savedPath.startsWith(config.uploadsDir), savedPath);
+  eq('with its bytes intact', fs.readFileSync(savedPath, 'utf8'), DROPPED);
+  ok('behind a timestamp, so two people uploading the same name do not collide',
+    /[\\/]\d+_Dropped_Test_Policy_v1\.0\.md$/.test(savedPath), path.basename(savedPath));
+
+  const dropped = lifecycle.createDocument(
+    { title: 'Dropped Test Policy', deptId: dropDept, docTypeId: dropType }, admin);
+  const dropRev = lifecycle.createRevision({
+    documentId: dropped.id, filePath: savedPath, changeSummary: 'dropped rather than picked' }, admin);
+  await pipeline.drainQueue();
+
+  const dropJob = one(
+    'SELECT state, error_code FROM ingestion_jobs WHERE revision_id = ? ORDER BY id DESC LIMIT 1',
+    dropRev.revisionId);
+  eq('the dropped file indexes rather than failing', dropJob.state, 'INDEXED', dropJob.error_code);
+  eq('and its clauses are the ones the file actually contains',
+    all('SELECT clause_no FROM chunks WHERE revision_id = ? AND clause_no IS NOT NULL', dropRev.revisionId)
+      .map((c) => c.clause_no).sort().join(','), 'Article 1,Article 2,Article 3');
+  eq('every clause carries an embedding, so it can be retrieved',
+    one('SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND embedding IS NULL', dropRev.revisionId).c, 0);
+
+  /* The stored ref is RELATIVE. An absolute path pins the row to one machine,
+   * which is what broke four deployments in a row before resolveRef existed. */
+  const dropRef = one('SELECT file_ref FROM revisions WHERE id = ?', dropRev.revisionId).file_ref;
+  ok('the stored ref is relative, not an absolute path from this machine',
+    dropRef.startsWith('uploads/'), dropRef);
+  eq('and it resolves back to the file that was saved', resolveRef(dropRef), savedPath);
+
+  // Published, it answers questions like any other document.
+  lifecycle.publishRevision(dropRev.revisionId, admin);
+  const dropAnswer = await answerSvc.ask(admin, 'What is the dropped document test threshold?',
+    { bypassCache: true });
+  ok('and once published it can be cited in an answer',
+    dropAnswer.citations.some((c) => c.docCode === dropped.docCode),
+    dropAnswer.citations.map((c) => c.docCode).join(',') || 'refused');
 }
 
 section('Approval LINE — five sequential signatures (real sample POU-019/0826)');

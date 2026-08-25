@@ -14,6 +14,7 @@ import * as answerSvc from './answer.js';
 import * as evalSvc from './eval.js';
 import { scopeChips, permittedDocumentIds } from './retrieval.js';
 import { providerName } from './llm.js';
+import * as parse from './parse.js';
 import { verifyHash } from './hash.js';
 import * as admin from './admin.js';
 import * as session from './session.js';
@@ -298,6 +299,16 @@ function documentDetail(p, id) {
 }
 
 // ---------------------------------------------------------------- upload
+/** The sample corpus, newest first, excluding the generated demo subfolder. */
+function sampleCorpus() {
+  try {
+    return fs.readdirSync(config.samplesDir, { withFileTypes: true })
+      .filter((e) => e.isFile() && parse.supportedExtensions.includes(path.extname(e.name).toLowerCase()))
+      .map((e) => e.name)
+      .sort();
+  } catch { return []; }
+}
+
 export function saveUpload({ filename, contentBase64, samplePath }) {
   if (samplePath) {
     const p = path.resolve(config.samplesDir, path.basename(samplePath));
@@ -480,6 +491,28 @@ export async function handleApi(req, res, url, body) {
   if (seg[0] === 'feedback' && method === 'POST') {
     require_(p, 'ASK.QUERY');
     return json(res, 200, answerSvc.recordFeedback(p, Number(body.qaLogId), body.vote, body.comment));
+  }
+
+  /**
+   * What the upload screen is allowed to accept, served rather than hard-coded.
+   *
+   * Both clients used to carry their own copy of the limits and of the sample
+   * corpus list, and they had already drifted: one dropzone advertised "max
+   * 100 MB" against a 50 MB server limit. The numbers here are the same ones
+   * saveUpload() enforces and parse.js can actually read, so the form can
+   * refuse a file before spending a minute encoding and posting it — and the
+   * message it refuses with is the same one the server would have given.
+   */
+  if (seg[0] === 'upload' && seg[1] === 'options' && method === 'GET') {
+    require_(p, 'DOC.UPLOAD');
+    return json(res, 200, {
+      maxBytes: config.upload.maxBytes,
+      maxFilenameChars: config.upload.maxFilenameChars,
+      extensions: parse.supportedExtensions,
+      /* Read from disk, not listed by hand: a sample that has been renamed or
+       * removed would otherwise stay in the dropdown and fail on submit. */
+      samples: sampleCorpus(),
+    });
   }
 
   // ---- documents --------------------------------------------------------

@@ -24,7 +24,13 @@ function readBody(req) {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > 64 * 1024 * 1024) { reject(Object.assign(new Error('payload too large'), { status: 413 })); req.destroy(); return; }
+      /* Sized so a file at the documented limit fits once base64 has inflated
+         it — see config.uploadBodyBytes. Anything past THIS is refused as
+         transport; anything under it reaches saveUpload(), which refuses an
+         oversized file in PPCBank's own wording. */
+      if (size > config.uploadBodyBytes) {
+        reject(Object.assign(new Error('payload too large'), { status: 413 })); req.destroy(); return;
+      }
       chunks.push(c);
     });
     req.on('end', () => {

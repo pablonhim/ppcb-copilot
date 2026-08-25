@@ -1449,6 +1449,158 @@ function drawAccessFrom(doc, working, acc, d, settings) {
   $('#cancelAcc').onclick = () => { S.screen = 'det'; renderShell(); };
 }
 
+/* ---------------------------------------------------------------- dropzone
+ * The upload zone is a real drop target, a real button and a real validator.
+ *
+ * It used to be a dashed rectangle with a sentence in it. The server has always
+ * accepted a genuine upload (filename + contentBase64); neither client ever
+ * sent one, so every "upload" was really a pick from the sample corpus and the
+ * rectangle advertised something that could not be done.
+ *
+ * Three things beyond drag and drop:
+ *   1. REFUSE BEFORE ENCODING. Reading a 50 MB file to base64 costs real time
+ *      and memory and posting it costs more, so the size, name and extension are
+ *      checked against the limits the SERVER served — in the server's own
+ *      wording, so the form and the API never disagree.
+ *   2. REACHABLE WITHOUT A MOUSE. The zone is a button: Enter or Space opens
+ *      the picker.
+ *   3. SAY WHAT IS ATTACHED. Once a file is chosen the zone stops advertising
+ *      and reports the name and size, with a way to take it back off.
+ *
+ * UP holds the pending file for the screen; it is cleared whenever the upload
+ * screen is drawn, so a file left behind cannot be submitted with a later form. */
+const UP = { file: null, options: null };
+
+const UPLOAD_FALLBACK = {
+  maxBytes: 50 * 1024 * 1024, maxFilenameChars: 100,
+  extensions: ['.txt', '.md', '.docx', '.pdf'], samples: [],
+};
+
+const prettyBytes = (n) => (n >= 1048576
+  ? `${(n / 1048576).toFixed(1)} MB`
+  : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/* PPCBank's own upload rules, quoted from the CBS check dialog in the user guide
+ * it supplied, and the same three saveUpload() enforces. Staff are trained on
+ * this wording, so the form reuses it rather than inventing its own. */
+function uploadReject(file, o) {
+  const dot = file.name.lastIndexOf('.');
+  const ext = dot < 0 ? '' : file.name.slice(dot).toLowerCase();
+  if (!o.extensions.includes(ext)) {
+    return `${ext || 'that'} is not a readable format — ${o.extensions.join(', ')} only`;
+  }
+  if (file.name.length > o.maxFilenameChars) {
+    return `file name is ${file.name.length} characters — the limit is ${o.maxFilenameChars}`;
+  }
+  if (/[^\w.\- ()]/.test(file.name)) {
+    return 'file name contains special characters — use letters, digits, spaces, dot, hyphen, '
+      + 'underscore and brackets only';
+  }
+  if (file.size > o.maxBytes) {
+    return `file is ${prettyBytes(file.size)} — the limit is ${o.maxBytes / 1048576} MB`;
+  }
+  if (file.size === 0) return 'that file is empty';
+  return null;
+}
+
+/* FileReader, not arrayBuffer + btoa: btoa on a 50 MB string overflows. */
+const readAsBase64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onerror = () => reject(new Error('the file could not be read'));
+  r.onload = () => {
+    const url = String(r.result || '');
+    const comma = url.indexOf(',');
+    resolve(comma < 0 ? '' : url.slice(comma + 1));
+  };
+  r.readAsDataURL(file);
+});
+
+/* The SOURCE FILE row has to stop looking armed once a file is attached, or the
+   form shows two source controls and only one of them is real. */
+const sourceFileHtml = (samples) => (UP.file
+  ? `<input value="${esc(UP.file.filename)} — uploaded file" disabled style="background:#f3f4f7;">
+     <div class="edhint">The dropped file is what gets submitted — remove it above to pick from the corpus instead.</div>`
+  : `<select id="file">${samples.map((x) => `<option>${esc(x)}</option>`).join('')}</select>
+     <div class="edhint">Or drop your own file in the zone above.</div>`);
+
+function dropzoneHtml(o, err) {
+  if (UP.file) {
+    return `<div class="dropzone has" id="dz">
+      <span class="fic" aria-hidden="true">📄</span>
+      <span class="fnm">${esc(UP.file.filename)}<br>
+        <span class="fsz">${esc(prettyBytes(UP.file.bytes))} · READY TO SUBMIT · A CONTENT HASH IS COMPUTED ON UPLOAD (EC-07)</span></span>
+      <button type="button" class="drop-x" id="dzPick">Replace</button>
+      <button type="button" class="drop-x" id="dzClear">Remove</button>
+    </div>${err ? `<div class="drop-err">${esc(err)}</div>` : ''}`;
+  }
+  return `<div class="dropzone" id="dz" role="button" tabindex="0"
+    aria-label="Drop a document here, or press Enter to browse">
+    ⬆ &nbsp;<b>Drop a document here</b> or click to browse — ${esc(o.extensions.join(', '))} ·
+    max ${o.maxBytes / 1048576} MB<br>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;">A CONTENT HASH IS COMPUTED ON UPLOAD —
+      A DUPLICATE IS WARNED, NOT DOUBLE-INDEXED (EC-07) · OR PICK FROM THE SAMPLE CORPUS BELOW</span>
+    ${err ? `<div class="drop-err">${esc(err)}</div>` : ''}</div>`;
+}
+
+/** Wire the zone. `redraw` repaints the dropzone and the SOURCE FILE row. */
+function wireDropzone(redraw) {
+  const zone = $('#dz');
+  if (!zone) return;
+  const o = UP.options || UPLOAD_FALLBACK;
+  let input = $('#dzInput');
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'file';
+    input.id = 'dzInput';
+    input.hidden = true;
+    input.accept = o.extensions.join(',');
+    document.body.appendChild(input);
+  }
+
+  const take = async (file) => {
+    if (!file) return;
+    const why = uploadReject(file, o);
+    if (why) { redraw(why); return; }
+    try {
+      UP.file = { filename: file.name, contentBase64: await readAsBase64(file), bytes: file.size };
+      redraw(null);
+    } catch (e) { redraw(e.message); }
+  };
+
+  input.onchange = (e) => { const f = e.target.files?.[0]; e.target.value = ''; take(f); };
+  const open = () => input.click();
+  if ($('#dzPick')) $('#dzPick').onclick = open;
+  if ($('#dzClear')) $('#dzClear').onclick = () => { UP.file = null; redraw(null); };
+  if (!UP.file) {
+    zone.onclick = open;
+    zone.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    };
+  }
+
+  /* dragenter/dragleave fire for every child the pointer crosses, so a boolean
+   * flickers. Counting entries and exits keeps the highlight on while the
+   * pointer moves across the text inside the zone. */
+  let depth = 0;
+  zone.ondragenter = (e) => { e.preventDefault(); depth += 1; zone.classList.add('over'); };
+  // Without preventDefault the browser navigates to the file instead of dropping.
+  zone.ondragover = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+  zone.ondragleave = (e) => {
+    e.preventDefault(); depth -= 1;
+    if (depth <= 0) { depth = 0; zone.classList.remove('over'); }
+  };
+  zone.ondrop = (e) => {
+    e.preventDefault(); depth = 0; zone.classList.remove('over');
+    // Only ever the first: the form is one revision of one document.
+    take(e.dataTransfer.files?.[0]);
+  };
+}
+
+/* A file dropped anywhere else on the page must not be opened by the browser,
+   which replaces the whole app with the raw document. */
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { if (!e.target.closest?.('.dropzone')) e.preventDefault(); });
+
 /* ============================== UPLOAD ============================== */
 async function drawUpload() {
   setHead('upl');
@@ -1461,16 +1613,15 @@ async function drawUpload() {
 
   const depts = st?.departments || S.me.departments.map((d) => ({ id: d.id, name: d.name, code: d.code }));
   const types = st?.docTypes || [];
-  const samples = ['POL-CMP-0001_AML-CFT-Policy_v2.0.md', 'POL-CMP-0001_AML-CFT-Policy_v1.0.md',
-    'GDL-FXB-0001_FX-Remittance-Guideline_v3.0.md', 'GDL-CRD-0001_Credit-Card-Issuance-Guideline_v3.0.md',
-    'POL-HRM-0001_Code-of-Conduct_v5.0.md', 'POL-HRM-0002_Leave-Policy_v1.0.docx',
-    'SOP-OPS-0001_Branch-Cash-Handling_v2.0.md', 'POL-CRE-0001_MA-Project-Guideline_v1.0.md',
-    'SOP-HRM-0001_Staff-Overseas-Travel-SOP_v1.0_SCANNED.pdf'];
+  /* Served, not listed here — see GET /upload/options. Both clients used to
+   * carry their own copy of this list and of the limits, and both had drifted. */
+  UP.options = await api('/upload/options').catch(() => UPLOAD_FALLBACK);
+  UP.file = null;            // a file left from a previous visit is not this form's
+  const samples = UP.options.samples;
 
   paint(`
   <div class="accwrap" style="max-width:880px;">
-    <div class="dropzone">⬆ &nbsp;Pick a file from the sample corpus — Word (.docx), PDF or Markdown · max 100 MB<br>
-      <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;">A CONTENT HASH IS COMPUTED ON UPLOAD — A DUPLICATE IS WARNED, NOT DOUBLE-INDEXED (EC-07)</span></div>
+    <div id="dzwrap">${dropzoneHtml(UP.options)}</div>
     <div class="formgrid">
       <div class="ffield"><label>DOCUMENT</label>
         ${isRevision
@@ -1483,7 +1634,7 @@ async function drawUpload() {
               <option value="MINOR">${esc(doc.nextRevision.minor.revision)} — MINOR (editorial only)</option></select>`
           : '<input value="1.0 — first revision" disabled style="background:#f3f4f7;">'}</div>
       <div class="ffield"><label>SOURCE FILE</label>
-        <select id="file">${samples.map((s) => `<option>${esc(s)}</option>`).join('')}</select></div>
+        <div id="srcwrap">${sourceFileHtml(samples)}</div></div>
       <div class="ffield"><label>TITLE</label>
         <input id="title" value="${isRevision ? esc(doc.document.title) : ''}" ${isRevision ? 'disabled style="background:#f3f4f7;"' : 'placeholder="Document title"'}></div>
       <div class="ffield"><label>DEPARTMENT (OWNER)</label>
@@ -1549,6 +1700,16 @@ async function drawUpload() {
     </div>
     <div id="upMsg"></div>
   </div>`);
+
+  /* The zone and the SOURCE FILE row are redrawn together, because attaching a
+     file changes both — and only those two, so the rest of the half-filled form
+     survives dropping a file into it. */
+  const redrawDrop = (err) => {
+    $('#dzwrap').innerHTML = dropzoneHtml(UP.options, err);
+    $('#srcwrap').innerHTML = sourceFileHtml(samples);
+    wireDropzone(redrawDrop);
+  };
+  wireDropzone(redrawDrop);
 
   let appr = false;
   let accOn = false;
@@ -1662,7 +1823,10 @@ async function drawUpload() {
         $('#upMsg').innerHTML = '<div class="alert">Select at least one approver, or choose "All approvers in the owning department".</div>';
         return;
       }
-      const body = { samplePath: $('#file').value, changeSummary: $('#summary').value || null,
+      const body = { ...(UP.file
+        ? { filename: UP.file.filename, contentBase64: UP.file.contentBase64 }
+        : { samplePath: $('#file').value }),
+      changeSummary: $('#summary').value || null,
         effectiveDate: $('#eff').value || null, approvalRequired: appr,
         approverIds, accessRules: accessRules() };
       let out;

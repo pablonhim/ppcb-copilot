@@ -166,6 +166,25 @@ td .dm{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute
 .ffield input,.ffield select{border:1px solid var(--line);border-radius:5px;padding:8px 11px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);background:var(--surface);outline:none;}
 .dropzone{border:2px dashed var(--line);border-radius:8px;background:var(--surface);padding:26px;text-align:center;color:var(--ink-mute);font-size:13px;margin-bottom:16px;}
 .dropzone b{color:var(--teal);}
+/* The dropzone is a real drop target and a real button, so it has to LOOK like
+   one: a pointer, a focus ring for the keyboard, and an unmistakable state
+   while a file is over it. Without the hover/over states a dashed rectangle
+   reads as decoration, which is exactly what it used to be. */
+.dropzone{cursor:pointer;transition:border-color 140ms var(--ease,ease),background 140ms var(--ease,ease);}
+.dropzone:hover{border-color:var(--teal);color:var(--ink-soft);}
+.dropzone:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
+.dropzone.over{border-color:var(--teal);border-style:solid;background:var(--teal-soft);color:var(--teal);}
+/* A file IS attached: the zone stops advertising and starts reporting. */
+.dropzone.has{border-style:solid;border-color:var(--teal);background:var(--card);text-align:left;
+  display:flex;align-items:center;gap:13px;padding:16px 18px;}
+.dropzone.has .fic{font-size:22px;flex:none;}
+.dropzone.has .fnm{flex:1;min-width:0;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dropzone.has .fsz{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);letter-spacing:.06em;}
+.dropzone .drop-x{flex:none;background:none;border:1px solid var(--line);color:var(--ink-mute);
+  border-radius:var(--r-pill,3px);font-size:11px;padding:4px 10px;cursor:pointer;font-family:inherit;}
+.dropzone .drop-x:hover{border-color:var(--red);color:var(--red);}
+/* A refusal in the zone itself, next to the file that caused it. */
+.dropzone .drop-err{color:var(--red);font-size:12px;}
 .togglerow{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--line);padding:12px 14px;margin-top:14px;}
 .togglerow .sw2{width:34px;height:18px;border-radius:10px;background:var(--brass);position:relative;flex:none;margin-top:2px;}
 .togglerow .sw2::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);}
