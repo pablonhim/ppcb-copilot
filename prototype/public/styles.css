@@ -744,9 +744,11 @@ tr.grouprow > td {
    correctly for someone who cannot separate the hues, or in print. The colour
    is the fast path to "where are the approvers", not the only path.
 
-   A person holding two roles is filed under the higher one and badged with
-   both, rather than listed twice — one card per human, and the second role is
-   still visible on it.
+   A person holding two roles is filed under the higher one and badged with THAT
+   one — one card per human, one badge on it. They do still hold both keys
+   (§8.0(2): multiple roles = the union of their menus); the card's tooltip
+   lists them. A sign-in shortcut is not the place to teach the permission
+   model, and a second badge turned the card into a legend.
    ========================================================================== */
 .personas{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;}
 
@@ -772,18 +774,10 @@ tr.grouprow > td {
 .rolegrp .persona:hover{border-color:var(--role);background:var(--role-soft);}
 .rolegrp .persona .av{background:var(--role);}
 
-/* Every role the person holds, in words. The second badge is why a two-role
-   user needs only one card. */
+/* The role this card is filed under, in words — so the group's colour is never
+   the only thing carrying the meaning. */
 .rolechips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
 .rolechip{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.07em;
   padding:1px 5px;border-radius:var(--r-sm);white-space:nowrap;
   background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
 
-/* A badge carries ITS OWN role colour, not the group's — otherwise a Document
-   Manager who also approves would show two badges in the approval colour, and
-   the colour would stop meaning "role". */
-.rolechip[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}
-.rolechip[data-role="AUDITOR"]{--role:var(--role-auditor);--role-soft:var(--role-auditor-soft);--role-line:var(--role-auditor-line);}
-.rolechip[data-role="APPROVAL_MANAGER"]{--role:var(--role-approval);--role-soft:var(--role-approval-soft);--role-line:var(--role-approval-line);}
-.rolechip[data-role="DOC_MANAGER"]{--role:var(--role-doc);--role-soft:var(--role-doc-soft);--role-line:var(--role-doc-line);}
-.rolechip[data-role="STAFF"]{--role:var(--role-staff);--role-soft:var(--role-staff-soft);--role-line:var(--role-staff-line);}

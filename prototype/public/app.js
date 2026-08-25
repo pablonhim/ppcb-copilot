@@ -383,13 +383,22 @@ function groupByRole(users) {
   return groups;
 }
 
-const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
+/* The PRIMARY role only — the one this card is filed under. A second badge said
+ * something true but turned the card into a legend; the union of keys is the
+ * permission model (§8.0(2)), not something a sign-in shortcut has to teach.
+ * The full list is on the tooltip, so nothing is hidden. */
+const personaHtml = (u) => {
+  const labels = u.roleLabels || [];
+  const tip = labels.length > 1
+    ? `Holds ${labels.length} roles: ${labels.join(', ')}`
+    : (u.primaryRoleLabel || '');
+  return `<button class="persona" data-u="${esc(u.username)}" title="${esc(tip)}">
         <span class="av">${esc(initials(u.full_name))}</span>
         <span><span class="nm">${esc(u.full_name)}</span><br>
         <span class="rl">${esc(u.username)}</span>
-        <span class="rolechips">${(u.roleKeys || []).map((k, i) =>
-    `<span class="rolechip" data-role="${esc(k)}">${esc((u.roleLabels || [])[i] || k)}</span>`).join('')}</span></span>
+        <span class="rolechips"><span class="rolechip" data-role="${esc(u.primaryRole || '')}">${esc(u.primaryRoleLabel || '')}</span></span></span>
       </button>`;
+};
 
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => `
       <div class="rolegrp" data-role="${esc(g.key || '')}">

@@ -124,17 +124,23 @@ export function Login({ variant, message, onSignedIn }: Props) {
             <div className="rolerow">
               {g.users.map((u) => (
                 <button key={u.username} className="persona" data-u={u.username} disabled={busy}
+                  title={(u.roleLabels ?? []).length > 1
+                    ? `Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}`
+                    : u.primaryRoleLabel}
                   onClick={() => { setUsername(u.username); void go(u.username); }}>
                   <span className="av">{initials(u.full_name)}</span>
                   <span>
                     <span className="nm">{u.full_name}</span><br />
                     <span className="rl">{u.username}</span>
+                    {/* The PRIMARY role only — the one this card is filed under.
+                        A second badge said something true but turned the card
+                        into a legend; the union of keys is the permission model
+                        (§8.0(2)), not something a sign-in shortcut has to
+                        teach. The full list is on the card's tooltip. */}
                     <span className="rolechips">
-                      {(u.roleKeys ?? []).map((k, i) => (
-                        <span className="rolechip" key={k} data-role={k}>
-                          {u.roleLabels?.[i] ?? k}
-                        </span>
-                      ))}
+                      <span className="rolechip" data-role={u.primaryRole ?? undefined}>
+                        {u.primaryRoleLabel}
+                      </span>
                     </span>
                   </span>
                 </button>
