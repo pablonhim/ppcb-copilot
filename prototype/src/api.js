@@ -325,9 +325,15 @@ export async function handleApi(req, res, url, body) {
      * new group whenever primaryRole changes. It never needs the rank itself. */
     const rank = LANDING.map(([key]) => key);
     const rankOf = (key) => { const i = rank.indexOf(key); return i < 0 ? rank.length : i; };
+    /* active = 1 only. Every card here signs you in the moment it is clicked,
+     * so offering a deactivated account is offering a button that can only fail:
+     * login() matches on "username = ? AND active = 1", and the screen answers
+     * "invalid credentials" for an account that exists and is simply switched
+     * off. A shortcut list must not contain shortcuts that cannot work. */
     const rows = all(
       `SELECT u.username, u.full_name, GROUP_CONCAT(r.key) roles FROM users u
          LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
+        WHERE u.active = 1
         GROUP BY u.id ORDER BY u.id`)
       .map((u) => {
         // Most-privileged first, so roleKeys[0] is the one that decides the group.

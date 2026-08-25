@@ -1325,6 +1325,24 @@ section('HTTP layer — the API is the security boundary, not the menu');
   ok('and a primary role with a human label to group under',
     demo.body.every((u) => u.primaryRole && u.primaryRoleLabel),
     demo.body.filter((u) => !u.primaryRole).map((u) => u.username).join());
+
+  /* Every card on the sign-in screen signs you in the moment it is clicked, so
+   * a deactivated account listed there is a button that can only fail: login()
+   * matches on "username = ? AND active = 1" and the screen answers "invalid
+   * credentials" for an account that exists and is merely switched off. */
+  const adminMod = await import('../src/admin.js');
+  const beforeCount = (await call('/api/demo-users')).body.length;
+  const guineaPig = one("SELECT id, username FROM users WHERE username = 'rathana'");
+  adminMod.updateUser(guineaPig.id, { active: false }, admin);
+  const offered = (await call('/api/demo-users')).body.map((u) => u.username);
+  ok('a deactivated account is not offered as a sign-in shortcut',
+    !offered.includes(guineaPig.username), offered.join(','));
+  eq('and the list shrinks by exactly that one', offered.length, beforeCount - 1);
+  const cannot = await call('/api/login', { method: 'POST',
+    body: { username: guineaPig.username, password: 'demo1234' } });
+  eq('because signing in as one really is refused', cannot.status, 401);
+  adminMod.updateUser(guineaPig.id, { active: true }, admin);
+  eq('reactivating puts them back on the list', (await call('/api/demo-users')).body.length, beforeCount);
   const rankOrder = ['SUPER_ADMIN', 'AUDITOR', 'APPROVAL_MANAGER', 'DOC_MANAGER', 'STAFF'];
   const seenRanks = demo.body.map((u) => rankOrder.indexOf(u.primaryRole));
   ok('rows arrive sorted by authority, so grouping is a walk not a sort',
