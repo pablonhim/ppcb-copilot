@@ -168,11 +168,14 @@ function acctMenuHtml() {
       ? u.departments.map((d) => `<div>${esc(d.name)}${d.managed ? `<span class="mg"> · ${esc(tr('profile.manages'))}</span>` : ''}</div>`).join('')
       : esc(tr('nav.noDepartment'));
     return `<div class="acctmenu" role="menu">
-      <button class="acctitem" data-acct="root">${esc(tr('menu.back'))}</button>
+      <button class="acctback" data-acct="root">${esc(tr('menu.back'))}</button>
+      <div class="accthead">
+        <span class="av">${esc(initials(u.full_name))}</span>
+        <span class="acctwho"><span class="n">${esc(u.full_name)}</span><span class="u">${esc(u.username)}</span></span>
+      </div>
+      <div class="acctroles">${(u.roleLabels || u.roles).map((r) => `<span class="acctrole">${esc(r)}</span>`).join('')}</div>
       <dl class="acctfacts">
-        <dt>${esc(tr('profile.username'))}</dt><dd>${esc(u.username)}</dd>
         ${u.email ? `<dt>${esc(tr('profile.email'))}</dt><dd>${esc(u.email)}</dd>` : ''}
-        <dt>${esc(tr('profile.roles'))}</dt><dd>${esc(u.roles.join(', ').replace(/_/g, ' '))}</dd>
         <dt>${esc(tr('profile.departments'))}</dt><dd>${depts}</dd>
         ${u.branch ? `<dt>${esc(tr('profile.branch'))}</dt><dd>${esc(u.branch.code)} ${esc(u.branch.name)}</dd>` : ''}
         <dt>${esc(tr('profile.keys'))}</dt><dd>${u.perms.length}</dd>
@@ -208,7 +211,7 @@ function shell() {
           ${S.acct ? acctMenuHtml() : ''}
           <button class="acctbtn" id="acctbtn" aria-haspopup="menu" aria-expanded="${!!S.acct}">
             <span class="av">${esc(initials(S.me.full_name))}</span>
-            <span><span class="nm">${esc(S.me.full_name)}</span><br>
+            <span class="acctwho"><span class="nm">${esc(S.me.full_name)}</span><br>
             <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment'))}</span></span>
             <span class="cv">${S.acct ? '▾' : '▴'}</span>
           </button>
@@ -262,7 +265,7 @@ function shell() {
     box.innerHTML = (S.acct ? acctMenuHtml() : '')
       + `<button class="acctbtn" id="acctbtn" aria-haspopup="menu" aria-expanded="${!!S.acct}">
           <span class="av">${esc(initials(S.me.full_name))}</span>
-          <span><span class="nm">${esc(S.me.full_name)}</span><br>
+          <span class="acctwho"><span class="nm">${esc(S.me.full_name)}</span><br>
           <span class="rl">${esc(S.me.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment'))}</span></span>
           <span class="cv">${S.acct ? '▾' : '▴'}</span>
         </button>`;

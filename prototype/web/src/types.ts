@@ -45,6 +45,8 @@ export interface Principal {
   deptIds: number[];
   managedDeptIds: number[];
   landing: string;
+  /** Human names for `roles`, index for index. */
+  roleLabels: string[];
   /** Whether the admin workspace has anything for them; see rbac.js ADMIN_KEYS. */
   canAdmin: boolean;
 }

@@ -146,6 +146,9 @@ export function loadPrincipal(userId) {
     deptIds: depts.map((d) => d.id),
     managedDeptIds: depts.filter((d) => d.managed).map((d) => d.id),
     landing: (LANDING.find(([r]) => roles.includes(r)) || [null, 'ask'])[1],
+    // Human names for `roles`, index for index — so a client never has to
+    // prettify a key like STAFF into 'Staff / Employee' and get it wrong.
+    roleLabels: roles.map((r) => ROLE_NAMES[r] || r),
     // Whether the admin workspace has anything for them; see ADMIN_KEYS.
     canAdmin: ADMIN_KEYS.some((k) => perms.has(k)),
   };

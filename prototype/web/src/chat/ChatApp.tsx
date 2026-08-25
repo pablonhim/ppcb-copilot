@@ -292,12 +292,19 @@ export function ChatApp() {
                     </>
                   ) : (
                     <>
-                      <button className="acctitem" onClick={() => setAcct('root')}>{tr('menu.back')}</button>
+                      <button className="acctback" onClick={() => setAcct('root')}>{tr('menu.back')}</button>
+                      <div className="accthead">
+                        <span className="av">{initials(s.user.full_name)}</span>
+                        <span className="acctwho">
+                          <span className="n">{s.user.full_name}</span>
+                          <span className="u">{s.user.username}</span>
+                        </span>
+                      </div>
+                      <div className="acctroles">
+                        {s.user.roleLabels.map((r) => <span className="acctrole" key={r}>{r}</span>)}
+                      </div>
                       <dl className="acctfacts">
-                        <dt>{tr('profile.username')}</dt><dd>{s.user.username}</dd>
                         {s.user.email ? <><dt>{tr('profile.email')}</dt><dd>{s.user.email}</dd></> : null}
-                        <dt>{tr('profile.roles')}</dt>
-                        <dd>{s.user.roles.join(', ').replace(/_/g, ' ')}</dd>
                         <dt>{tr('profile.departments')}</dt>
                         <dd>{s.user.departments.length
                           ? s.user.departments.map((d) => (
@@ -319,7 +326,7 @@ export function ChatApp() {
               <button className="acctbtn" aria-haspopup="menu" aria-expanded={acct !== null}
                 onClick={() => setAcct(acct ? null : 'root')}>
                 <span className="av">{initials(s.user.full_name)}</span>
-                <span>
+                <span className="acctwho">
                   <span className="nm">{s.user.full_name}</span><br />
                   <span className="rl">{s.user.departments.map((d) => d.name).join(', ') || tr('nav.noDepartment')}</span>
                 </span>
