@@ -24,6 +24,21 @@ const SUGGEST: [string, string][] = [
   ['THRESHOLDS', 'Do I need documents for a remittance below USD 5,000?'],
 ];
 
+/**
+ * The assistant's mark. A four-point spark, drawn inline rather than loaded as
+ * an <img> so it inherits the tile's colour through currentColor — the tile is
+ * teal with white content today, and an asset with white baked into it would
+ * quietly go invisible the day that changes.
+ */
+function AiMark() {
+  return (
+    <svg className="aimark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M11 2.5c.5 4.4 3.6 7.5 8 8-4.4.5-7.5 3.6-8 8-.5-4.4-3.6-7.5-8-8 4.4-.5 7.5-3.6 8-8Z" />
+      <path fill="currentColor" opacity=".65" d="M18.5 14.5c.25 2 1.5 3.25 3.5 3.5-2 .25-3.25 1.5-3.5 3.5-.25-2-1.5-3.25-3.5-3.5 2-.25 3.25-1.5 3.5-3.5Z" />
+    </svg>
+  );
+}
+
 interface Turn { q: string; res: AskResponse | null; error?: string; open: boolean }
 
 const money = (n: number) => `$${Number(n || 0).toFixed(4)}`;
@@ -355,7 +370,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (turn.error) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic">◆</span><div className="bd">
+        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
           <div className="norel"><b>SOMETHING WENT WRONG</b>{turn.error}</div>
         </div></div>
       </div>
@@ -364,7 +379,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (!r) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic">◆</span><div className="bd">
+        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
           <div className="typing"><i /><i /><i /></div>
         </div></div>
       </div>
@@ -415,7 +430,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
   if (r.refused) {
     return (
       <div className="turn">{you}
-        <div className="bot"><span className="ic">◆</span><div className="bd">
+        <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
           <div className="norel">
             <b>NO RELEVANT CLAUSE FOUND</b>
             {r.answer} Nothing in the policies you can see answers this, so no answer was invented.
@@ -429,7 +444,7 @@ function TurnView({ turn, onToggleSources, onCite, onReadInApp, onOpenFile }: {
 
   return (
     <div className="turn">{you}
-      <div className="bot"><span className="ic">◆</span><div className="bd">
+      <div className="bot"><span className="ic"><AiMark /></span><div className="bd">
         <AnswerBody res={r} onCite={onCite} />
         {footer}
         <div className={`srcs${turn.open ? ' open' : ''}`}>

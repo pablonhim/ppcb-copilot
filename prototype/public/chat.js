@@ -320,15 +320,15 @@ function turnHtml(t, i) {
   const r = t.res;
   const you = `<div class="you"><div class="b">${esc(t.q)}</div></div>`;
   if (!r) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">◆</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
       <div class="typing"><i></i><i></i><i></i></div></div></div></div>`;
   }
   if (r.error) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">◆</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
       <div class="norel"><b>SOMETHING WENT WRONG</b>${esc(r.error)}</div></div></div></div>`;
   }
   if (r.refused) {
-    return `<div class="turn">${you}<div class="bot"><span class="ic">◆</span><div class="bd">
+    return `<div class="turn">${you}<div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
       <div class="norel"><b>NO RELEVANT CLAUSE FOUND</b>
         ${esc(r.answer)} Nothing in the policies you can see answers this, so no answer was invented.
         Try different wording, or ask the owning department.</div>
@@ -359,7 +359,7 @@ function turnHtml(t, i) {
   ].join('');
 
   return `<div class="turn">${you}
-    <div class="bot"><span class="ic">◆</span><div class="bd">
+    <div class="bot"><span class="ic">${AI_MARK}</span><div class="bd">
       ${stale}
       <div class="ans">${body}${extra ? ` ${extra}` : ''}</div>
       ${footer(r, i, docs)}
@@ -378,6 +378,14 @@ function footer(r, i, docs = '') {
       r.followUp ? ' · follow-up' : ''}</span>
   </div>`;
 }
+
+/* The assistant's mark — a four-point spark. Inline rather than an <img> so it
+ * inherits the tile's colour through currentColor: the tile is teal with white
+ * content today, and an asset with white baked in would quietly go invisible the
+ * day that changes. Kept identical to the React client's AiMark. */
+const AI_MARK = '<svg class="aimark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">'
+  + '<path fill="currentColor" d="M11 2.5c.5 4.4 3.6 7.5 8 8-4.4.5-7.5 3.6-8 8-.5-4.4-3.6-7.5-8-8 4.4-.5 7.5-3.6 8-8Z"/>'
+  + '<path fill="currentColor" opacity=".65" d="M18.5 14.5c.25 2 1.5 3.25 3.5 3.5-2 .25-3.25 1.5-3.5 3.5-.25-2-1.5-3.25-3.5-3.5 2-.25 3.25-1.5 3.5-3.5Z"/></svg>';
 
 const docHtml = (x, old) => `
   <div class="doc ${old ? 'old' : ''}">

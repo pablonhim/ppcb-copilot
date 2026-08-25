@@ -290,3 +290,8 @@ button,input,textarea{font-family:inherit;}
 .scopenow .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
   font-family:inherit;font-size:9px;letter-spacing:.06em;padding:2px 4px;border-radius:var(--r-sm);}
 .scopenow .clr:hover{color:var(--red);background:var(--red-soft);}
+
+/* The assistant's mark inside .bot .ic. `display:block` because an inline SVG
+   sits on the text baseline and the descender gap pushes it off-centre in the
+   tile; the tile is already a flex box, so block is all it needs. */
+.aimark{display:block;}
