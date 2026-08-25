@@ -581,10 +581,16 @@ export function usageStats() {
        FROM qa_logs q JOIN user_departments ud ON ud.user_id = q.user_id
        JOIN departments dep ON dep.id = ud.dept_id
       GROUP BY dep.id ORDER BY questions DESC`);
-  const byDay = all(
-    `SELECT substr(created_at,1,10) day, COUNT(*) questions,
-            COALESCE(SUM(cost),0) cost, COALESCE(SUM(cache_hit),0) hits
-       FROM qa_logs GROUP BY day ORDER BY day DESC LIMIT 14`);
+  /* By MONTH, not by day. A bank reads cost per month, and a two-week window
+   * cannot show the thing this panel exists to evidence: whether the
+   * hierarchical index keeps cost flat as the corpus grows. Tokens travel with
+   * the cost because the price is derived from them — showing one without the
+   * other leaves nobody able to check the arithmetic. */
+  const byMonth = all(
+    `SELECT substr(created_at,1,7) month, COUNT(*) questions,
+            COALESCE(SUM(cost),0) cost, COALESCE(SUM(cache_hit),0) hits,
+            COALESCE(SUM(tokens_in),0) tokensIn, COALESCE(SUM(tokens_out),0) tokensOut
+       FROM qa_logs GROUP BY month ORDER BY month DESC LIMIT 12`);
   const avgChunks = one(
     `SELECT COALESCE(AVG(n),0) a FROM (
         SELECT json_array_length(citations_json) n FROM qa_logs WHERE refused = 0 AND cache_hit = 0)`);
@@ -598,6 +604,6 @@ export function usageStats() {
     avgLatencyMs: Math.round(totals.avg_latency),
     avgChunksPerAnswer: Number(avgChunks.a.toFixed(2)),
     costPerAnswer: totals.questions ? Number((totals.cost / totals.questions).toFixed(6)) : 0,
-    byDept, byDay,
+    byDept, byMonth,
   };
 }

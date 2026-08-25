@@ -1241,6 +1241,73 @@ section('The answer tile says whether a MODEL was called, not whether it was cac
   }
 }
 
+section('Token cost and usage are reported per MONTH, with the numbers behind the bars');
+{
+  /* The dashboard chart was per DAY over a two-week window, which cannot show the
+   * thing the panel claims — that the hierarchical index keeps cost flat as the
+   * corpus grows. A bank reads cost per month, so the series is monthly, and the
+   * tokens travel with the cost because the price is derived from them: a panel
+   * showing one without the other leaves nobody able to check the arithmetic.
+   *
+   * The demo database holds a single month, so the grouping is exercised here
+   * against rows written across several. */
+  const asker = one("SELECT id FROM users WHERE username = 'sokha'").id;
+  const logRow = (day, tin, tout, cost, cacheHit) => run(
+    `INSERT INTO qa_logs (user_id, question, answer, cited_chunk_ids, cited_revision_ids,
+       citations_json, tokens_in, tokens_out, cost, cache_hit, refused, include_old,
+       scope_json, latency_ms, trace_json, provider, created_at)
+     VALUES (?,?,?,'[]','[]','[]',?,?,?,?,0,0,'{}',10,'{}','offline',?)`,
+    asker, `monthly rollup probe ${day}`, 'x', tin, tout, cost, cacheHit ? 1 : 0, `${day} 09:00:00`);
+
+  const before = answerSvc.usageStats().byMonth;
+  logRow('2026-06-02', 100, 50, 0.01, false);
+  logRow('2026-06-28', 200, 100, 0.02, true);
+  logRow('2026-07-15', 400, 200, 0.04, false);
+  const after = answerSvc.usageStats().byMonth;
+
+  const monthOf = (m) => after.find((x) => x.month === m);
+  ok('a month with rows appears in the series', !!monthOf('2026-06'), after.map((x) => x.month).join(','));
+  eq('its questions are summed', monthOf('2026-06').questions, 2);
+  eq('its tokens in are summed', monthOf('2026-06').tokensIn, 300);
+  eq('its tokens out are summed separately', monthOf('2026-06').tokensOut, 150);
+  eq('its cost is summed', Number(monthOf('2026-06').cost.toFixed(4)), 0.03);
+  eq('and its cache hits are counted, so "free" answers are visible',
+    monthOf('2026-06').hits, 1);
+  eq('a second month is kept separate rather than folded in', monthOf('2026-07').questions, 1);
+  eq('with its own token total', monthOf('2026-07').tokensIn, 400);
+
+  /* Newest first, because that is what a LIMIT wants — both clients reverse it
+   * for display, since a cost trend is read oldest-to-newest. Asserting the
+   * order here is what lets them rely on it. */
+  const ordered = after.map((x) => x.month);
+  eq('the series is newest month first', [...ordered].sort().reverse().join(','), ordered.join(','));
+  ok('and it grew by exactly the two new months', after.length === before.length + 2,
+    `${before.length} -> ${after.length}`);
+
+  /* A month with nothing in it is ABSENT rather than reported as zero: inventing
+   * a zero row would draw a bar claiming the bank asked nothing that month, when
+   * what actually happened is that the system was not in use. */
+  ok('a month with no questions is absent, not reported as a zero',
+    !after.some((x) => x.month === '2026-05'), after.map((x) => x.month).join(','));
+
+  // The rollup must not have disturbed the totals it is a breakdown of.
+  const totals = answerSvc.usageStats();
+  eq('the monthly figures add up to the reported total questions',
+    after.reduce((n, x) => n + x.questions, 0), totals.questions);
+  eq('and to the reported total cost',
+    Number(after.reduce((n, x) => n + x.cost, 0).toFixed(6)), totals.cost);
+
+  /* The probe rows go again. They are qa_logs written by hand, so they carry no
+     QA audit row — and BR-05 is asserted further down as "every Q&A produced
+     exactly one audit entry", which these would break. Fabricating the audit
+     rows to match would be worse: it would put three entries in an append-only
+     ledger describing questions nobody asked. */
+  run("DELETE FROM qa_logs WHERE question LIKE 'monthly rollup probe %'");
+  const restored = answerSvc.usageStats().byMonth;
+  eq('and removing them leaves the series exactly as it was',
+    JSON.stringify(restored), JSON.stringify(before));
+}
+
 section('§9.0 — the seeded role keys match the code, and refusals read as English');
 {
   const { ROLE_PERMS, IMMUTABLE_ROLES, permsForRole } = await import('../src/rbac.js');

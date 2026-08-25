@@ -18,6 +18,21 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => '$' + Number(n || 0).toFixed(4);
+/* Token counts run to six figures, and a six-figure number in a 9px column is
+   read as noise. Thousands and millions, with the exact figure on the hover. */
+const tokens = (n) => {
+  const v = Number(n || 0);
+  if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  return String(v);
+};
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2026-08" -> "August 2026". Blank stays blank rather than becoming "undefined". */
+const monthLabel = (m) => {
+  const [y, mm] = String(m || '').split('-');
+  return MONTH_NAMES[Number(mm) - 1] ? `${MONTH_NAMES[Number(mm) - 1]} ${y}` : String(m || '—');
+};
 const pct = (n) => (Number(n || 0) * 100).toFixed(1) + '%';
 const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const hhmm = (ts) => (ts && ts.length >= 16 ? ts.slice(11, 16) : '');
@@ -2061,7 +2076,20 @@ async function drawAdmin() {
     const c = d.cache;
     const runs = d.evalRuns || [];
     const last = runs[0];
-    const maxCost = Math.max(...u.byDay.map((x) => x.cost), 0.0001);
+    /* Chronological, oldest first, which is the direction a cost trend is read
+       in. The API returns newest-first because that is what a LIMIT wants. */
+    const months = [...(u.byMonth || [])].reverse();
+    /* The bar is sized by QUESTIONS, not by cost, because questions are what the
+       two colours divide: a cached answer costs nothing, so a gold COST segment
+       would always be zero height and the split would say nothing. Cost stays on
+       the label and in the table, where a figure belongs. */
+    const maxAsked = Math.max(...months.map((x) => x.questions), 1);
+    const monthTokens = (x) => (x.tokensIn || 0) + (x.tokensOut || 0);
+    const modelAnswered = (x) => Math.max(0, (x.questions || 0) - (x.hits || 0));
+    const monthTip = (x) => `${monthLabel(x.month)} — ${x.questions} question(s): `
+      + `${modelAnswered(x)} answered by a model, ${x.hits} served from cache · `
+      + `${(x.tokensIn || 0).toLocaleString()} tokens in + ${(x.tokensOut || 0).toLocaleString()} out · `
+      + `${money(x.cost)}`;
 
     paint(`
     <div class="cards">
@@ -2077,13 +2105,32 @@ async function drawAdmin() {
 
     <div class="two">
       <div class="panel">
-        <div class="ph">DAILY TOKEN COST <span class="r">HIERARCHICAL INDEX KEEPS COST FLAT</span></div>
+        <div class="ph">MONTHLY USAGE &amp; COST
+          <span class="r">GREEN = A MODEL WAS CALLED · GOLD = SERVED FROM CACHE, NO TOKENS</span></div>
         <div class="bars">
-          ${(u.byDay.length ? [...u.byDay].reverse() : [{ day: '—', cost: 0, questions: 0 }]).slice(-6).map((x, i, arr) => `
-            <div class="bar"><div class="col ${i === arr.length - 1 ? 'gold' : ''}"
-              style="height:${Math.max(3, (x.cost / maxCost) * 100)}%"></div>
-              <div class="bl">${esc((x.day || '').slice(5))}<br>${x.questions}q</div></div>`).join('')}
+          ${months.length ? months.map((x) => `
+            <div class="bar" title="${esc(monthTip(x))}">
+              <div class="col" style="height:${Math.max(3, (x.questions / maxAsked) * 100)}%">
+                ${x.hits ? `<div class="seg cache" style="height:${(x.hits / x.questions) * 100}%"></div>` : ''}
+                ${modelAnswered(x) ? `<div class="seg ai" style="height:${(modelAnswered(x) / x.questions) * 100}%"></div>` : ''}
+              </div>
+              <div class="bl">${esc(String(x.month))}<br>${esc(money(x.cost))}</div></div>`).join('')
+    : '<div class="empty">No questions logged yet.</div>'}
         </div>
+        ${months.length ? `<div class="barleg">
+          <span><i class="ai"></i>AI · A MODEL WAS CALLED</span>
+          <span><i class="cache"></i>CACHED · FREE</span></div>` : ''}
+        ${months.length ? `<table class="fit">
+          <thead><tr><th style="width:28%">MONTH</th><th style="width:14%">AI</th>
+            <th style="width:17%">CACHED</th><th style="width:18%">TOKENS</th><th>COST</th></tr></thead>
+          <tbody>${[...months].reverse().map((x) => `<tr title="${esc(monthTip(x))}">
+            <td class="mono"><b>${esc(String(x.month))}</b></td>
+            <td class="mono" style="color:var(--teal)">${modelAnswered(x)}</td>
+            <td class="mono" style="color:var(--brass-dark)">${x.hits}</td>
+            <td class="mono">${esc(tokens(monthTokens(x)))}</td>
+            <td class="mono">${esc(money(x.cost))}</td>
+          </tr>`).join('')}</tbody>
+        </table>` : ''}
       </div>
       <div class="panel">
         <div class="ph" title="${esc(EVAL_TIP.card)}">EVALUATION — GOLDEN SET ACCURACY <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>

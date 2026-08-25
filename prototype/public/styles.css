@@ -115,8 +115,21 @@ td .dm{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute
 .panel .ph .r{margin-left:auto;color:var(--ink-mute);}
 .bars{padding:16px;display:flex;align-items:flex-end;gap:10px;height:150px;}
 .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;}
-.bar .col{width:100%;max-width:44px;background:var(--teal);opacity:.85;}
-.bar .col.gold{background:var(--brass);}
+/* A stacked bar: teal for the questions a MODEL answered, brass for the ones the
+   cache served free. The colours are the ones already carrying that meaning in
+   this app — the chat tile is teal for a model call and brass for a cache hit —
+   so the dashboard and the transcript say the same thing the same way. */
+.bar .col{width:100%;max-width:44px;display:flex;flex-direction:column;overflow:hidden;border-radius:2px;}
+.bar .col .seg{width:100%;}
+.bar .col .seg.ai{background:var(--teal);opacity:.85;}
+.bar .col .seg.cache{background:var(--brass);opacity:.85;}
+/* The key, under the bars: a two-colour chart nobody can decode is one colour. */
+.barleg{display:flex;gap:15px;padding:0 16px 12px;font-family:'IBM Plex Mono',monospace;
+  font-size:9px;letter-spacing:.06em;color:var(--ink-mute);}
+.barleg span{display:flex;align-items:center;gap:5px;}
+.barleg i{width:9px;height:9px;border-radius:2px;display:block;flex:none;}
+.barleg i.ai{background:var(--teal);}
+.barleg i.cache{background:var(--brass);}
 .bar .bl{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);}
 .two{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;}
 .qrow{display:flex;padding:10px 16px;border-bottom:1px solid var(--line-soft);gap:12px;align-items:center;font-size:12.5px;}
@@ -660,6 +673,12 @@ tr.clickrow { transition: background var(--dur) var(--ease); }
    their own rather than pushing the page sideways. */
 .panel { overflow-x: auto; }
 .panel table { min-width: 720px; }
+/* Opt out of that floor. It exists so a wide settings table is not crushed, but
+   a five-column summary inside a HALF-width panel does not need 720px — it just
+   pushed its last column off the edge behind a scrollbar, which is how the COST
+   column went missing the moment this table was added. */
+.panel table.fit { min-width: 0; }
+.panel table.fit th, .panel table.fit td { padding-left: 10px; padding-right: 10px; }
 .panel td .accpill { margin: 1px 2px 1px 0; }
 .mono { font-family: 'IBM Plex Mono', monospace; }
 

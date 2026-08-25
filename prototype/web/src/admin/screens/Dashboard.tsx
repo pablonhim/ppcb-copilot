@@ -10,7 +10,7 @@
  */
 import { useState } from 'react';
 import { Api } from '../../api';
-import type { DashboardResponse, JobRow, Principal } from '../../types';
+import type { DashboardResponse, JobRow, Principal, UsageStats } from '../../types';
 import { can } from '../../shell/useSession';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import { statClass } from './Library';
@@ -39,7 +39,25 @@ const EVAL_TIP = {
     + 'not a bug.',
 };
 
-const money = (n: number) => `${Number(n || 0).toFixed(4)}`;
+/* With the dollar sign. It was missing here but present in the other client, so
+   the same figure read as "$0.8856" on one dashboard and a bare "0.8856" on the
+   other — a cost panel that does not name its currency is not reporting a cost. */
+const money = (n: number) => `$${Number(n || 0).toFixed(4)}`;
+/* Token counts run to six figures, and a six-figure number in a 9px column is
+   read as noise. Thousands and millions, with the exact figure on the hover. */
+const tokens = (n: number): string => {
+  const v = Number(n || 0);
+  if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  return String(v);
+};
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2026-08" -> "August 2026". Blank stays blank rather than becoming "undefined". */
+const monthLabel = (m: string): string => {
+  const [y, mm] = String(m || '').split('-');
+  return MONTH_NAMES[Number(mm) - 1] ? `${MONTH_NAMES[Number(mm) - 1]} ${y}` : String(m || '—');
+};
 const pct = (n: number) => `${(Number(n || 0) * 100).toFixed(1)}%`;
 
 export function DashboardScreen({ user }: { user: Principal }) {
@@ -74,9 +92,20 @@ export function DashboardScreen({ user }: { user: Principal }) {
   const last = d.evalRuns?.[0];
   if (!u || !c) return <ErrorBox error="the dashboard payload is missing its usage or cache block" />;
 
-  const maxCost = Math.max(...u.byDay.map((x) => x.cost), 0.0001);
-  const days = (u.byDay.length ? [...u.byDay].reverse() : [{ day: '—', cost: 0, questions: 0, hits: 0 }])
-    .slice(-6);
+  /* Chronological, oldest first, which is the direction a cost trend is read in.
+     The API returns newest-first because that is what a LIMIT wants. */
+  const months = [...(u.byMonth ?? [])].reverse();
+  /* The bar is sized by QUESTIONS, not by cost, because questions are what the
+     two colours divide: a cached answer costs nothing, so a gold COST segment
+     would always be zero height and the split would say nothing. Cost stays on
+     the label and in the table, where a figure belongs. */
+  const maxAsked = Math.max(...months.map((x) => x.questions), 1);
+  const monthTokens = (x: { tokensIn: number; tokensOut: number }) => (x.tokensIn || 0) + (x.tokensOut || 0);
+  const modelAnswered = (x: UsageStats['byMonth'][number]) => Math.max(0, (x.questions || 0) - (x.hits || 0));
+  const monthTip = (x: UsageStats['byMonth'][number]) =>
+    `${monthLabel(x.month)} — ${x.questions} question(s): ${modelAnswered(x)} answered by a model, `
+    + `${x.hits} served from cache · ${(x.tokensIn || 0).toLocaleString()} tokens in + `
+    + `${(x.tokensOut || 0).toLocaleString()} out · ${money(x.cost)}`;
   const verdictOk = !!last && last.accuracy >= 0.9 && !last.fabricated;
 
   const runEval = async () => {
@@ -115,17 +144,54 @@ export function DashboardScreen({ user }: { user: Principal }) {
 
       <div className="two">
         <div className="panel">
-          <div className="ph">DAILY TOKEN COST
-            <span className="r">HIERARCHICAL INDEX KEEPS COST FLAT</span></div>
-          <div className="bars">
-            {days.map((x, i) => (
-              <div className="bar" key={`${x.day}${i}`}>
-                <div className={`col ${i === days.length - 1 ? 'gold' : ''}`}
-                  style={{ height: `${Math.max(3, (x.cost / maxCost) * 100)}%` }} />
-                <div className="bl">{(x.day || '').slice(5)}<br />{x.questions}q</div>
-              </div>
-            ))}
+          <div className="ph">MONTHLY USAGE &amp; COST
+            <span className="r">GREEN = A MODEL WAS CALLED · GOLD = SERVED FROM CACHE, NO TOKENS</span>
           </div>
+          <div className="bars">
+            {months.length ? months.map((x) => (
+              <div className="bar" key={x.month} title={monthTip(x)}>
+                <div className="col"
+                  style={{ height: `${Math.max(3, (x.questions / maxAsked) * 100)}%` }}>
+                  {x.hits ? (
+                    <div className="seg cache"
+                      style={{ height: `${(x.hits / x.questions) * 100}%` }} />
+                  ) : null}
+                  {modelAnswered(x) ? (
+                    <div className="seg ai"
+                      style={{ height: `${(modelAnswered(x) / x.questions) * 100}%` }} />
+                  ) : null}
+                </div>
+                <div className="bl">{x.month}<br />{money(x.cost)}</div>
+              </div>
+            )) : <div className="empty">No questions logged yet.</div>}
+          </div>
+          {/* A two-colour chart nobody can decode is a one-colour chart. */}
+          {months.length ? (
+            <div className="barleg">
+              <span><i className="ai" />AI · A MODEL WAS CALLED</span>
+              <span><i className="cache" />CACHED · FREE</span>
+            </div>
+          ) : null}
+          {/* The chart carries the shape; the table carries the figures. A bar tall
+              enough to read is not a number anybody can put in a report. */}
+          {months.length ? (
+            <table className="fit">
+              <thead><tr><th style={{ width: '28%' }}>MONTH</th>
+                <th style={{ width: '14%' }}>AI</th><th style={{ width: '17%' }}>CACHED</th>
+                <th style={{ width: '18%' }}>TOKENS</th><th>COST</th></tr></thead>
+              <tbody>
+                {[...months].reverse().map((x) => (
+                  <tr key={x.month} title={monthTip(x)}>
+                    <td className="mono"><b>{x.month}</b></td>
+                    <td className="mono" style={{ color: 'var(--teal)' }}>{modelAnswered(x)}</td>
+                    <td className="mono" style={{ color: 'var(--brass-dark)' }}>{x.hits}</td>
+                    <td className="mono">{tokens(monthTokens(x))}</td>
+                    <td className="mono">{money(x.cost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
         </div>
 
         <div className="panel">

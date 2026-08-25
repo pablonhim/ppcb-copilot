@@ -600,7 +600,13 @@ export interface UsageStats {
   avgChunksPerAnswer: number;
   costPerAnswer: number;
   byDept: { dept: string; questions: number; cost: number }[];
-  byDay: { day: string; questions: number; cost: number; hits: number }[];
+  /* By MONTH, not by day: a bank reads cost per month, and a two-week window
+   * cannot show whether the hierarchical index is keeping cost flat as the
+   * corpus grows. Newest first — reverse for display. */
+  byMonth: {
+    month: string; questions: number; cost: number; hits: number;
+    tokensIn: number; tokensOut: number;
+  }[];
 }
 
 export interface CacheStats {
