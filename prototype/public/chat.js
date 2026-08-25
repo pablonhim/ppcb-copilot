@@ -216,7 +216,7 @@ function shell() {
   // shell() rebuilds the DOM, so the scope block has to be redrawn with it.
   $('#old').onclick = () => { S.includeOld = !S.includeOld; shell(); drawScope(); paint(); drawConvs(); };
   $('#send').onclick = send;
-  $('.langbar button').forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
+  $$('.langbar button').forEach((b) => { b.onclick = () => setLang(b.dataset.lang); });
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
   const ta = $('#msg');
   ta.onkeydown = (e) => {
@@ -285,10 +285,10 @@ function drawScope() {
 
   const flip = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   $('#scopeAll').onclick = () => { S.deptIds = []; S.docTypeIds = []; drawScope(); };
-  $('.scopepill[data-d]', el).forEach((b) => {
+  $$('.scopepill[data-d]', el).forEach((b) => {
     b.onclick = () => { S.deptIds = flip(S.deptIds, +b.dataset.d); drawScope(); };
   });
-  $('.scopepill[data-t]', el).forEach((b) => {
+  $$('.scopepill[data-t]', el).forEach((b) => {
     b.onclick = () => { S.docTypeIds = flip(S.docTypeIds, +b.dataset.t); drawScope(); };
   });
 

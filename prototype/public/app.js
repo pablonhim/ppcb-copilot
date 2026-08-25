@@ -961,7 +961,7 @@ async function drawLibrary(from = '', to = '') {
     if ($('#up')) $('#up').onclick = () => { S.docId = null; S.screen = 'upl'; renderShell(); };
     $('#ls').oninput = (e) => {
       const v = e.target.value.toLowerCase();
-      $('tbody tr').forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(v) ? '' : 'none'; });
+      $$('tbody tr').forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(v) ? '' : 'none'; });
     };
     // The date range re-queries; the text search above only hides fetched rows.
     $('#lfrom').onchange = (e) => drawLibrary(e.target.value, to);
@@ -1895,8 +1895,8 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL', from = '', to = '') {
       ${d.total} OF ${d.grandTotal} ENTRIES MATCH · APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING
       SUPER ADMIN (THE TABLE ITSELF REFUSES UPDATE/DELETE) · RETENTION PER BANK POLICY (OPEN POINT Q6) ·
       EXPORTS WATERMARKED</p>`);
-    $('.chip[data-c]').forEach((c) => { c.onclick = () => drawAudit(c.dataset.c, outcome, from, to); });
-    $('.chip[data-o]').forEach((c) => { c.onclick = () => drawAudit(cat, c.dataset.o, from, to); });
+    $$('.chip[data-c]').forEach((c) => { c.onclick = () => drawAudit(c.dataset.c, outcome, from, to); });
+    $$('.chip[data-o]').forEach((c) => { c.onclick = () => drawAudit(cat, c.dataset.o, from, to); });
     $('#afrom').onchange = (e) => drawAudit(cat, outcome, e.target.value, to);
     $('#ato').onchange = (e) => drawAudit(cat, outcome, from, e.target.value);
     if ($('#aclear')) $('#aclear').onclick = () => drawAudit(cat, outcome, '', '');
