@@ -1424,6 +1424,44 @@ section('HTTP layer — the API is the security boundary, not the menu');
     eq(`${u.username} labels and keys agree in count`,
       u.roleLabels.length, (u.role_keys || '').split(',').filter(Boolean).length);
   }
+
+  /* The Add-user form collects ONE department and the API takes a list, so the
+   * mapping is the thing that can silently break: `department` is not
+   * `departments`, and the difference is a user created with no department —
+   * which means no branch, and no documents reachable under BR-04. */
+  const madeId = adminMod2.createUser({
+    username: 'deptpick1', fullName: 'Dept Pick', password: 'demo1234',
+    roles: ['STAFF'], departments: [{ deptId: one("SELECT id FROM departments WHERE code = 'CRD'").id, managed: false }],
+  }, admin).id;
+  const made = loadPrincipal(madeId);
+  eq('a user created with one department has exactly that one', made.departments.length, 1);
+  eq('and it is the department that was picked', made.departments[0].code, 'CRD');
+  ok('and the branch is derived from it, never picked separately', !!made.branch, JSON.stringify(made.branch));
+
+  /* "manage" travels with the department, because a manager who is not a member
+   * is a state the access model cannot express. */
+  const mgId = adminMod2.createUser({
+    username: 'deptpick2', fullName: 'Dept Manager', password: 'demo1234',
+    roles: ['DOC_MANAGER'], departments: [{ deptId: one("SELECT id FROM departments WHERE code = 'FXB'").id, managed: true }],
+  }, admin).id;
+  const mg = loadPrincipal(mgId);
+  eq('a managed department is recorded as managed', mg.managedDeptIds.length, 1);
+  eq('and it is the same department they belong to', mg.managedDeptIds[0], mg.departments[0].id);
+
+  /* Leaving the picker empty is ALLOWED, and deliberately so: rbac.js says "a
+   * user with no department yet simply has no branch", and createUser guards a
+   * missing ROLE but not a missing department. Asserted rather than assumed,
+   * because the single picker makes an empty department easier to leave than
+   * the checkbox list did — so it is worth pinning what that produces. */
+  const bareId = adminMod2.createUser({
+    username: 'nodept', fullName: 'No Dept', password: 'demo1234',
+    roles: ['STAFF'], departments: [],
+  }, admin).id;
+  const noDept = loadPrincipal(bareId);
+  eq('a user may be created with no department', noDept.departments.length, 0);
+  eq('and then simply has no branch, since a branch comes from a department', noDept.branch, null);
+  ok('they can still sign in — they just reach nothing but all-staff documents',
+    noDept.perms.includes('ASK.QUERY'), noDept.perms.join(','));
   const rankOrder = ['SUPER_ADMIN', 'AUDITOR', 'APPROVAL_MANAGER', 'DOC_MANAGER', 'STAFF'];
   const seenRanks = demo.body.map((u) => rankOrder.indexOf(u.primaryRole));
   ok('rows arrive sorted by authority, so grouping is a walk not a sort',

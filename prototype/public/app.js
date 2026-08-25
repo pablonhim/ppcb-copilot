@@ -2047,6 +2047,32 @@ const FIELD = {
       <input type="checkbox" value="${esc(o.value)}"${f.v?.includes(o.value) ? ' checked' : ''}${o.disabled ? ' disabled' : ''}>
       <span>${esc(o.label)}</span></label>`).join('')}</div>`,
   // Department list with a per-row "may manage" box — the two are one decision.
+  /* ONE department, typed rather than hunted for. The checkbox wall this
+   * replaces was nineteen departments long, every one of them scrolled past on
+   * the way to creating a single teller. Membership and "manage" stay one
+   * control: a manager who is not a member is a state the access model cannot
+   * express.
+   *
+   * The selection lives in the container's dataset rather than a variable, so
+   * readField can recover it without this renderer keeping state of its own. */
+  deptone: (f) => {
+    const cur = f.v || null;
+    const chosen = cur ? f.options.find((o) => String(o.value) === String(cur.deptId)) : null;
+    return `<div class="deptpick" id="f_${f.k}" data-dept="${chosen ? esc(String(chosen.value)) : ''}"
+      data-managed="${cur && cur.managed ? '1' : ''}">
+      <input type="text" class="deptsearch" role="combobox" aria-expanded="false" autocomplete="off"
+        placeholder="${chosen ? esc(chosen.label) : 'Type to find a department…'}">
+      <div class="deptopts" hidden>${f.options.map((o) =>
+    `<button type="button" class="deptopt" data-v="${esc(String(o.value))}">${esc(o.label)}</button>`).join('')}
+        <div class="deptnone" hidden>No department matches that.</div>
+      </div>
+      <div class="deptchosen"${chosen ? '' : ' hidden'}>
+        <span class="pickd">${chosen ? esc(chosen.label) : ''}</span>
+        <label class="mgr"><input type="checkbox" class="mgbox"${cur && cur.managed ? ' checked' : ''}> manage</label>
+        <button type="button" class="clr" title="Clear">✕</button>
+      </div>
+    </div>`;
+  },
   depts: (f) => `<div class="edchecks wide" id="f_${f.k}">${f.options.map((o) => {
     const cur = (f.v || []).find((x) => String(x.deptId) === String(o.value));
     return `<label class="edcheck dept">
@@ -2063,6 +2089,10 @@ function readField(f) {
   if (f.type === 'toggle') return el.checked;
   if (f.type === 'checks') return [...el.querySelectorAll('input:checked')].map((i) => i.value);
   if (f.type === 'radio') return el.querySelector('input:checked')?.value ?? null;
+  if (f.type === 'deptone') {
+    const id = el.dataset.dept;
+    return id ? { deptId: Number(id), managed: el.dataset.managed === '1' } : null;
+  }
   if (f.type === 'depts') {
     return [...el.querySelectorAll('input[data-dept]:checked')].map((i) => ({
       deptId: Number(i.dataset.dept),
@@ -2077,6 +2107,57 @@ function readField(f) {
  * @param {object} spec {title, note, fields:[{k,label,type,v,hint,options}],
  *                       submit, danger, onSave: async(values) => void}
  */
+/* Wiring for every deptone field in an open dialog: filter as you type, click to
+ * choose, click away to close. Called once after the form is painted. */
+function wireDeptPickers(root = document) {
+  $$('.deptpick', root).forEach((box) => {
+    const search = $('.deptsearch', box);
+    const list = $('.deptopts', box);
+    const none = $('.deptnone', box);
+    const chosen = $('.deptchosen', box);
+    const label = $('.pickd', box);
+    const mg = $('.mgbox', box);
+
+    const show = (on) => { list.hidden = !on; search.setAttribute('aria-expanded', String(!!on)); };
+    const filter = () => {
+      const q = search.value.trim().toLowerCase();
+      let hits = 0;
+      $$('.deptopt', box).forEach((b) => {
+        const match = !q || b.textContent.toLowerCase().includes(q);
+        b.hidden = !match;
+        if (match) hits++;
+      });
+      none.hidden = hits > 0;
+    };
+
+    search.onfocus = () => { filter(); show(true); };
+    search.oninput = () => { filter(); show(true); };
+    $$('.deptopt', box).forEach((b) => {
+      b.onclick = () => {
+        box.dataset.dept = b.dataset.v;
+        label.textContent = b.textContent;
+        chosen.hidden = false;
+        search.value = '';
+        search.placeholder = b.textContent;
+        show(false);
+      };
+    });
+    if (mg) mg.onchange = () => { box.dataset.managed = mg.checked ? '1' : ''; };
+    $('.clr', box).onclick = () => {
+      box.dataset.dept = '';
+      box.dataset.managed = '';
+      if (mg) mg.checked = false;
+      chosen.hidden = true;
+      search.value = '';
+      search.placeholder = 'Type to find a department…';
+    };
+    // A click elsewhere closes the list, or it sits over the fields below it.
+    document.addEventListener('mousedown', (e) => {
+      if (!box.contains(e.target)) show(false);
+    });
+  });
+}
+
 function editForm(spec) {
   let el = document.querySelector('#ed');
   if (!el) {
@@ -2107,6 +2188,8 @@ function editForm(spec) {
   el.onclick = (e) => { if (e.target === el) close(); };
   $('#edX').onclick = close;
   $('#edCancel').onclick = close;
+  // Any searchable department picker in this dialog needs its handlers.
+  wireDeptPickers(el);
   document.getElementById(`f_${spec.fields[0]?.k}`)?.focus();
 
   const save = async () => {
@@ -2274,13 +2357,20 @@ async function drawSettingsPane(pane) {
           { k: 'password', label: 'Password', type: 'password',
             hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` },
           { k: 'role', label: 'Role', type: 'radio', v: 'STAFF', options: roleOpts },
-          { k: 'departments', label: 'Departments', type: 'depts', v: [], options: deptOpts,
+          { k: 'department', label: 'Department', type: 'deptone', v: null, options: deptOpts,
             hint: 'The department decides which branch they are in — there is no separate branch to pick. '
               + 'Tick <b>manage</b> to make them a Doc / Approval Manager for that department.' },
         ],
         onSave: async (v) => {
-          // The form now collects ONE role; the API still takes the list.
-          await api('/admin/users', { method: 'POST', body: { ...v, roles: v.role ? [v.role] : [] } });
+          /* The form collects ONE role and ONE department; the API takes a list
+           * of each. Mapped here rather than posting the form object as-is —
+           * `department` is not `departments`, and the difference is a user
+           * created with no department at all. */
+          await api('/admin/users', { method: 'POST', body: {
+            ...v,
+            roles: v.role ? [v.role] : [],
+            departments: v.department ? [v.department] : [],
+          } });
           toast('User created', `${v.username} — ${String(v.role || '').replace(/_/g, ' ')}`);
           refresh();
         },

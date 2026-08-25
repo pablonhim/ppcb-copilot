@@ -906,3 +906,44 @@ tr.grouprow > td {
 @media(hover:none){
   .rolewhat{opacity:1;}
 }
+
+/* ==========================================================================
+   DEPARTMENT PICKER — one department, searchable
+
+   Replaces a checkbox list nineteen departments long. That list made creating a
+   single teller a scroll through the whole bank, and its two columns of
+   checkboxes made "which one did I tick" a question you had to re-read to
+   answer.
+
+   The list is absolutely positioned so opening it does not push the fields
+   below it down the dialog — a form that grows as you type is a form where the
+   Create button moves out from under the cursor.
+   ========================================================================== */
+.deptpick{position:relative;}
+.deptsearch{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:8px 11px;font-size:13px;font-family:'IBM Plex Sans',sans-serif;
+  color:var(--ink);background:var(--surface);outline:none;}
+.deptsearch:focus{border-color:var(--brass);box-shadow:var(--ring);}
+
+.deptopts{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:10;
+  max-height:210px;overflow-y:auto;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--sh-3);padding:4px;}
+.deptopt{display:block;width:100%;text-align:left;background:none;border:none;
+  font:inherit;font-size:12.5px;color:var(--ink);padding:7px 9px;border-radius:var(--r-sm);
+  cursor:pointer;transition:background var(--dur) var(--ease);}
+.deptopt:hover{background:var(--paper);}
+.deptopt.on{background:var(--brass-soft);color:var(--brass-dark);}
+.deptnone{font-size:12px;color:var(--ink-mute);padding:8px 9px;}
+
+/* What you picked, kept in sight — the search box empties after a choice, so
+   without this the field would look untouched the moment you made it. */
+.deptchosen{display:flex;align-items:center;gap:9px;margin-top:7px;
+  padding:7px 9px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r-sm);}
+.deptchosen .pickd{font-size:12.5px;color:var(--ink);flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.deptchosen .mgr{font-family:'IBM Plex Mono',monospace;font-size:9.5px;
+  color:var(--ink-mute);display:flex;align-items:center;gap:5px;flex:none;}
+.deptchosen .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
+  font-size:12px;padding:2px 5px;border-radius:var(--r-sm);flex:none;}
+.deptchosen .clr:hover{color:var(--red);background:var(--red-soft);}

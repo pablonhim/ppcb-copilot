@@ -50,13 +50,15 @@ export function Modal({ title, note, danger, wide, onClose, footer, children }: 
 }
 
 /* ------------------------------------------------------------------- fields */
-export type FieldValue = string | boolean | string[] | DeptPick[] | null;
+export type FieldValue = string | boolean | string[] | DeptPick[] | DeptPick | null;
 export interface DeptPick { deptId: number; managed: boolean }
 export interface Option { value: string; label: string; hint?: string; disabled?: boolean }
 
 export type Field =
   | { k: string; label: string; type: 'text' | 'email' | 'password'; v?: string; hint?: ReactNode; placeholder?: string }
   | { k: string; label: string; type: 'select'; v?: string; options: Option[]; hint?: ReactNode }
+  /** Exactly one department, searchable, with its own manage flag. */
+  | { k: string; label: string; type: 'deptone'; v?: DeptPick | null; options: Option[]; hint?: ReactNode }
   | { k: string; label: string; type: 'toggle'; v?: boolean; on?: string; hint?: ReactNode }
   | { k: string; label: string; type: 'checks'; v?: string[]; options: Option[]; hint?: ReactNode }
   /** Exactly one of `options`. Same markup as `checks`, so the two read alike. */
@@ -69,6 +71,7 @@ const initial = (f: Field): FieldValue => {
     case 'checks': return f.v ?? [];
     case 'radio': return f.v ?? null;
     case 'depts': return f.v ?? [];
+    case 'deptone': return f.v ?? null;
     case 'password': return '';
     default: return f.v ?? '';
   }
@@ -142,6 +145,89 @@ export function FormModal({ title, note, submit, danger, wide, fields, onClose, 
         </div>
       ))}
     </Modal>
+  );
+}
+
+/**
+ * ONE department, typed rather than hunted for.
+ *
+ * The checkbox wall this replaces was nineteen departments long, every one of
+ * them scrolled past on the way to creating a single teller. Membership and
+ * "manage" stay one control, because a manager who is not a member is a state
+ * the access model cannot express.
+ *
+ * Its own component rather than a case in the switch, because it needs state —
+ * the query and whether the list is open — and FieldInput is a plain function.
+ */
+function DeptOne({ id, options, value, onChange }: {
+  id: string;
+  options: Option[];
+  value: DeptPick | null;
+  onChange: (v: DeptPick | null) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  // A click elsewhere closes the list, or it would sit over the fields below it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [open]);
+
+  const chosen = value ? options.find((o) => String(o.value) === String(value.deptId)) ?? null : null;
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+
+  return (
+    <div className="deptpick" id={id} ref={box}>
+      <input
+        type="text"
+        className="deptsearch"
+        role="combobox"
+        aria-expanded={open}
+        autoComplete="off"
+        placeholder={chosen ? chosen.label : 'Type to find a department…'}
+        value={query}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+      />
+      {open ? (
+        <div className="deptopts">
+          {shown.length ? shown.map((o) => (
+            <button
+              type="button"
+              key={o.value}
+              className={`deptopt${chosen?.value === o.value ? ' on' : ''}`}
+              onClick={() => {
+                onChange({ deptId: Number(o.value), managed: value?.managed ?? false });
+                setQuery('');
+                setOpen(false);
+              }}
+            >{o.label}</button>
+          )) : <div className="deptnone">No department matches that.</div>}
+        </div>
+      ) : null}
+      {chosen ? (
+        <div className="deptchosen">
+          <span className="pickd">{chosen.label}</span>
+          <label className="mgr">
+            <input
+              type="checkbox"
+              checked={value?.managed ?? false}
+              onChange={(e) => onChange({ deptId: Number(chosen.value), managed: e.target.checked })}
+            />
+            manage
+          </label>
+          <button type="button" className="clr" title="Clear"
+            onClick={() => { onChange(null); setQuery(''); }}>✕</button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -227,6 +313,12 @@ function FieldInput({ field, value, onChange, onEnter }: {
         </div>
       );
     }
+
+    case 'deptone':
+      return (
+        <DeptOne id={id} options={field.options}
+          value={(value ?? null) as DeptPick | null} onChange={onChange} />
+      );
 
     case 'depts': {
       const picks = Array.isArray(value) ? (value as DeptPick[]) : [];

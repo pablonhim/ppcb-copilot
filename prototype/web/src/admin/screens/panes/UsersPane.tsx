@@ -222,14 +222,16 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
             { k: 'password', label: 'Password', type: 'password',
               hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` },
             { k: 'role', label: 'Role', type: 'radio', v: 'STAFF', options: roleOpts },
-            { k: 'departments', label: 'Departments', type: 'depts', v: [], options: deptOpts,
+            { k: 'department', label: 'Department', type: 'deptone', v: null, options: deptOpts,
               hint: <>The department decides which branch they are in — there is no separate branch to
                 pick. Tick <b>manage</b> to make them a Doc / Approval Manager for that
                 department.</> },
           ]}
           onSave={async (v) => {
             const username = asString(v.username);
-            const picks = asPicks(v.departments);
+            // One department in, the list of one the API expects out.
+            const one = v.department as DeptPick | null;
+            const picks = one ? [one] : [];
             await Api.createUser({
               username,
               fullName: asString(v.fullName),
