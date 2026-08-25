@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
-import { config, REFUSAL_TEXT } from './config.js';
+import { config, REFUSAL_TEXT, resolveRef } from './config.js';
 import { retrieve, permittedDocumentIds } from './retrieval.js';
 import * as cache from './cache.js';
 
@@ -76,11 +76,12 @@ export function referenceFor(revisionId, principal) {
 
   let file = null;
   if (rev.file_ref) {
-    const ext = path.extname(rev.file_ref).toLowerCase().replace('.', '') || 'file';
+    const abs = resolveRef(rev.file_ref);
+    const ext = path.extname(abs).toLowerCase().replace('.', '') || 'file';
     let bytes = null;
-    try { bytes = fs.statSync(rev.file_ref).size; } catch { bytes = null; }
+    try { bytes = fs.statSync(abs).size; } catch { bytes = null; }
     file = {
-      name: path.basename(rev.file_ref),
+      name: path.basename(abs),
       kind: ext.toUpperCase(),
       size: bytes === null ? null : KB(bytes),
       missing: bytes === null,

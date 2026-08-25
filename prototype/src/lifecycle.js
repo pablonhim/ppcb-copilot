@@ -10,6 +10,7 @@ import { all, one, run, tx } from './db.js';
 import { audit } from './audit.js';
 import { invalidateForDocument } from './cache.js';
 import { enqueueIngestion } from './pipeline.js';
+import { toStoredRef } from './config.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const nowIso = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -136,7 +137,7 @@ export function createRevision({
        change_summary, approval_required, file_ref, uploaded_by, review_due)
      VALUES (?,?,?,?,'DRAFT',?,?,?,?,?,?)`,
     documentId, revision, major, minor, effectiveDate, changeSummary,
-    needsApproval ? 1 : 0, filePath, actor.id, reviewDue).lastInsertRowid);
+    needsApproval ? 1 : 0, toStoredRef(filePath), actor.id, reviewDue).lastInsertRowid);
 
   const scope = isFirst ? 'FULL' : 'DIFF';
   const { jobId } = enqueueIngestion({ revisionId: revId, scope });

@@ -263,12 +263,46 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `;
 
+/* file_ref used to hold an ABSOLUTE path, which pinned a database to the machine
+ * that wrote it: every source card read "source file not available on this
+ * server" anywhere else, and "anywhere else" includes every Vercel instance,
+ * since the seed runs in the build container and the function runs from /var/task.
+ *
+ * Rewrites those rows to the portable form config.js resolves (samples/... and
+ * uploads/...). Keyed on the LAST "prototype/" segment so a path written under
+ * any checkout directory converts, and idempotent so it is free to run on every
+ * open. A row it cannot place is left alone rather than mangled.
+ */
+function portableFileRefs(db) {
+  let rows;
+  try { rows = db.prepare('SELECT id, file_ref FROM revisions WHERE file_ref IS NOT NULL').all(); }
+  catch { return; }   // table not created yet on a first-ever open
+  const upd = db.prepare('UPDATE revisions SET file_ref = ? WHERE id = ?');
+  let moved = 0;
+  for (const r of rows) {
+    const ref = String(r.file_ref);
+    if (ref.startsWith('samples/') || ref.startsWith('uploads/')) continue;  // already portable
+    // A Windows-written path uses backslashes; compare on one separator.
+    const norm = ref.split(String.fromCharCode(92)).join('/');
+    const at = norm.toLowerCase().lastIndexOf('/prototype/');
+    const tail = at >= 0 ? norm.slice(at + '/prototype/'.length) : norm;
+    let next = null;
+    if (tail.startsWith('samples/')) next = tail;
+    else if (tail.startsWith('data/uploads/')) next = `uploads/${tail.slice('data/uploads/'.length)}`;
+    if (!next || next === ref) continue;
+    upd.run(next, r.id);
+    moved++;
+  }
+  if (moved) console.log('[db] rewrote %d absolute file_ref path(s) to portable form', moved);
+}
+
 export function getDb() {
   if (_db) return _db;
   if (config.dbFile !== ':memory:') fs.mkdirSync(path.dirname(config.dbFile), { recursive: true });
   _db = new DatabaseSync(config.dbFile);
   _db.exec(SCHEMA);
   migrate(_db);
+  portableFileRefs(_db);
   return _db;
 }
 

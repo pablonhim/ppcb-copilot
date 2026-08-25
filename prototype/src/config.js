@@ -105,4 +105,50 @@ export const config = {
   embedDims: num(process.env.EMBED_DIMS, 256),
 };
 
+/* ===========================================================================
+ * PORTABLE FILE REFERENCES
+ *
+ * revisions.file_ref used to hold an ABSOLUTE path, which made the database
+ * only valid on the machine that wrote it. Every source card then read
+ * "source file not available on this server" anywhere else — on a colleague's
+ * checkout, and on every Vercel instance, because the seed runs in the build
+ * container (/vercel/path0/...) and the function runs from somewhere else.
+ *
+ * A ref is stored relative to the root it belongs to and resolved against that
+ * root when read, so the same database works wherever it is opened:
+ *
+ *   samples/<rest>   shipped corpus, under ROOT/samples  — travels in the bundle
+ *   uploads/<name>   uploaded file,  under DATA_DIR      — travels with the volume
+ *
+ * Uploads cannot be ROOT-relative: DATA_DIR is /tmp on a read-only host, which
+ * is nowhere near ROOT. Two roots, named in the ref itself, is what keeps both
+ * kinds correct. Anything else is passed through untouched, so a path outside
+ * both roots still works and an old absolute row keeps resolving until the
+ * migration rewrites it.
+ * ======================================================================== */
+const posix = (p) => p.split(path.sep).join('/');
+const under = (child, parent) => {
+  const rel = path.relative(parent, child);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? posix(rel) : null;
+};
+
+/** Absolute path -> the portable form to store. */
+export function toStoredRef(absPath) {
+  if (!absPath) return absPath;
+  const abs = path.resolve(absPath);
+  const up = under(abs, config.uploadsDir);
+  if (up) return `uploads/${up}`;
+  const sa = under(abs, config.samplesDir);
+  if (sa) return `samples/${sa}`;
+  return posix(abs);
+}
+
+/** Stored ref -> an absolute path for the filesystem. */
+export function resolveRef(ref) {
+  if (!ref) return ref;
+  if (ref.startsWith('uploads/')) return path.join(config.uploadsDir, ref.slice('uploads/'.length));
+  if (ref.startsWith('samples/')) return path.join(config.samplesDir, ref.slice('samples/'.length));
+  return ref;   // absolute, or already resolved — left alone
+}
+
 export const REFUSAL_TEXT = 'No relevant clause found in current policies.';

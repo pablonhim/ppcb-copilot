@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run, tx } from './db.js';
-import { config } from './config.js';
+import { config, toStoredRef } from './config.js';
 import { parseFile } from './parse.js';
 import {
   structure, buildLv3, extractiveChapterSummary, extractiveDocSummary,
@@ -344,7 +344,7 @@ export function resolveFlags(jobId, { action, flagType, clauseNo, correctedText,
 
   if (action === 'replace') {
     if (!newFilePath || !fs.existsSync(newFilePath)) throw Object.assign(new Error('replacement file not found'), { status: 400 });
-    run('UPDATE revisions SET file_ref = ? WHERE id = ?', newFilePath, rev.id);
+    run('UPDATE revisions SET file_ref = ? WHERE id = ?', toStoredRef(newFilePath), rev.id);
     run(`UPDATE ingestion_jobs SET state='QUEUED', attempts=0, quality_flags=NULL, stage_progress='{}',
          error_code=NULL, error_detail=NULL WHERE id = ?`, jobId);
     audit(actor, 'REVIEW', 'REPLACE_FILE', `${rev.doc_code} rev ${rev.revision}`, { jobId, newFilePath: path.basename(newFilePath) });

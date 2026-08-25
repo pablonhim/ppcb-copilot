@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
-import { config } from './config.js';
+import { config, resolveRef } from './config.js';
 import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, LANDING } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
@@ -500,11 +500,12 @@ export async function handleApi(req, res, url, body) {
     const rev = revId
       ? one('SELECT id, revision, file_ref FROM revisions WHERE id = ? AND document_id = ?', revId, docId)
       : one(`SELECT id, revision, file_ref FROM revisions WHERE document_id = ? AND status='ACTIVE'`, docId);
-    if (!rev || !rev.file_ref || !fs.existsSync(rev.file_ref)) {
+    const absFile = rev?.file_ref ? resolveRef(rev.file_ref) : null;
+    if (!rev || !absFile || !fs.existsSync(absFile)) {
       return json(res, 404, { error: 'source file is not available on this server' });
     }
-    const buf = fs.readFileSync(rev.file_ref);
-    const ext = path.extname(rev.file_ref).toLowerCase();
+    const buf = fs.readFileSync(absFile);
+    const ext = path.extname(absFile).toLowerCase();
     const types = { '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
       '.pdf': 'application/pdf',
       '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -512,7 +513,7 @@ export async function handleApi(req, res, url, body) {
     // Inline for formats a browser renders; attachment otherwise.
     const inline = ext === '.pdf' || ext === '.txt' || ext === '.md';
     audit(p, 'QA', 'SOURCE_FILE_OPENED', `${doc.doc_code} rev ${rev.revision}`,
-      { file: path.basename(rev.file_ref), bytes: buf.length });
+      { file: path.basename(absFile), bytes: buf.length });
     res.writeHead(200, {
       'content-type': types[ext] || 'application/octet-stream',
       'content-length': buf.length,
@@ -541,15 +542,16 @@ export async function handleApi(req, res, url, body) {
       ? one('SELECT * FROM revisions WHERE id = ? AND document_id = ?', revId, docId)
       : one(`SELECT * FROM revisions WHERE document_id = ? AND status='ACTIVE'`, docId);
     if (!rev) return json(res, 404, { error: 'revision not found' });
+    const absRef = rev.file_ref ? resolveRef(rev.file_ref) : null;
     let size = null;
-    try { size = rev.file_ref ? fs.statSync(rev.file_ref).size : null; } catch { size = null; }
-    const ext = rev.file_ref ? path.extname(rev.file_ref).toLowerCase().replace('.', '') : null;
+    try { size = absRef ? fs.statSync(absRef).size : null; } catch { size = null; }
+    const ext = absRef ? path.extname(absRef).toLowerCase().replace('.', '') : null;
     return json(res, 200, {
       documentId: doc.id, revisionId: rev.id, docCode: doc.doc_code, title: doc.title,
       revision: rev.revision, status: rev.status, effectiveDate: rev.effective_date,
       deptName: doc.dept_name, docTypeName: doc.doc_type_name,
       kind: ext ? ext.toUpperCase() : null,
-      fileName: rev.file_ref ? path.basename(rev.file_ref) : null,
+      fileName: absRef ? path.basename(absRef) : null,
       bytes: size,
       // Renderable natively in a browser frame?
       inlineRenderable: ext === 'pdf',

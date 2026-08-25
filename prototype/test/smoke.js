@@ -31,7 +31,7 @@ const section = (t) => console.log(`\n${t}`);
 
 // ---------------------------------------------------------------- load
 const { getDb, all, one, run } = await import('../src/db.js');
-const { config } = await import('../src/config.js');
+const { config, resolveRef } = await import('../src/config.js');
 const { seed } = await import('../src/seed.js');
 const { loadPrincipal } = await import('../src/rbac.js');
 const answerSvc = await import('../src/answer.js');
@@ -113,6 +113,35 @@ section('C1 / C2 / AC-03 — hierarchical narrowing, only LV3 text, <= 5 clauses
 
 section('B2 / §8.1 — reference documents and the attached source file');
 {
+  /* file_ref is stored RELATIVE to the root it belongs to, because an absolute
+   * path pins the database to the machine that wrote it — every source card then
+   * reads "source file not available on this server" anywhere else, and anywhere
+   * else includes every Vercel instance (the seed runs in the build container,
+   * the function runs from /var/task). */
+  const refs = all(`SELECT r.id, r.file_ref, d.doc_code FROM revisions r
+                    JOIN documents d ON d.id = r.document_id WHERE r.file_ref IS NOT NULL`);
+  ok('every revision carries a source file reference', refs.length > 0, `${refs.length} revisions`);
+  const absolute = refs.filter((r) => /^([a-zA-Z]:|\/)/.test(r.file_ref));
+  eq('none of them is an absolute path, so the database travels', absolute.length, 0,
+    absolute.slice(0, 3).map((r) => `${r.doc_code}: ${r.file_ref}`).join(' | '));
+  ok('each names the root it resolves against',
+    refs.every((r) => r.file_ref.startsWith('samples/') || r.file_ref.startsWith('uploads/')),
+    [...new Set(refs.map((r) => r.file_ref.split('/')[0]))].join(','));
+  const unresolvable = refs.filter((r) => !fs.existsSync(resolveRef(r.file_ref)));
+  eq('and every one resolves to a file that is actually there', unresolvable.length, 0,
+    unresolvable.slice(0, 3).map((r) => `${r.doc_code}: ${r.file_ref}`).join(' | '));
+
+  // The property that matters: resolution follows the CURRENT roots, so the same
+  // row is correct on a machine whose checkout lives somewhere else entirely.
+  ok('a stored ref resolves under the running samples directory',
+    resolveRef('samples/x.md').startsWith(config.samplesDir),
+    resolveRef('samples/x.md'));
+  ok('an upload resolves under DATA_DIR, which is not under ROOT on a read-only host',
+    resolveRef('uploads/x.docx').startsWith(config.uploadsDir),
+    resolveRef('uploads/x.docx'));
+  eq('an unrecognised ref is passed through rather than mangled',
+    resolveRef('/somewhere/else/x.md'), '/somewhere/else/x.md');
+
   const res = await answerSvc.ask(rathana, 'What is the maximum cash advance on a credit card?', { bypassCache: true });
   ok('the answer lists reference documents', (res.references || []).length > 0);
   eq('one reference per distinct cited document',
