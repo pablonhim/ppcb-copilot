@@ -151,4 +151,18 @@ export function resolveRef(ref) {
   return ref;   // absolute, or already resolved — left alone
 }
 
+/**
+ * A calendar day from a date input, or null for anything else.
+ *
+ * Shared by the audit log and the library because they were validating the same
+ * thing two files apart, and a malformed value must behave identically in both:
+ * the bound is DROPPED, never filtered on. An auditor who sees zero rows has to
+ * be able to trust that it means zero rows, not a typo in a query string.
+ *
+ * [0-9] rather than \d on purpose — this expression has been mangled twice by
+ * escaping while being written through tooling, and the bracket form has no
+ * backslash to lose.
+ */
+export const asDay = (v) => (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(v || '')) ? String(v) : null);
+
 export const REFUSAL_TEXT = 'No relevant clause found in current policies.';

@@ -114,11 +114,14 @@ export const Api = {
     api<{ escalated: unknown[] }>('/feedback', { method: 'POST', body: { qaLogId, vote, comment } }),
 
   // library
-  library: (p: { q?: string; deptId?: number | null; status?: string | null } = {}) => {
+  library: (p: { q?: string; deptId?: number | null; status?: string | null;
+    from?: string | null; to?: string | null } = {}) => {
     const s = new URLSearchParams();
     if (p.q) s.set('q', p.q);
     if (p.deptId) s.set('deptId', String(p.deptId));
     if (p.status) s.set('status', p.status);
+    if (p.from) s.set('from', p.from);
+    if (p.to) s.set('to', p.to);
     const qs = s.toString();
     return api<LibraryRow[]>(`/documents${qs ? `?${qs}` : ''}`);
   },
@@ -167,10 +170,13 @@ export const Api = {
     api<EvalRunResult>('/eval/run', { method: 'POST', body: setId ? { setId } : {} }),
   clearCache: (reason: string) =>
     api<{ invalidated: number }>('/cache/clear', { method: 'POST', body: { reason } }),
-  audit: (p: { category?: string; action?: string; limit?: number } = {}) => {
+  audit: (p: { category?: string; action?: string; limit?: number;
+    from?: string | null; to?: string | null } = {}) => {
     const s = new URLSearchParams();
     if (p.category) s.set('category', p.category);
     if (p.action) s.set('action', p.action);
+    if (p.from) s.set('from', p.from);
+    if (p.to) s.set('to', p.to);
     if (p.limit) s.set('limit', String(p.limit));
     const qs = s.toString();
     return api<AuditResponse>(`/audit${qs ? `?${qs}` : ''}`);

@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
-import { config, resolveRef } from './config.js';
+import { config, resolveRef, asDay } from './config.js';
 import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, LANDING } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
@@ -104,7 +104,14 @@ function menuFor(p) {
 }
 
 // ---------------------------------------------------------------- library
-function libraryRows(p, { q = null, deptId = null, status = null } = {}) {
+function libraryRows(p, { q = null, deptId = null, status = null, from = null, to = null } = {}) {
+  /* The range applies to the EFFECTIVE date of the revision on show — when the
+   * rule started to apply, which is the date a person means when they ask what
+   * was in force. Not the upload date, which is an administrative fact about
+   * the file. A document with no effective date cannot satisfy a range, so it
+   * drops out while one is set rather than being quietly kept. */
+  const fromDay = asDay(from);
+  const toDay = asDay(to);
   const permitted = permittedDocumentIds(p);
   // Auditor sees all document METADATA for oversight (§8.1 note 2); everyone
   // else is limited to their permitted set.
@@ -125,6 +132,12 @@ function libraryRows(p, { q = null, deptId = null, status = null } = {}) {
       'SELECT * FROM ingestion_jobs WHERE revision_id = ? ORDER BY id DESC LIMIT 1', current.id) : null;
     const badge = current ? pipeline.badgeFor(current, job) : { badge: 'NONE', label: '—' };
     if (status && badge.badge !== status) continue;
+    if (fromDay || toDay) {
+      const eff = current?.effective_date || null;
+      if (!eff) continue;
+      if (fromDay && eff < fromDay) continue;
+      if (toDay && eff > toDay) continue;
+    }
     // One call, not two: describeAccess runs several queries, and at 100+
     // documents calling it twice per row doubles the library load for nothing.
     const acc = lifecycle.describeAccess(d.id);
@@ -396,7 +409,8 @@ export async function handleApi(req, res, url, body) {
   // ---- documents --------------------------------------------------------
   if (seg[0] === 'documents' && !seg[1] && method === 'GET') {
     require_(p, 'DOC.VIEW');
-    return json(res, 200, libraryRows(p, { q: qp.get('q'), deptId: qp.get('deptId'), status: qp.get('status') }));
+    return json(res, 200, libraryRows(p, { q: qp.get('q'), deptId: qp.get('deptId'),
+      status: qp.get('status'), from: qp.get('from'), to: qp.get('to') }));
   }
   /**
    * Targets for document access rules: departments, roles and users, with their
@@ -731,7 +745,8 @@ export async function handleApi(req, res, url, body) {
   // ---- audit ------------------------------------------------------------
   if (seg[0] === 'audit' && !seg[1] && method === 'GET') {
     require_(p, 'AUDIT.VIEW');
-    const filter = { category: qp.get('category'), action: qp.get('action'), q: qp.get('q') };
+    const filter = { category: qp.get('category'), action: qp.get('action'), q: qp.get('q'),
+      from: qp.get('from'), to: qp.get('to') };
     return json(res, 200, {
       total: auditCount(filter),
       grandTotal: auditCount({}),
@@ -769,10 +784,17 @@ export async function handleApi(req, res, url, body) {
   }
   if (seg[0] === 'audit' && seg[1] === 'export' && method === 'GET') {
     require_(p, 'AUDIT.EXPORT');
-    const rows = listAudit({ category: qp.get('category'), action: qp.get('action'), q: qp.get('q'), limit: 100000 });
+    /* The export honours the SAME filter as the screen it was clicked from,
+     * date range included. An export that quietly widened the range would be
+     * a different document from the one the auditor was looking at, and they
+     * would have no way to tell. */
+    const rows = listAudit({ category: qp.get('category'), action: qp.get('action'), q: qp.get('q'),
+      from: qp.get('from'), to: qp.get('to'), limit: 100000 });
     const csv = exportCsv(rows, p);
     audit(p, 'AUDIT', 'EXPORT', qp.get('category') || 'ALL',
-      { rows: rows.length, action: qp.get('action') || null, watermark: `${p.username}:${p.id}` });
+      { rows: rows.length, action: qp.get('action') || null,
+        from: qp.get('from') || null, to: qp.get('to') || null,
+        watermark: `${p.username}:${p.id}` });
     res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8',
       'content-disposition': `attachment; filename="audit_export_${p.username}.csv"` });
     return res.end(csv);

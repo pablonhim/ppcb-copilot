@@ -37,7 +37,12 @@ function subline(d: LibraryRow): string {
 
 export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
   const [filter, setFilter] = useState('');
-  const q = useAsync(() => Api.library(), []);
+  /* Empty means unbounded on that side, so one date alone is a valid filter.
+   * Unlike the text search this goes to the SERVER: it decides which rows exist,
+   * not merely which of the fetched ones are shown. */
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const q = useAsync(() => Api.library({ from, to }), [from, to]);
 
   const rows = q.data ?? [];
   const shown = useMemo(() => {
@@ -56,6 +61,20 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
         <div className="search">🔍 <input id="ls" value={filter}
           placeholder="Search by title, department, document type…"
           onChange={(e) => setFilter(e.target.value)} /></div>
+        {/* Filters on EFFECTIVE date — when the rule started to apply, which is
+            the date someone means when they ask what was in force. */}
+        <span className="daterange">
+          <span className="lbl">EFFECTIVE</span>
+          <input type="date" aria-label="Effective from" value={from} max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)} />
+          <span className="sep">→</span>
+          <input type="date" aria-label="Effective to" value={to} min={from || undefined}
+            onChange={(e) => setTo(e.target.value)} />
+          {from || to ? (
+            <button className="clr" title="Clear the date range"
+              onClick={() => { setFrom(''); setTo(''); }}>✕</button>
+          ) : null}
+        </span>
         {can(user, 'DOC.UPLOAD')
           ? <button className="btn gold" id="up" onClick={() => nav.go('upl')}>⬆ Upload document</button>
           : null}
@@ -117,7 +136,9 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
             );
           }) : (
             <tr><td colSpan={9} className="empty">
-              {rows.length ? 'Nothing matches that search.' : 'No documents you can see.'}
+              {rows.length ? 'Nothing matches that search.'
+                : (from || to) ? 'No document has an effective date in that range.'
+                  : 'No documents you can see.'}
             </td></tr>
           )}
         </tbody>

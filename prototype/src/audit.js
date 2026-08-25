@@ -2,6 +2,7 @@
 // The table itself refuses UPDATE and DELETE (triggers in db.js), so this module
 // only ever inserts. Super Admin actions are logged exactly like everyone else.
 import { run, all, one } from './db.js';
+import { asDay } from './config.js';
 
 export const CATEGORIES = ['QA', 'DOC_LIFECYCLE', 'ACCESS', 'APPROVAL', 'ADMIN', 'AUTH', 'EVAL', 'REVIEW', 'FEEDBACK'];
 
@@ -20,9 +21,19 @@ export function audit(actor, category, action, target, detail) {
  * "the refusals" — an outcome that spans two actions (a refusal decided before
  * the model was called, and one forced by citation enforcement afterwards).
  */
-function buildFilter({ category, actorId, q, action } = {}) {
+function buildFilter({ category, actorId, q, action, from, to } = {}) {
   const where = [];
   const params = [];
+
+  /* created_at is 'YYYY-MM-DD HH:MM:SS', so a plain string comparison IS a date
+   * comparison. Both bounds are inclusive of the whole day: the upper one has to
+   * be stamped 23:59:59, because comparing against the bare date would exclude
+   * everything that happened after midnight on it — which is the entire day the
+   * auditor just asked for. */
+  const fromDay = asDay(from);
+  const toDay = asDay(to);
+  if (fromDay) { where.push('created_at >= ?'); params.push(`${fromDay} 00:00:00`); }
+  if (toDay) { where.push('created_at <= ?'); params.push(`${toDay} 23:59:59`); }
   if (category && category !== 'ALL') { where.push('category = ?'); params.push(category); }
   if (actorId) { where.push('actor_id = ?'); params.push(actorId); }
   if (action) {

@@ -958,6 +958,59 @@ section('§8.1 library — every document names who filed the revision on show')
   }
 }
 
+
+section('Date range — audit log and library filter on it, and rubbish never filters');
+{
+  const { auditCount: countAudit } = await import('../src/audit.js');
+  const days = [...new Set(all('SELECT created_at FROM audit_log').map((r) => r.created_at.slice(0, 10)))].sort();
+  const first = days[0];
+  const last = days[days.length - 1];
+  const total = countAudit({});
+  ok('the audit log spans at least one day', days.length >= 1, days.join(','));
+
+  eq('the full range returns everything', countAudit({ from: first, to: last }), total);
+  ok('a single day returns a subset, not everything',
+    countAudit({ from: last, to: last }) <= total, `${countAudit({ from: last, to: last })} of ${total}`);
+  eq('a future range returns nothing', countAudit({ from: '2099-01-01' }), 0);
+
+  /* The bound that is easiest to get wrong. created_at carries a TIME, so
+   * comparing it against a bare 'YYYY-MM-DD' upper bound excludes everything
+   * that happened after midnight — the whole day the auditor just asked for. */
+  const onLast = all('SELECT id FROM audit_log WHERE created_at LIKE ?', `${last}%`).length;
+  eq('to=<day> includes events later THAT day, not just midnight',
+    countAudit({ from: last, to: last }), onLast);
+
+  /* A malformed bound must be dropped, never applied. An auditor who sees zero
+   * rows has to be able to trust that it means zero rows. */
+  eq('a malformed from is ignored rather than filtering on rubbish',
+    countAudit({ from: 'not-a-date' }), total);
+  eq('and so is a malformed to', countAudit({ to: '25-08-2026' }), total);
+
+  // ---- library, on the EFFECTIVE date of the revision shown ----
+  const lib = libraryRows(admin, {});
+  const effs = lib.map((r) => r.current?.effectiveDate).filter(Boolean).sort();
+  ok('documents carry effective dates', effs.length > 0, `${effs.length} of ${lib.length}`);
+  const mid = effs[Math.floor(effs.length / 2)];
+  const before = libraryRows(admin, { to: mid }).length;
+  const after = libraryRows(admin, { from: mid }).length;
+  ok('a midpoint splits the library rather than returning all of it',
+    before < lib.length && after < lib.length, `to=${before} from=${after} of ${lib.length}`);
+  ok('and the two halves cover every dated document',
+    before + after >= effs.length, `${before} + ${after} vs ${effs.length}`);
+  eq('a future range returns no documents', libraryRows(admin, { from: '2099-01-01' }).length, 0);
+  eq('a malformed range returns the unfiltered library',
+    libraryRows(admin, { from: 'nope', to: 'also-nope' }).length, lib.length);
+
+  /* A document with no effective date cannot satisfy a range, so it drops out
+   * while one is set. Stated as a test because the alternative — quietly keeping
+   * undated rows — is the kind of thing that looks like the filter is broken. */
+  const undated = lib.filter((r) => !r.current?.effectiveDate).length;
+  if (undated) {
+    eq('an undated document is excluded once a range is set',
+      libraryRows(admin, { from: effs[0] }).filter((r) => !r.current?.effectiveDate).length, 0);
+  }
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');

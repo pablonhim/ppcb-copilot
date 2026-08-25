@@ -22,10 +22,14 @@ export function AuditScreen() {
   // hard-coded action name, so a renamed audit action does not silently stop
   // matching.
   const [action, setAction] = useState<string | null>(null);
+  /* Empty means unbounded on that side, so one date alone is a valid filter:
+   * "everything since Monday" is a question people actually ask. */
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
   const q = useAsync(
-    () => Api.audit({ category, ...(action ? { action } : {}), limit: 200 }),
-    [category, action],
+    () => Api.audit({ category, ...(action ? { action } : {}), from, to, limit: 200 }),
+    [category, action, from, to],
   );
 
   if (q.error) return <ErrorBox error={q.error} />;
@@ -34,8 +38,13 @@ export function AuditScreen() {
 
   const pickOutcome = (key: string, act: string | null) => { setOutcome(key); setAction(act); };
 
+  /* The export carries the SAME range as the screen. A CSV that quietly held
+   * more than what was on screen would be a different document from the one
+   * the auditor thought they were taking away. */
   const exportHref = `/api/audit/export?category=${encodeURIComponent(category)}`
-    + (action ? `&action=${encodeURIComponent(action)}` : '');
+    + (action ? `&action=${encodeURIComponent(action)}` : '')
+    + (from ? `&from=${encodeURIComponent(from)}` : '')
+    + (to ? `&to=${encodeURIComponent(to)}` : '');
 
   /* Two `.toolrow`s, which is what the mockup uses for a row of filter chips —
    * NOT `.rb` inside a `.panel`. `.rb` is styled as `.rule .rb`, so outside a
@@ -74,6 +83,21 @@ export function AuditScreen() {
           >{o.label}</span>
         ))}
         <div style={{ flex: 1 }} />
+        {/* Placed with the export button, because the two belong together: the
+            range you pick is the range you take away. Either side may be left
+            empty — "everything since Monday" is a question people ask. */}
+        <span className="daterange">
+          <span className="lbl">DATE</span>
+          <input type="date" aria-label="From date" value={from} max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)} />
+          <span className="sep">→</span>
+          <input type="date" aria-label="To date" value={to} min={from || undefined}
+            onChange={(e) => setTo(e.target.value)} />
+          {from || to ? (
+            <button className="clr" title="Clear the date range"
+              onClick={() => { setFrom(''); setTo(''); }}>✕</button>
+          ) : null}
+        </span>
         <a className="btn ghost" href={exportHref}
           title="Exports the CURRENT filter, watermarked with exporter name + timestamp.">
           ⬇ Export CSV (watermarked)

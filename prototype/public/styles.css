@@ -800,3 +800,32 @@ tr.grouprow > td {
 .tagx{white-space:nowrap;}
 .roleset{white-space:nowrap;}
 .roleset .tagx+.tagx{margin-left:6px;}
+
+/* ==========================================================================
+   DATE RANGE — Audit Logs and Document Library
+
+   Sits in the same .toolrow as the chips, so a date is visibly one more filter
+   rather than a separate mode. Two inputs and nothing else: either side may be
+   left empty, because "everything since Monday" and "everything up to the audit
+   date" are both real questions and a mandatory pair would refuse them.
+
+   The clear button only exists while a bound is set — an always-present ✕ next
+   to two empty fields reads as an error state.
+   ========================================================================== */
+.daterange{display:inline-flex;align-items:center;gap:6px;flex:none;}
+.daterange .lbl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.12em;
+  color:var(--ink-mute);}
+.daterange input{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:4px 7px;line-height:1.2;}
+.daterange input:focus{outline:none;border-color:var(--brass);box-shadow:var(--ring);}
+.daterange .sep{color:var(--ink-mute);font-size:11px;}
+.daterange .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
+  font-size:12px;line-height:1;padding:3px 5px;border-radius:var(--r-sm);}
+.daterange .clr:hover{color:var(--red);background:var(--red-soft);}
+
+/* The browser's own calendar glyph is near-black and ignores the theme, so it
+   disappears against a dark field. Dimming it is the one thing that can be done
+   to it from CSS. */
+.daterange input::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer;}
+.daterange input::-webkit-calendar-picker-indicator:hover{opacity:.9;}

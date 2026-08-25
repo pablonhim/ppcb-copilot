@@ -913,15 +913,22 @@ async function reopen(id) {
 const statClass = (b) => ({ INDEXED: 'idx', NEEDS_REVIEW: 'fail', FAILED: 'fail', PROCESSING: 'proc',
   REINDEXING: 'proc', QUEUED: 'queued', SCHEDULED: 'sched', SUPERSEDED: 'ret', RETIRED: 'ret' }[b] || 'ret');
 
-async function drawLibrary() {
+async function drawLibrary(from = '', to = '') {
   setHead('lib');
   paint('<div class="loading">LOADING LIBRARY…</div>');
   try {
-    const rows = await api('/documents');
+    /* Unlike the text search below, the range goes to the SERVER: it decides
+     * which rows exist rather than which fetched ones are shown, so it agrees
+     * with the same filter on the audit log and keeps agreeing once the library
+     * outgrows a single response. */
+    const range = (from ? `?from=${encodeURIComponent(from)}` : '')
+      + (to ? `${from ? '&' : '?'}to=${encodeURIComponent(to)}` : '');
+    const rows = await api(`/documents${range}`);
     const canUpload = S.me.perms.includes('DOC.UPLOAD');
     paint(`
     <div class="toolrow">
       <div class="search">🔍 <input id="ls" placeholder="Search by title, department, document type…"></div>
+      ${dateRangeHtml({ label: 'EFFECTIVE', from, to, idFrom: 'lfrom', idTo: 'lto', idClear: 'lclear' })}
       ${canUpload ? '<button class="btn gold" id="up">⬆ Upload document</button>' : ''}
     </div>
     <table>
@@ -929,7 +936,10 @@ async function drawLibrary() {
         <th style="width:26%">DOCUMENT</th><th>DEPARTMENT</th><th>TYPE</th><th>AUTHOR</th><th>EFFECTIVE</th>
         <th>REV</th><th>INDEX STATUS</th><th>SEARCH ACCESS</th><th></th>
       </tr></thead>
-      <tbody>${rows.map(libRow).join('') || '<tr><td colspan="9" class="empty">No documents you can see.</td></tr>'}</tbody>
+      <tbody>${rows.map(libRow).join('')
+    || `<tr><td colspan="9" class="empty">${from || to
+      ? 'No document has an effective date in that range.'
+      : 'No documents you can see.'}</td></tr>`}</tbody>
     </table>
     <p class="askhint">${rows.length} DOCUMENT${rows.length === 1 ? '' : 'S'} VISIBLE TO YOU ·
       DOCUMENTS OUTSIDE YOUR ACCESS RULES ARE ABSENT FROM THIS LIST AND FROM SEARCH — NOT GREYED OUT</p>`);
@@ -951,8 +961,12 @@ async function drawLibrary() {
     if ($('#up')) $('#up').onclick = () => { S.docId = null; S.screen = 'upl'; renderShell(); };
     $('#ls').oninput = (e) => {
       const v = e.target.value.toLowerCase();
-      $$('tbody tr').forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(v) ? '' : 'none'; });
+      $('tbody tr').forEach((tr) => { tr.style.display = tr.textContent.toLowerCase().includes(v) ? '' : 'none'; });
     };
+    // The date range re-queries; the text search above only hides fetched rows.
+    $('#lfrom').onchange = (e) => drawLibrary(e.target.value, to);
+    $('#lto').onchange = (e) => drawLibrary(from, e.target.value);
+    if ($('#lclear')) $('#lclear').onclick = () => drawLibrary('', '');
   } catch (e) { paint(alertHtml(e)); }
 }
 
@@ -1817,19 +1831,39 @@ function auditDetail(r) {
   return esc(flat.slice(0, 300));
 }
 
-async function drawAudit(cat = 'ALL', outcome = 'ALL') {
+/* Either side may be left empty — "everything since Monday" and "everything up
+ * to the audit date" are both real questions, and a mandatory pair refuses them.
+ * The clear button appears only once a bound is set; an always-present ✕ beside
+ * two empty fields reads as an error state.
+ *
+ * One renderer for both screens: the control has to behave identically on the
+ * audit log and the library, and two copies of it would not stay that way. */
+function dateRangeHtml({ label, from, to, idFrom, idTo, idClear }) {
+  return `<span class="daterange">
+    <span class="lbl">${esc(label)}</span>
+    <input type="date" id="${idFrom}" aria-label="From date" value="${esc(from || '')}"${to ? ` max="${esc(to)}"` : ''}>
+    <span class="sep">→</span>
+    <input type="date" id="${idTo}" aria-label="To date" value="${esc(to || '')}"${from ? ` min="${esc(from)}"` : ''}>
+    ${from || to ? `<button class="clr" id="${idClear}" title="Clear the date range">✕</button>` : ''}
+  </span>`;
+}
+
+async function drawAudit(cat = 'ALL', outcome = 'ALL', from = '', to = '') {
   setHead('aud');
   paint('<div class="loading">LOADING AUDIT LOG…</div>');
   try {
     const OUT_ACTIONS = { ALL: null, REFUSED: 'ANSWER_REFUSED,CITATION_ENFORCEMENT_REFUSAL',
       CACHED: 'ANSWER_CACHED', ANSWERED: 'ANSWER_GENERATED' };
     const actionParam = OUT_ACTIONS[outcome] ? `&action=${encodeURIComponent(OUT_ACTIONS[outcome])}` : '';
-    const d = await api(`/audit?category=${encodeURIComponent(cat)}${actionParam}&limit=200`);
+    const range = (from ? `&from=${encodeURIComponent(from)}` : '')
+      + (to ? `&to=${encodeURIComponent(to)}` : '');
+    const d = await api(`/audit?category=${encodeURIComponent(cat)}${actionParam}${range}&limit=200`);
     const catOf = (c) => ({ APPROVAL: 'background:var(--teal-soft);color:var(--teal)',
       ACCESS: 'background:var(--brass-soft);color:var(--brass-dark)',
       ADMIN: 'background:var(--red-soft);color:var(--red)' }[c] || '');
     const actionOf = (a) => (/REFUS/i.test(a) ? 'background:var(--red-soft);color:var(--red)' : '');
-    const exportHref = `/api/audit/export?category=${encodeURIComponent(cat)}${actionParam}`;
+    // The export carries the SAME range as the screen it was clicked from.
+    const exportHref = `/api/audit/export?category=${encodeURIComponent(cat)}${actionParam}${range}`;
 
     paint(`
     <div class="toolrow">
@@ -1840,6 +1874,7 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL') {
       <span class="scopebar" style="margin:0"><span class="lbl">Q&amp;A OUTCOME</span></span>
       ${(d.outcomes || []).map((o) => `<span class="chip ${o.key === outcome ? 'sel' : ''}" data-o="${o.key}">${esc(o.label)}</span>`).join('')}
       <div style="flex:1"></div>
+      ${dateRangeHtml({ label: 'DATE', from, to, idFrom: 'afrom', idTo: 'ato', idClear: 'aclear' })}
       ${S.me.perms.includes('AUDIT.EXPORT')
         ? `<a class="btn ghost" href="${exportHref}" style="text-decoration:none;display:inline-block"
              title="Exports the CURRENT filter, watermarked with exporter name + timestamp.">Export CSV</a>` : ''}
@@ -1860,8 +1895,11 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL') {
       ${d.total} OF ${d.grandTotal} ENTRIES MATCH · APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING
       SUPER ADMIN (THE TABLE ITSELF REFUSES UPDATE/DELETE) · RETENTION PER BANK POLICY (OPEN POINT Q6) ·
       EXPORTS WATERMARKED</p>`);
-    $$('.chip[data-c]').forEach((c) => { c.onclick = () => drawAudit(c.dataset.c, outcome); });
-    $$('.chip[data-o]').forEach((c) => { c.onclick = () => drawAudit(cat, c.dataset.o); });
+    $('.chip[data-c]').forEach((c) => { c.onclick = () => drawAudit(c.dataset.c, outcome, from, to); });
+    $('.chip[data-o]').forEach((c) => { c.onclick = () => drawAudit(cat, c.dataset.o, from, to); });
+    $('#afrom').onchange = (e) => drawAudit(cat, outcome, e.target.value, to);
+    $('#ato').onchange = (e) => drawAudit(cat, outcome, from, e.target.value);
+    if ($('#aclear')) $('#aclear').onclick = () => drawAudit(cat, outcome, '', '');
   } catch (e) { paint(alertHtml(e)); }
 }
 
