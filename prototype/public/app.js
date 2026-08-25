@@ -2118,7 +2118,30 @@ function wireDeptPickers(root = document) {
     const label = $('.pickd', box);
     const mg = $('.mgbox', box);
 
-    const show = (on) => { list.hidden = !on; search.setAttribute('aria-expanded', String(!!on)); };
+    /* The list is position:fixed, so it must be told where the field is. Fixed
+     * because .edbody scrolls and would otherwise clip it — which is what cut
+     * this list off at the dialog footer. Flips above the field when there is
+     * not room below, so a field near the bottom of a dialog still shows its
+     * options rather than two of them. */
+    const place = () => {
+      const r = search.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom;
+      const need = Math.min(214, list.scrollHeight + 10);
+      list.style.left = `${r.left}px`;
+      list.style.width = `${r.width}px`;
+      if (below < need && r.top > below) {
+        list.style.top = 'auto';
+        list.style.bottom = `${window.innerHeight - r.top + 4}px`;
+      } else {
+        list.style.bottom = 'auto';
+        list.style.top = `${r.bottom + 4}px`;
+      }
+    };
+    const show = (on) => {
+      list.hidden = !on;
+      search.setAttribute('aria-expanded', String(!!on));
+      if (on) place();
+    };
     const filter = () => {
       const q = search.value.trim().toLowerCase();
       let hits = 0;
@@ -2151,6 +2174,10 @@ function wireDeptPickers(root = document) {
       search.value = '';
       search.placeholder = 'Type to find a department…';
     };
+    // Fixed coordinates go stale the moment anything moves underneath them.
+    const reflow = () => { if (!list.hidden) place(); };
+    window.addEventListener('resize', reflow);
+    document.addEventListener('scroll', reflow, true);
     // A click elsewhere closes the list, or it sits over the fields below it.
     document.addEventListener('mousedown', (e) => {
       if (!box.contains(e.target)) show(false);

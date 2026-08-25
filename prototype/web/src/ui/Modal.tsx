@@ -168,16 +168,42 @@ function DeptOne({ id, options, value, onChange }: {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  /* The list is position:fixed, so it has to be told where the field is. Fixed
+   * because the dialog body scrolls (.edbody has overflow-y:auto) and would
+   * otherwise clip it — which is what cut this list off at the dialog footer,
+   * showing two departments out of nineteen. */
+  const [at, setAt] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
 
-  // A click elsewhere closes the list, or it would sit over the fields below it.
+  const place = useCallback(() => {
+    const el = search.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    // Flip above when there is no room below, so a field near the bottom of a
+    // dialog still shows its options rather than two of them.
+    setAt(below < 224 && r.top > below
+      ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4 }
+      : { left: r.left, width: r.width, top: r.bottom + 4 });
+  }, []);
+
   useEffect(() => {
     if (!open) return undefined;
+    place();
+    // Fixed coordinates go stale the moment anything moves underneath them.
+    const reflow = () => place();
+    window.addEventListener('resize', reflow);
+    document.addEventListener('scroll', reflow, true);
     const away = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
+    return () => {
+      window.removeEventListener('resize', reflow);
+      document.removeEventListener('scroll', reflow, true);
+      document.removeEventListener('mousedown', away);
+    };
+  }, [open, place]);
 
   const chosen = value ? options.find((o) => String(o.value) === String(value.deptId)) ?? null : null;
   const needle = query.trim().toLowerCase();
@@ -187,6 +213,7 @@ function DeptOne({ id, options, value, onChange }: {
     <div className="deptpick" id={id} ref={box}>
       <input
         type="text"
+        ref={search}
         className="deptsearch"
         role="combobox"
         aria-expanded={open}
@@ -197,7 +224,7 @@ function DeptOne({ id, options, value, onChange }: {
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
       />
       {open ? (
-        <div className="deptopts">
+        <div className="deptopts" style={at ? { left: at.left, width: at.width, ...(at.top !== undefined ? { top: at.top } : { bottom: at.bottom }) } : undefined}>
           {shown.length ? shown.map((o) => (
             <button
               type="button"
