@@ -1033,3 +1033,89 @@ tr.grouprow > td {
 .dstat .votes .up,.dstat .votes .down{color:var(--ink-mute);}
 .dstat .votes .up.on{color:var(--teal);}
 .dstat .votes .down.on{color:var(--red);}
+
+/* ==========================================================================
+   SMALL SCREENS — the admin workspace
+   ==========================================================================
+   Two different problems, fixed two different ways.
+
+   1. WIDTH-DEPENDENT, not viewport-dependent. A panel header sits inside a
+      grid column, so how much room it has depends on the column and not on
+      the window. `.ph` was a nowrap flex row, so a long right-hand note
+      squeezed the title until it broke mid-phrase ("MONTHLY TOKEN / COST")
+      while the note sat beside it with room to spare. No media query can see
+      that, because nothing about the viewport changed. Wrapping is the fix,
+      and it degrades at every width rather than at one.
+
+   2. VIEWPORT-DEPENDENT. Below 900px the sidebar was simply switched off,
+      which left the workspace with no navigation at all — every screen
+      reachable only by going back to a wide window. It becomes a horizontal
+      strip instead.
+   ========================================================================== */
+
+/* --- 1. wraps that hold at any container width -------------------------- */
+
+/* The note keeps its right alignment when it fits and takes its own line when
+   it does not, instead of crushing the title it sits beside. */
+.panel .ph { flex-wrap: wrap; gap: 3px 12px; }
+.panel .ph .r { margin-left: auto; }
+
+/* A row of KPI cards, a filter bar and a legend all carry more than they can
+   hold on a phone. None of them needed to be nowrap. */
+.cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.barleg { flex-wrap: wrap; }
+.dochead { flex-wrap: wrap; gap: 10px; }
+
+/* The topbar's right-hand badges were the first thing to overflow. */
+.topbar { flex-wrap: wrap; }
+.topbar .right { flex-wrap: wrap; }
+
+/* A bar thinner than its own label is not a bar. Below that width the chart
+   scrolls sideways inside the panel rather than compressing twelve months into
+   a row of hairlines. */
+.bars { overflow-x: auto; }
+.bar { min-width: 42px; }
+
+@media (max-width: 900px) {
+  /* --- 2. the sidebar becomes a strip, rather than disappearing ---------- */
+  .app { flex-direction: column; border-left: none; border-right: none; }
+  .sidebar {
+    display: flex; flex-direction: row; align-items: center;
+    width: auto; height: auto; flex: none;
+    border-bottom: 1px solid var(--rail-line);
+  }
+  /* The wordmark goes; the topbar already names the screen you are on. */
+  .sidebar .logo { padding: 10px 14px; flex: none; }
+  .sidebar .logo .sys, .sidebar .logo .tag { display: none; }
+
+  .nav {
+    display: flex; flex-direction: row; align-items: center; gap: 4px;
+    padding: 8px 10px; flex: 1; min-width: 0; overflow-x: auto;
+  }
+  /* Group headings are a vertical-list idea; inline they read as dead labels. */
+  .nav .grp { display: none; }
+  .nav a {
+    white-space: nowrap; flex: none;
+    border-left: none; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
+  }
+  .nav a.active { border-left: none; border-bottom-color: var(--brass); }
+  /* The count pill sits after the label inline, not pushed to a far edge. */
+  .nav a .pill { margin-left: 6px; }
+
+  .userbox { border-top: none; border-left: 1px solid var(--rail-line); flex: none; padding: 10px 14px; }
+
+  .content { padding: 16px 16px 32px; }
+  .topbar { padding: 12px 16px; gap: 10px; }
+  .bars { height: 130px; }
+}
+
+@media (max-width: 620px) {
+  /* Who you are signed in as stays; the name does not fit beside the nav. */
+  .userbox .nm, .userbox .rl { display: none; }
+  .sidebar .logo { display: none; }
+  .topbar h2 { font-size: 17px; }
+  .kpi .kv { font-size: 23px; }
+  /* Panel tables carry their own horizontal scroll (.panel has overflow-x),
+     so they stay readable rather than being crushed into unreadable columns. */
+  .panel table.fit { min-width: 420px; }
+}
