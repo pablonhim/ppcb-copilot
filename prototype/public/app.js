@@ -2319,7 +2319,7 @@ async function drawSettingsPane(pane) {
       <table>
         <thead><tr>
           <th style="width:15%">USER</th><th style="width:8%">LOGIN</th><th style="width:20%">ROLES</th>
-          <th style="width:10%">DEPARTMENTS</th><th style="width:11%">BRANCH</th>
+          <th style="width:16%">DEPARTMENT · BRANCH</th>
           <th style="width:6%">ASKED</th><th style="width:11%">LAST LOGIN</th>
           <th style="width:6%">STATE</th><th style="width:13%">MANAGE</th>
         </tr></thead>
@@ -2330,9 +2330,10 @@ async function drawSettingsPane(pane) {
     ? esc(`Holds ${roleLabelsOf(u).length} roles: ${roleLabelsOf(u).join(', ')}`) : ''}">${roleLabelsOf(u).length
     ? `<span class="tagx role">◆ ${esc(roleLabelsOf(u)[0])}${roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>`
     : '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
-          <td class="mono" title="* = may manage that department">${esc(u.dept_codes || '—')}</td>
-          <td class="mono" style="font-size:9.5px" title="Derived from their department — a branch is not set on a person">${
-    u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : '<span style="color:var(--ink-mute)">no department</span>'}</td>
+          <td class="deptcell" title="* = may manage that department. The branch comes from the department — it is never set on a person.">
+            <span class="mono d">${esc(u.dept_codes || '—')}</span>
+            <span class="mono b">${u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : 'no department'}</span>
+          </td>
           <td class="mono">${u.questions}</td>
           <td class="mono" style="font-size:9.5px">${esc((u.last_login || 'never').slice(0, 10))}</td>
           <td>${u.active ? '<span class="tagx">active</span>' : '<span class="tagx role">disabled</span>'}</td>

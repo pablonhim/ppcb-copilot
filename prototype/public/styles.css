@@ -953,3 +953,19 @@ tr.grouprow > td {
 .deptchosen .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
   font-size:12px;padding:2px 5px;border-radius:var(--r-sm);flex:none;}
 .deptchosen .clr:hover{color:var(--red);background:var(--red-soft);}
+
+/* ==========================================================================
+   DEPARTMENT · BRANCH — one cell, two lines
+
+   They were two columns, and that invited the reading that they are two
+   independent choices. They are not: BRANCH > DEPARTMENT > EMPLOYEE means the
+   branch is DERIVED from the department and never set on a person.
+
+   Stacked rather than run together on one line, because the two are different
+   in kind — a code you scan for, and a place name you read. Stacking also gives
+   "0100 Head Quarters" a line to itself; in an 11% column it was wrapping into
+   three.
+   ========================================================================== */
+.deptcell{white-space:nowrap;}
+.deptcell .d{display:block;font-size:11px;color:var(--ink);letter-spacing:.02em;}
+.deptcell .b{display:block;font-size:9px;color:var(--ink-mute);margin-top:2px;}

@@ -101,8 +101,8 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
         <table>
           <thead><tr>
             <th style={{ width: '15%' }}>USER</th><th style={{ width: '8%' }}>LOGIN</th>
-            <th style={{ width: '20%' }}>ROLES</th><th style={{ width: '10%' }}>DEPARTMENTS</th>
-            <th style={{ width: '11%' }}>BRANCH</th><th style={{ width: '6%' }}>ASKED</th>
+            <th style={{ width: '20%' }}>ROLES</th>
+            <th style={{ width: '16%' }}>DEPARTMENT · BRANCH</th><th style={{ width: '6%' }}>ASKED</th>
             <th style={{ width: '11%' }}>LAST LOGIN</th><th style={{ width: '6%' }}>STATE</th>
             <th style={{ width: '13%' }}>MANAGE</th>
           </tr></thead>
@@ -132,12 +132,18 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
                       roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>
                     : <span className="mono" style={{ color: 'var(--ink-mute)' }}>none</span>}
                 </td>
-                <td className="mono" title="* = may manage that department">{u.dept_codes ?? '—'}</td>
-                <td className="mono" style={{ fontSize: '9.5px' }}
-                  title="Derived from their department — a branch is not set on a person">
-                  {u.branch_code
+                {/* One column, because it is one fact. BRANCH > DEPARTMENT >
+                    EMPLOYEE means the branch is DERIVED from the department and
+                    is never set on a person — showing them apart invited the
+                    reading that they are two independent choices. Stacked, so
+                    "0100 Head Quarters" gets a line to itself instead of
+                    wrapping into three inside a narrow column. */}
+                <td className="deptcell"
+                  title="* = may manage that department. The branch comes from the department — it is never set on a person.">
+                  <span className="mono d">{u.dept_codes || '—'}</span>
+                  <span className="mono b">{u.branch_code
                     ? `${u.branch_code} ${u.branch_name}`
-                    : <span style={{ color: 'var(--ink-mute)' }}>no department</span>}
+                    : 'no department'}</span>
                 </td>
                 <td className="mono">{u.questions}</td>
                 <td className="mono" style={{ fontSize: '9.5px' }}>
