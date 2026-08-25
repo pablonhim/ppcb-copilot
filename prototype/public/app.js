@@ -426,31 +426,29 @@ function groupByRole(users) {
   return groups;
 }
 
-/* The PRIMARY role only — the one this card is filed under. A second badge said
- * something true but turned the card into a legend; the union of keys is the
- * permission model (§8.0(2)), not something a sign-in shortcut has to teach.
- * The full list is on the tooltip, so nothing is hidden. */
-const personaHtml = (u) => {
-  const labels = u.roleLabels || [];
-  const tip = labels.length > 1
-    ? `Holds ${labels.length} roles: ${labels.join(', ')}`
-    : (u.primaryRoleLabel || '');
-  return `<button class="persona" data-u="${esc(u.username)}" title="${esc(tip)}">
+/* What the card says when you rest on it: what this role can do, plus the other
+ * roles this person holds if there are any. Two lines rather than one sentence
+ * run together — a title attribute honours a newline, and the second fact is a
+ * different kind of thing from the first. */
+const cardTitle = (u) => {
+  const extra = (u.roleLabels || []).slice(1);
+  return [
+    u.primaryRoleSummary || '',
+    extra.length ? `Also holds: ${extra.join(', ')}` : '',
+  ].filter(Boolean).join(String.fromCharCode(10));
+};
+
+const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}" title="${esc(cardTitle(u))}">
         <span class="av">${esc(initials(u.full_name))}</span>
         <span><span class="nm">${esc(u.full_name)}</span><br>
         <span class="rl">${esc(u.username)}</span>
         <span class="rolechips"><span class="rolechip" data-role="${esc(u.primaryRole || '')}">${esc(u.primaryRoleLabel || '')}</span></span></span>
       </button>`;
-};
 
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => `
       <div class="rolegrp" data-role="${esc(g.key || '')}">
         <div class="rolehd"><span class="sw"></span>${esc(g.label)}<span class="ct">${g.users.length}</span><span class="ln"></span></div>
-        <div class="rolerow">${g.users.map(personaHtml).join('')}${
-  // One more cell in the same grid, so it fills whatever the cards leave
-  // rather than needing a column of its own.
-  g.users[0]?.primaryRoleSummary
-    ? `<div class="rolewhat">${esc(g.users[0].primaryRoleSummary)}</div>` : ''}</div>
+        <div class="rolerow">${g.users.map(personaHtml).join('')}</div>
       </div>`).join('');
 
 async function renderLogin(msg) {

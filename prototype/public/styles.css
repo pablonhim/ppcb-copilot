@@ -831,23 +831,36 @@ tr.grouprow > td {
 .daterange input::-webkit-calendar-picker-indicator:hover{opacity:.9;}
 
 /* ==========================================================================
-   WHAT THE ROLE CAN DO — sign-in
+   SIGN-IN, NARROW SCREENS
 
-   Sits in the persona grid as one more cell, so it fills the space the cards
-   leave rather than needing a column of its own: a group with one persona gets
-   the summary beside it, a group with three pushes it to the next line. No
-   fixed layout to break at a width nobody tested.
+   The box is 820px wide with 34px of padding and a grid of 238px cards. That is
+   comfortable on a laptop and wrong on a phone: the padding alone eats a fifth
+   of a 360px screen, and a 238px minimum forces one card per row anyway — but
+   only after the grid has already reserved the width.
 
-   Deliberately quiet — no border, no fill. It is a caption for the group, and a
-   second bordered box beside the cards would compete with the thing you are
-   meant to click.
+   Three steps rather than one, because the page fails in three different ways
+   as it narrows: first the cards stop fitting two-across, then the padding
+   starts to matter, then the sign-in row cannot hold two fields and a button.
    ========================================================================== */
-.rolewhat{font-size:11.5px;line-height:1.5;color:var(--ink-mute);
-  padding:9px 4px 9px 13px;border-left:1px solid var(--role-line);
-  display:flex;align-items:center;}
+@media(max-width:680px){
+  .loginwrap{padding:12px;align-items:flex-start;}
+  .loginbox{padding:22px 18px;}
+  .rolerow{grid-template-columns:1fr;}
+  /* A name long enough to wrap must not push the card wider than its column. */
+  .persona{min-width:0;}
+  .persona .nm,.persona .rl{overflow-wrap:anywhere;}
+}
 
-@media(max-width:720px){
-  /* Below the cards rather than beside them: the left rule reads as a divider
-     from the card above, which is wrong, so it becomes a top rule. */
-  .rolewhat{border-left:none;border-top:1px solid var(--role-line);padding:9px 4px 4px;}
+@media(max-width:460px){
+  .loginwrap{padding:0;}
+  /* Edge to edge: a border and a page margin at this width is two frames around
+     the same thing, and the outer one costs 24px of usable width. */
+  .loginbox{padding:18px 14px;border-left:none;border-right:none;min-height:100vh;}
+  .loginbox h1{font-size:21px;}
+  .loginform{gap:10px;}
+  .loginform .ffield{flex:1 1 100%;min-width:0;}
+  .loginform .btn{width:100%;}
+  /* The group heading is a mono caption; at this size the tracking is what
+     makes it wrap, not the words. */
+  .rolehd{letter-spacing:.08em;}
 }

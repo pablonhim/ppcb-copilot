@@ -17,6 +17,20 @@ const initials = (name: string) => String(name || '?')
   .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
 /**
+ * What the card says when you rest on it: what this role can do, plus the other
+ * roles this person holds if there are any. Two lines rather than one sentence
+ * run together — a title attribute honours a newline, and the second fact is a
+ * different kind of thing from the first.
+ */
+function cardTitle(u: DemoUser): string {
+  const extra = (u.roleLabels ?? []).slice(1);
+  return [
+    u.primaryRoleSummary,
+    extra.length ? `Also holds: ${extra.join(', ')}` : '',
+  ].filter(Boolean).join(String.fromCharCode(10));
+}
+
+/**
  * Consecutive runs of the same primary role. The API already sorts the rows
  * most-privileged-first, so this only has to notice where the role changes —
  * deliberately NOT a ranking of its own, because the dependency-free client
@@ -124,9 +138,7 @@ export function Login({ variant, message, onSignedIn }: Props) {
             <div className="rolerow">
               {g.users.map((u) => (
                 <button key={u.username} className="persona" data-u={u.username} disabled={busy}
-                  title={(u.roleLabels ?? []).length > 1
-                    ? `Holds ${u.roleLabels.length} roles: ${u.roleLabels.join(', ')}`
-                    : u.primaryRoleLabel}
+                  title={cardTitle(u)}
                   onClick={() => { setUsername(u.username); void go(u.username); }}>
                   <span className="av">{initials(u.full_name)}</span>
                   <span>
@@ -145,11 +157,6 @@ export function Login({ variant, message, onSignedIn }: Props) {
                   </span>
                 </button>
               ))}
-              {/* One more cell in the same grid, so it fills whatever the cards
-                  leave rather than needing a column of its own. */}
-              {g.users[0]?.primaryRoleSummary
-                ? <div className="rolewhat">{g.users[0].primaryRoleSummary}</div>
-                : null}
             </div>
           </div>
         ))}
