@@ -30,6 +30,10 @@ const asStrings = (v: unknown): string[] => (Array.isArray(v) ? v as string[] : 
 const asPicks = (v: unknown): DeptPick[] => (Array.isArray(v) ? v as DeptPick[] : []);
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+/** The roles a user holds right now, as keys. */
+const heldRoles = (u: { role_keys?: string | null }): string[] =>
+  (u.role_keys ?? '').split(',').filter(Boolean);
+
 export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
   const q = useAsync(() => Api.adminUsers(), []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -194,7 +198,7 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
             { k: 'email', label: 'Email', type: 'email', hint: 'Optional, must be unique' },
             { k: 'password', label: 'Password', type: 'password',
               hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` },
-            { k: 'roles', label: 'Roles', type: 'checks', v: ['STAFF'], options: roleOpts },
+            { k: 'role', label: 'Role', type: 'radio', v: 'STAFF', options: roleOpts },
             { k: 'departments', label: 'Departments', type: 'depts', v: [], options: deptOpts,
               hint: <>The department decides which branch they are in — there is no separate branch to
                 pick. Tick <b>manage</b> to make them a Doc / Approval Manager for that
@@ -208,11 +212,12 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
               fullName: asString(v.fullName),
               email: asString(v.email),
               password: asString(v.password),
-              roles: asStrings(v.roles),
+              // One role, sent as the list the API expects.
+              roles: asString(v.role) ? [asString(v.role)] : [],
               departments: picks,
             });
             const home = d.departments.find((x) => x.id === picks[0]?.deptId);
-            done('User created', `${username} — ${asStrings(v.roles).join(', ')}`
+            done('User created', `${username} — ${asString(v.role).replace(/_/g, ' ')}`
               + (home?.branch_code ? ` at ${home.branch_code} ${home.branch_name}` : ''));
           }}
         />
@@ -244,19 +249,23 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
 
       {dialog?.kind === 'roles' ? (
         <FormModal
-          title={`Roles — ${dialog.user.full_name}`}
-          note={<>Several roles give the <b>union</b> of their menus and permission keys. Takes effect on this
-            user’s next request.</>}
+          title={`Role — ${dialog.user.full_name}`}
+          note={heldRoles(dialog.user).length > 1 ? (
+            <>This person currently holds <b>{heldRoles(dialog.user).length} roles</b> ({heldRoles(dialog.user).join(', ').replace(/_/g, ' ')}). Saving here leaves them with the <b>one</b> selected below. Takes effect on their next request.</>
+          ) : (
+            <>One role per person. It decides their menu and their permission keys, and takes effect on their next request.</>
+          )}
           onClose={close}
           fields={[{
-            k: 'roles', label: 'Roles', type: 'checks', options: roleOpts,
-            v: (dialog.user.role_keys ?? '').split(',').filter(Boolean),
+            k: 'role', label: 'Role', type: 'radio', options: roleOpts,
+            v: heldRoles(dialog.user)[0] ?? null,
           }]}
           onSave={async (v) => {
             const u = dialog.user;
-            const roles = asStrings(v.roles);
-            await Api.setUserRoles(u.id, roles);
-            done('Roles updated', `${u.full_name} — ${roles.join(', ')}`);
+            // The API takes a list; the UI now only ever offers one of them.
+            const role = typeof v.role === 'string' ? v.role : '';
+            await Api.setUserRoles(u.id, role ? [role] : []);
+            done('Role updated', `${u.full_name} — ${role.replace(/_/g, ' ')}`);
           }}
         />
       ) : null}

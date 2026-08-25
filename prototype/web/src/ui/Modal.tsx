@@ -59,12 +59,15 @@ export type Field =
   | { k: string; label: string; type: 'select'; v?: string; options: Option[]; hint?: ReactNode }
   | { k: string; label: string; type: 'toggle'; v?: boolean; on?: string; hint?: ReactNode }
   | { k: string; label: string; type: 'checks'; v?: string[]; options: Option[]; hint?: ReactNode }
+  /** Exactly one of `options`. Same markup as `checks`, so the two read alike. */
+  | { k: string; label: string; type: 'radio'; v?: string | null; options: Option[]; hint?: ReactNode }
   | { k: string; label: string; type: 'depts'; v?: DeptPick[]; options: Option[]; hint?: ReactNode };
 
 const initial = (f: Field): FieldValue => {
   switch (f.type) {
     case 'toggle': return f.v ?? false;
     case 'checks': return f.v ?? [];
+    case 'radio': return f.v ?? null;
     case 'depts': return f.v ?? [];
     case 'password': return '';
     default: return f.v ?? '';
@@ -181,6 +184,27 @@ function FieldInput({ field, value, onChange, onEnter }: {
           <span>{field.on ?? 'enabled'}</span>
         </label>
       );
+
+    case 'radio': {
+      const picked = typeof value === 'string' ? value : null;
+      return (
+        <div className="edchecks" id={id}>
+          {field.options.map((o) => (
+            <label key={o.value} className={`edcheck${o.disabled ? ' off' : ''}`} title={o.hint ?? ''}>
+              <input
+                type="radio"
+                name={id}
+                value={o.value}
+                checked={picked === o.value}
+                disabled={o.disabled ?? false}
+                onChange={() => onChange(o.value)}
+              />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      );
+    }
 
     case 'checks': {
       const list = Array.isArray(value) ? (value as string[]) : [];

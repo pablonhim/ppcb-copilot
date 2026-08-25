@@ -1977,6 +1977,11 @@ const FIELD = {
   select: (f) => `<select id="f_${f.k}">${f.options.map((o) =>
     `<option value="${esc(o.value)}"${String(o.value) === String(f.v ?? '') ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`,
   toggle: (f) => `<label class="edtog"><input id="f_${f.k}" type="checkbox"${f.v ? ' checked' : ''}> <span>${esc(f.on || 'enabled')}</span></label>`,
+  // Exactly one of the options. Same markup as `checks`, so the two read alike.
+  radio: (f) => `<div class="edchecks" id="f_${f.k}">${f.options.map((o) => `
+    <label class="edcheck${o.disabled ? ' off' : ''}" title="${esc(o.hint || '')}">
+      <input type="radio" name="f_${f.k}" value="${esc(o.value)}"${f.v === o.value ? ' checked' : ''}${o.disabled ? ' disabled' : ''}>
+      <span>${esc(o.label)}</span></label>`).join('')}</div>`,
   checks: (f) => `<div class="edchecks" id="f_${f.k}">${f.options.map((o) => `
     <label class="edcheck${o.disabled ? ' off' : ''}" title="${esc(o.hint || '')}">
       <input type="checkbox" value="${esc(o.value)}"${f.v?.includes(o.value) ? ' checked' : ''}${o.disabled ? ' disabled' : ''}>
@@ -1997,6 +2002,7 @@ function readField(f) {
   if (!el) return undefined;
   if (f.type === 'toggle') return el.checked;
   if (f.type === 'checks') return [...el.querySelectorAll('input:checked')].map((i) => i.value);
+  if (f.type === 'radio') return el.querySelector('input:checked')?.value ?? null;
   if (f.type === 'depts') {
     return [...el.querySelectorAll('input[data-dept]:checked')].map((i) => ({
       deptId: Number(i.dataset.dept),
@@ -2198,14 +2204,15 @@ async function drawSettingsPane(pane) {
           { k: 'email', label: 'Email', type: 'email', hint: 'Optional, must be unique' },
           { k: 'password', label: 'Password', type: 'password',
             hint: `At least ${d.passwordPolicy.minLength} characters, with a letter and a digit` },
-          { k: 'roles', label: 'Roles', type: 'checks', v: ['STAFF'], options: roleOpts },
+          { k: 'role', label: 'Role', type: 'radio', v: 'STAFF', options: roleOpts },
           { k: 'departments', label: 'Departments', type: 'depts', v: [], options: deptOpts,
             hint: 'The department decides which branch they are in — there is no separate branch to pick. '
               + 'Tick <b>manage</b> to make them a Doc / Approval Manager for that department.' },
         ],
         onSave: async (v) => {
-          await api('/admin/users', { method: 'POST', body: v });
-          toast('User created', `${v.username} — ${v.roles.join(', ')}`);
+          // The form now collects ONE role; the API still takes the list.
+          await api('/admin/users', { method: 'POST', body: { ...v, roles: v.role ? [v.role] : [] } });
+          toast('User created', `${v.username} — ${String(v.role || '').replace(/_/g, ' ')}`);
           refresh();
         },
       });
@@ -2231,15 +2238,20 @@ async function drawSettingsPane(pane) {
 
       $$('button[data-er]').forEach((b) => { b.onclick = () => {
         const u = byId(b.dataset.er);
+        const held = (u.role_keys || '').split(',').filter(Boolean);
         editForm({
-          title: `Roles — ${u.full_name}`,
-          note: 'Several roles give the <b>union</b> of their menus and permission keys. '
-            + 'Takes effect on this user’s next request.',
-          fields: [{ k: 'roles', label: 'Roles', type: 'checks',
-            v: (u.role_keys || '').split(',').filter(Boolean), options: roleOpts }],
+          title: `Role — ${u.full_name}`,
+          note: held.length > 1
+            ? `This person currently holds <b>${held.length} roles</b> (${esc(held.join(', ').replace(/_/g, ' '))}). `
+              + 'Saving here leaves them with the <b>one</b> selected below. '
+              + 'Takes effect on their next request.'
+            : 'One role per person. It decides their menu and their permission keys, '
+              + 'and takes effect on their next request.',
+          fields: [{ k: 'role', label: 'Role', type: 'radio', v: held[0] || null, options: roleOpts }],
           onSave: async (v) => {
-            await api(`/admin/users/${u.id}/roles`, { method: 'PUT', body: { roles: v.roles } });
-            toast('Roles updated', `${u.full_name} — ${v.roles.join(', ')}`);
+            // The API takes a list; the UI now only ever offers one of them.
+            await api(`/admin/users/${u.id}/roles`, { method: 'PUT', body: { roles: v.role ? [v.role] : [] } });
+            toast('Role updated', `${u.full_name} — ${String(v.role || '').replace(/_/g, ' ')}`);
             refresh();
           },
         });
