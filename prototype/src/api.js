@@ -217,10 +217,35 @@ function documentDetail(p, id) {
   const clauses = active ? all(
     `SELECT id, clause_no, heading, token_count, substr(text,1,400) AS excerpt, index_kind
        FROM chunks WHERE revision_id = ? AND level = 3 ORDER BY ordinal`, active.id) : [];
+  /* How often this document has actually answered a question, and what staff
+   * made of those answers.
+   *
+   * Joined through cited_revision_ids rather than matched on the JSON text: the
+   * ids are a JSON array, and a LIKE '%3%' would count revision 3 for every
+   * answer that cited 13 or 30. json_each turns the array into rows so the join
+   * is an equality on an integer.
+   *
+   * It counts the DOCUMENT, not the revision on show — an answer that quoted
+   * rev 1.0 is still this document being used, and hiding it when 2.0 publishes
+   * would make the number reset for no reason a reader could see.
+   */
+  const answered = all(
+    `SELECT DISTINCT q.id
+       FROM qa_logs q
+      WHERE q.refused = 0
+        AND EXISTS (SELECT 1 FROM json_each(q.cited_revision_ids) je
+                      JOIN revisions r ON r.id = je.value
+                     WHERE r.document_id = ?)`, id).map((r) => r.id);
+  const votes = answered.length
+    ? one(`SELECT SUM(vote = 'UP') up, SUM(vote = 'DOWN') down
+             FROM feedback WHERE qa_log_id IN (${answered.map(() => '?').join(',')})`, ...answered)
+    : { up: 0, down: 0 };
   return {
     document: d,
     revisions: withJobs,
     clauses,
+    // Answers this document produced, and how staff rated them.
+    usage: { answers: answered.length, up: Number(votes?.up || 0), down: Number(votes?.down || 0) },
     access: can(p, 'DOC.ACCESS.VIEW') ? lifecycle.describeAccess(id) : null,
     accessHistory: can(p, 'DOC.ACCESS.VIEW') ? lifecycle.accessHistory(id) : null,
     canManage: managesDept(p, d.dept_id),

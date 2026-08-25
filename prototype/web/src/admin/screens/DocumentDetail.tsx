@@ -105,6 +105,19 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
               {job?.scope === 'DIFF' && job.changedClauses != null ? ` · ${job.changedClauses} changed` : ''}</div></div>
           <div className="db"><div className="l">SEARCH ACCESS</div>
             <div className="v">{(d.access?.summary ?? '—').replace(/^Visible to:\s*/, '')}</div></div>
+          {/* What this document has actually done, and what staff made of it.
+              Counted across every revision, not just the one on show: an answer
+              that quoted rev 1.0 is still this document being used, and resetting
+              the number when 2.0 publishes would puzzle anyone watching it. */}
+          <div className="db"><div className="l">ANSWERS</div>
+            <div className="v">{d.usage.answers} cited
+              {d.usage.answers ? (
+                <span className="votes">
+                  <span className="up" title="Staff marked the answer helpful">👍 {d.usage.up}</span>
+                  <span className="down" title="Staff marked the answer unhelpful">👎 {d.usage.down}</span>
+                </span>
+              ) : null}
+            </div></div>
           <div className="db"><div className="l">APPROVAL</div>
             <div className="v">{cur?.approval
               ? cur.approval.status

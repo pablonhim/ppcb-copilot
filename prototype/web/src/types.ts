@@ -337,6 +337,8 @@ export interface AccessRule {
 export interface RevisionNumber { revision: string; major: number; minor: number }
 
 export interface DocumentDetail {
+  /** Answers this document produced, and how staff rated them. */
+  usage: { answers: number; up: number; down: number };
   document: {
     id: number;
     doc_code: string;

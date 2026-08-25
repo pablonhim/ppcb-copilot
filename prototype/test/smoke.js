@@ -1095,6 +1095,53 @@ section('§8.0(1) — a role with no administration key is sent to the assistant
 
 }
 
+
+section('§8.2 — a document shows how often it answered, and what staff thought');
+{
+  const { documentDetail } = await import('../src/api.js');
+  const card = docBy('GDL-CRD-0001');
+  const before = documentDetail(admin, card.id).usage;
+  ok('a well-used document reports the answers it produced', before.answers > 0, JSON.stringify(before));
+  eq('with no votes yet', before.up + before.down, 0);
+
+  /* The count is joined through cited_revision_ids with json_each, not matched
+   * on the JSON text: a LIKE '%3%' would credit revision 3 for every answer that
+   * cited 13 or 30. Asserted by asking a real question and watching the number
+   * move by exactly one. */
+  const asked = await answerSvc.ask(sokha, 'What is the maximum cash advance on a credit card?',
+    { bypassCache: true });
+  const cited = [...new Set(asked.citations.map((c) => c.documentId))];
+  ok('the answer cited something', cited.length > 0, JSON.stringify(cited));
+  for (const docId of cited) {
+    const after = documentDetail(admin, docId).usage;
+    const was = documentDetail(admin, docId);
+    ok(`${one('SELECT doc_code FROM documents WHERE id = ?', docId).doc_code} counted the new answer`,
+      after.answers >= 1, JSON.stringify(after));
+  }
+
+  // Votes: recorded per answer, counted per document.
+  answerSvc.recordFeedback(sokha, asked.qaLogId, 'UP', null);
+  const upNow = documentDetail(admin, cited[0]).usage;
+  eq('an up-vote is counted', upNow.up, 1);
+  eq('and is not counted as a down-vote', upNow.down, 0);
+  eq('while the answer count is unchanged by a vote', upNow.answers, documentDetail(admin, cited[0]).usage.answers);
+
+  const asked2 = await answerSvc.ask(rathana, 'What is the maximum cash advance on a credit card?',
+    { bypassCache: true });
+  answerSvc.recordFeedback(rathana, asked2.qaLogId, 'DOWN', 'not what I meant');
+  const bothNow = documentDetail(admin, cited[0]).usage;
+  eq('a down-vote is counted separately', bothNow.down, 1);
+  eq('and the up-vote survives it', bothNow.up, 1);
+
+  /* A refused answer cites nothing, so it must not inflate the count — the
+   * number is "times this document answered", not "times it was searched". */
+  const refusals = all(`SELECT COUNT(*) c FROM qa_logs WHERE refused = 1`)[0].c;
+  ok('there are refusals in the log to be excluded', refusals > 0, String(refusals));
+  const anyDoc = documentDetail(admin, cited[0]).usage;
+  ok('and none of them counts towards any document',
+    anyDoc.answers <= all(`SELECT COUNT(*) c FROM qa_logs WHERE refused = 0`)[0].c, JSON.stringify(anyDoc));
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');

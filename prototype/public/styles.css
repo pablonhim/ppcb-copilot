@@ -969,3 +969,16 @@ tr.grouprow > td {
 .deptcell{white-space:nowrap;}
 .deptcell .d{display:block;font-size:11px;color:var(--ink);letter-spacing:.02em;}
 .deptcell .b{display:block;font-size:9px;color:var(--ink-mute);margin-top:2px;}
+
+/* ==========================================================================
+   ANSWERS — the usage stat on a document
+
+   The votes sit under the count rather than beside it, because they answer a
+   different question: the count says how much this document is used, the votes
+   say whether staff found those answers any good. A document can be cited
+   constantly and rated badly, and that is the pair worth seeing together.
+   ========================================================================== */
+.dstat .votes{display:flex;gap:10px;margin-top:4px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.04em;}
+.dstat .votes .up{color:var(--teal);}
+.dstat .votes .down{color:var(--red);}

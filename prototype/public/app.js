@@ -1062,6 +1062,8 @@ async function drawDetail() {
         <div class="db"><div class="l">LIFECYCLE</div><div class="v">${esc(cur?.status || '—')}${cur?.status === 'ACTIVE' ? ' (answering)' : ''}</div></div>
         <div class="db"><div class="l">CLAUSES</div><div class="v">${cur?.clause_count ?? 0} total${job?.scope === 'DIFF' && job.changedClauses != null ? ` · ${job.changedClauses} changed` : ''}</div></div>
         <div class="db"><div class="l">SEARCH ACCESS</div><div class="v">${esc((d.access?.summary || '—').replace(/^Visible to:\s*/, ''))}</div></div>
+        <div class="db"><div class="l">ANSWERS</div><div class="v">${d.usage.answers} cited${d.usage.answers ? `
+          <span class="votes"><span class="up" title="Staff marked the answer helpful">👍 ${d.usage.up}</span><span class="down" title="Staff marked the answer unhelpful">👎 ${d.usage.down}</span></span>` : ''}</div></div>
         <div class="db"><div class="l">APPROVAL</div><div class="v">${cur?.approval ? esc(cur.approval.status) : (doc.forces_approval ? 'Forced by document type' : 'Not required (Manager’s choice)')}</div></div>
       </div>
 
