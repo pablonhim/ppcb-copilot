@@ -6,12 +6,14 @@
  * it that way.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Api, ApiError } from '../api';
+import { Api, ApiError, onSessionLost } from '../api';
 import type { MenuItem, Principal } from '../types';
 
 export interface Session {
   ready: boolean;
   user: Principal | null;
+  /** Set when the session ended under the app, so Login can say why. */
+  expired: string | null;
   menu: MenuItem[];
   provider: string;
   build: string;
@@ -27,6 +29,7 @@ export function useSession(): Session {
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [provider, setProvider] = useState('offline');
   const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await Api.session();
@@ -44,8 +47,18 @@ export function useSession(): Session {
     load().catch(() => setUser(null)).finally(() => setReady(true));
   }, [load]);
 
+  /* Any 401 from any screen drops straight back to sign-in. Dropping the user
+   * is what re-renders the shell as <Login>; the message is so the visitor is
+   * told their session ended rather than silently finding themselves logged
+   * out mid-task. */
+  useEffect(() => {
+    onSessionLost((message) => { setUser(null); setMenu([]); setExpired(message); });
+    return () => onSessionLost(null);
+  }, []);
+
   const signIn = useCallback(async (username: string, password: string) => {
     setError(null);
+    setExpired(null);
     try {
       await Api.login(username, password);
       await load();
@@ -62,7 +75,7 @@ export function useSession(): Session {
   }, []);
 
   return {
-    ready, user, menu, provider, error,
+    ready, user, menu, provider, error, expired,
     // The server stamps the build token on <body> so a stale cached bundle is
     // visible rather than mysterious.
     build: document.body.dataset.build ?? 'dev',

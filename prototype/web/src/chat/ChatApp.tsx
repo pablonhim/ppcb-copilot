@@ -123,7 +123,7 @@ export function ChatApp() {
   const clearScope = () => { setDeptIds([]); setDocTypeIds([]); };
 
   if (!s.ready) return <div className="lg"><div className="lgbox"><div className="tg">LOADING…</div></div></div>;
-  if (!s.user) return <Login variant="chat" onSignedIn={() => void s.refresh()} />;
+  if (!s.user) return <Login variant="chat" message={s.expired} onSignedIn={() => void s.refresh()} />;
 
   const canAdmin = ['DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS']
     .some((k) => s.user!.perms.includes(k));

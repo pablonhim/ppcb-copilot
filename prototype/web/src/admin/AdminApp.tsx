@@ -160,7 +160,7 @@ export function AdminApp() {
   if (!s.ready) {
     return <div className="loginwrap"><div className="loginbox"><div className="tag">LOADING…</div></div></div>;
   }
-  if (!s.user) return <Login variant="admin" onSignedIn={() => void s.refresh()} />;
+  if (!s.user) return <Login variant="admin" message={s.expired} onSignedIn={() => void s.refresh()} />;
 
   const visible = new Set(s.menu.map((m) => SCREEN_OF[m.key]).filter(Boolean) as ScreenKey[]);
   const [crumb, title] = META[screen];

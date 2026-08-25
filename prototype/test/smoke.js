@@ -1052,6 +1052,30 @@ section('HTTP layer — the API is the security boundary, not the menu');
 
   const anon = await call('/api/documents');
   eq('unauthenticated request is rejected', anon.status, 401);
+  /* Every client sends a 401 straight back to sign-in, from ANY screen: the
+   * token expires (SESSION_TTL_HOURS), the signing key rotates on a redeploy,
+   * or the account is deactivated mid-visit. The rule is one line in each
+   * client's api() — `401 && !path.startsWith('/login')` — and it only holds up
+   * because of the four server behaviours below. */
+  const stale = await call('/api/me', {}, 'v1.bm90LWEtdG9rZW4.AAAA');
+  eq('a stale or forged token is 401, so the client can drop to sign-in', stale.status, 401);
+  const noTok = await call('/api/me');
+  eq('and so is no token at all', noTok.status, 401);
+
+  /* The exclusion. /login answers 401 for a wrong password, and if the clients
+   * treated that as a lost session the login screen would bounce off itself. */
+  eq('a wrong password is ALSO 401 — which is why /login is excluded from the rule',
+    (await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'nope' } })).status,
+    401);
+
+  /* And the two routes the login screen itself needs must never 401, or
+   * rendering it would trip the rule that rendered it. */
+  const sess = await call('/api/session');
+  eq('/session answers 200 unauthenticated, so boot never trips the rule', sess.status, 200);
+  eq('and reports the visitor as signed out rather than erroring', sess.body.authenticated, false);
+  eq('/demo-users answers 200 unauthenticated, so drawing the login cannot loop',
+    (await call('/api/demo-users')).status, 200);
+
 
   const badLogin = await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'wrong' } });
   eq('a wrong password is rejected', badLogin.status, 401);

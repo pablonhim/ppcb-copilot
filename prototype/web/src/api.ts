@@ -38,6 +38,22 @@ export class ApiError extends Error {
   }
 }
 
+/* A 401 on any route other than /login means the session ended UNDER the app:
+ * the token expired (SESSION_TTL_HOURS), the signing key rotated on a redeploy,
+ * or the account was deactivated mid-visit. Boot already sends an unauthenticated
+ * visitor to sign-in; without this, one that goes stale later just paints
+ * "not authenticated" into whatever panel asked, and the screen looks broken
+ * instead of signed out.
+ *
+ * /login is excluded on purpose — it answers 401 for a wrong password, and
+ * treating that as a lost session would bounce the login screen off itself. */
+let sessionLost: ((message: string) => void) | null = null;
+
+/** The shell registers here; see useSession. */
+export function onSessionLost(fn: ((message: string) => void) | null) { sessionLost = fn; }
+
+export const SESSION_ENDED = 'Your session has ended. Please sign in again.';
+
 type Body = Record<string, unknown> | undefined;
 interface Opts { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: Body }
 
@@ -63,6 +79,7 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   if (text) { try { data = JSON.parse(text); } catch { data = null; } }
 
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/login')) sessionLost?.(SESSION_ENDED);
     const d = (data ?? {}) as { error?: string; rule?: string; permissionKey?: string };
     throw new ApiError(d.error ?? res.statusText ?? `HTTP ${res.status}`, res.status,
       d.rule, d.permissionKey);

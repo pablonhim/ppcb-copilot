@@ -60,7 +60,22 @@ async function api(p, o = {}) {
   });
   const t = await r.text();
   let d; try { d = t ? JSON.parse(t) : {}; } catch { d = {}; }
-  if (!r.ok) throw Object.assign(new Error(d.error || r.statusText), { data: d, status: r.status });
+  if (!r.ok) {
+  /* A 401 on any route other than /login means the session ended UNDER the app:
+   * the token expired (SESSION_TTL_HOURS), the signing key rotated on a redeploy,
+   * or the account was deactivated mid-visit. Boot already sends an unauthenticated
+   * visitor to sign-in; without this, one that goes stale later just paints
+   * "not authenticated" into whatever panel asked, and the screen looks broken
+   * instead of signed out.
+   *
+   * /login is excluded on purpose — it answers 401 for a wrong password, and
+   * treating that as a lost session would bounce the login screen off itself. */
+    if (r.status === 401 && !p.startsWith('/login')) {
+      S.me = null;
+      login('Your session has ended. Please sign in again.');
+    }
+    throw Object.assign(new Error(d.error || r.statusText), { data: d, status: r.status });
+  }
   return d;
 }
 
