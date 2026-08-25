@@ -980,5 +980,9 @@ tr.grouprow > td {
    ========================================================================== */
 .dstat .votes{display:flex;gap:10px;margin-top:4px;
   font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.04em;}
-.dstat .votes .up{color:var(--teal);}
-.dstat .votes .down{color:var(--red);}
+/* Muted until there is something to see. The counts are always present —
+   a card that shows votes on some documents and not others cannot be read —
+   but a zero should not draw the eye the way a real vote does. */
+.dstat .votes .up,.dstat .votes .down{color:var(--ink-mute);}
+.dstat .votes .up.on{color:var(--teal);}
+.dstat .votes .down.on{color:var(--red);}

@@ -107,16 +107,21 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
             <div className="v">{(d.access?.summary ?? '—').replace(/^Visible to:\s*/, '')}</div></div>
           {/* What this document has actually done, and what staff made of it.
               Counted across every revision, not just the one on show: an answer
-              that quoted rev 1.0 is still this document being used, and resetting
-              the number when 2.0 publishes would puzzle anyone watching it. */}
+              that quoted rev 1.0 is still this document being used.
+
+              The votes show ALWAYS, including at zero. Hiding them on a document
+              nobody has rated made the card mean different things on different
+              documents — you could not tell "no votes" from "this card does not
+              show votes". Zero is dimmed instead, so a real vote still stands
+              out without the number ever going missing. */}
           <div className="db"><div className="l">ANSWERS</div>
             <div className="v">{d.usage.answers} cited
-              {d.usage.answers ? (
-                <span className="votes">
-                  <span className="up" title="Staff marked the answer helpful">👍 {d.usage.up}</span>
-                  <span className="down" title="Staff marked the answer unhelpful">👎 {d.usage.down}</span>
-                </span>
-              ) : null}
+              <span className="votes">
+                <span className={`up${d.usage.up ? ' on' : ''}`}
+                  title="Staff marked an answer from this document helpful">👍 {d.usage.up}</span>
+                <span className={`down${d.usage.down ? ' on' : ''}`}
+                  title="Staff marked an answer from this document unhelpful">👎 {d.usage.down}</span>
+              </span>
             </div></div>
           <div className="db"><div className="l">APPROVAL</div>
             <div className="v">{cur?.approval
