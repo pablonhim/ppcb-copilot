@@ -426,30 +426,34 @@ function groupByRole(users) {
   return groups;
 }
 
-/* What the card says when you rest on it: what this role can do, plus the other
- * roles this person holds if there are any. Two lines rather than one sentence
- * run together — a title attribute honours a newline, and the second fact is a
- * different kind of thing from the first. */
-const cardTitle = (u) => {
+/** The second line of the panel: the other roles this person holds, if any. */
+const alsoHolds = (u) => {
   const extra = (u.roleLabels || []).slice(1);
-  return [
-    u.primaryRoleSummary || '',
-    extra.length ? `Also holds: ${extra.join(', ')}` : '',
-  ].filter(Boolean).join(String.fromCharCode(10));
+  return extra.length ? `Also holds: ${extra.join(', ')}` : '';
 };
 
-const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}" title="${esc(cardTitle(u))}">
+const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
         <span class="av">${esc(initials(u.full_name))}</span>
         <span><span class="nm">${esc(u.full_name)}</span><br>
         <span class="rl">${esc(u.username)}</span>
         <span class="rolechips"><span class="rolechip" data-role="${esc(u.primaryRole || '')}">${esc(u.primaryRoleLabel || '')}</span></span></span>
       </button>`;
 
-const roleGroupsHtml = (users) => groupByRole(users).map((g) => `
+const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
+  const lead = g.users[0] || {};
+  const also = alsoHolds(lead);
+  return `
       <div class="rolegrp" data-role="${esc(g.key || '')}">
         <div class="rolehd"><span class="sw"></span>${esc(g.label)}<span class="ct">${g.users.length}</span><span class="ln"></span></div>
-        <div class="rolerow">${g.users.map(personaHtml).join('')}</div>
-      </div>`).join('');
+        <div class="rolerow">${g.users.map(personaHtml).join('')}
+          <!-- Reserved on the right and revealed on hover, so the row does not
+               move when it appears — a panel that pushes the cards sideways as
+               the pointer arrives is worse than no panel. -->
+          <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>${
+  also ? `<span class="also">${esc(also)}</span>` : ''}</div>
+        </div>
+      </div>`;
+}).join('');
 
 async function renderLogin(msg) {
   let users = [];
@@ -752,7 +756,7 @@ function threadItem(it, idx) {
         <span class="cost">${(r.tokensIn + r.tokensOut) || t.promptTokens || 0} tokens · ${money(r.cost)}</span></div>`;
 
   return `
-  <div class="a" data-idx="${idx}">
+  <div class="also" data-idx="${idx}">
     <div class="ahead">
       <span class="dot"></span>
       <span class="t">${r.reopenedAt

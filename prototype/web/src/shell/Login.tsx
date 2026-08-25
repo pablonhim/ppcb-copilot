@@ -16,18 +16,10 @@ interface Props {
 const initials = (name: string) => String(name || '?')
   .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-/**
- * What the card says when you rest on it: what this role can do, plus the other
- * roles this person holds if there are any. Two lines rather than one sentence
- * run together — a title attribute honours a newline, and the second fact is a
- * different kind of thing from the first.
- */
-function cardTitle(u: DemoUser): string {
+/** The second line of the panel: the other roles this person holds, if any. */
+function alsoHolds(u: DemoUser): string {
   const extra = (u.roleLabels ?? []).slice(1);
-  return [
-    u.primaryRoleSummary,
-    extra.length ? `Also holds: ${extra.join(', ')}` : '',
-  ].filter(Boolean).join(String.fromCharCode(10));
+  return extra.length ? `Also holds: ${extra.join(', ')}` : '';
 }
 
 /**
@@ -138,7 +130,6 @@ export function Login({ variant, message, onSignedIn }: Props) {
             <div className="rolerow">
               {g.users.map((u) => (
                 <button key={u.username} className="persona" data-u={u.username} disabled={busy}
-                  title={cardTitle(u)}
                   onClick={() => { setUsername(u.username); void go(u.username); }}>
                   <span className="av">{initials(u.full_name)}</span>
                   <span>
@@ -157,6 +148,13 @@ export function Login({ variant, message, onSignedIn }: Props) {
                   </span>
                 </button>
               ))}
+              {/* Reserved on the right and revealed on hover, so the row does
+                  not move when it appears — a panel that pushes the cards
+                  sideways as the pointer arrives is worse than no panel. */}
+              <div className="rolewhat">
+                <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
+                {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
+              </div>
             </div>
           </div>
         ))}
