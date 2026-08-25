@@ -158,8 +158,8 @@ export function ChatApp() {
   if (!s.ready) return <div className="lg"><div className="lgbox"><div className="tg">LOADING…</div></div></div>;
   if (!s.user) return <Login variant="chat" message={s.expired} onSignedIn={() => void s.refresh()} />;
 
-  const canAdmin = ['DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS']
-    .some((k) => s.user!.perms.includes(k));
+  // Decided once on the server (rbac.js ADMIN_KEYS), not re-derived per client.
+  const canAdmin = s.user.canAdmin;
 
   /* Chip ids resolve to names for the composer line, so a filter is never left
    * showing as a bare number the reader has to guess at. */

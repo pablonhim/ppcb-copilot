@@ -478,9 +478,25 @@ async function renderLogin(msg) {
   $('#p').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 }
 
+/**
+ * Staff have no administration keys, so every item under ADMINISTRATION is
+ * hidden for them (§8.0(1) — hidden, not disabled) and this workspace is a shell
+ * around the two things the chat client already does better. Send them there.
+ *
+ * replace(), not assign(): Back should return to wherever they came from rather
+ * than to a page that immediately bounces them here again.
+ */
+function toChatIfStaff(user) {
+  if (user?.canAdmin) return false;
+  paint('<div class="loading">TAKING YOU TO THE POLICY ASSISTANT…</div>');
+  window.location.replace('/chat');
+  return true;
+}
+
 async function doLogin() {
   try {
     const r = await api('/login', { method: 'POST', body: { username: $('#u').value, password: $('#p').value } });
+    if (toChatIfStaff(r.user)) return;
     S.me = r.user; S.menu = r.menu;
     S.screen = SCREEN_OF[r.user.landing] || 'ask';
     S.thread = []; S.chips = null; S.curHist = null;
@@ -2694,6 +2710,7 @@ function drawProfile() {
     // /api/session answers 200 either way, so a first visit does not log a 401.
     const r = await api('/session');
     if (!r.authenticated) return renderLogin();
+    if (toChatIfStaff(r.user)) return;
     S.me = r.user; S.menu = r.menu; S.provider = r.provider;
     S.screen = SCREEN_OF[r.user.landing] || 'ask';
     await preload();

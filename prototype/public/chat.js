@@ -150,10 +150,10 @@ const langBarHtml = () => (CAT.reviewed ? '' :
   + '</span>';
 
 /* ------------------------------------------------------------------ shell */
-const ADMIN_KEYS = ['DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS'];
 
 function shell() {
-  S.canAdmin = ADMIN_KEYS.some((k) => S.me.perms.includes(k));
+  // Decided once on the server (rbac.js ADMIN_KEYS), not re-derived per client.
+  S.canAdmin = !!S.me.canAdmin;
   document.body.innerHTML = `
   <div class="wrap">
     <aside class="rail">

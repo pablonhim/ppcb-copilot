@@ -162,6 +162,18 @@ export function AdminApp() {
   }
   if (!s.user) return <Login variant="admin" message={s.expired} onSignedIn={() => void s.refresh()} />;
 
+  /* Staff have no administration keys, so every item under ADMINISTRATION is
+   * hidden for them (§8.0(1) — hidden, not disabled) and this workspace is a
+   * shell around the two things the chat client already does better. Send them
+   * there instead of leaving them in a room with nothing in it.
+   *
+   * A replace(), not an assign(): Back should return to wherever they came from,
+   * not to a page that immediately bounces them here again. */
+  if (!s.user.canAdmin) {
+    window.location.replace('/chat');
+    return <div className="loading">TAKING YOU TO THE POLICY ASSISTANT…</div>;
+  }
+
   const visible = new Set(s.menu.map((m) => SCREEN_OF[m.key]).filter(Boolean) as ScreenKey[]);
   const [crumb, title] = META[screen];
 

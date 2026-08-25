@@ -1054,6 +1054,30 @@ section('Sign-in role summaries say what the key sets actually allow');
     Object.entries(ROLE_SUMMARY).filter(([, t]) => /\b(above|below)\b/i.test(t)).map(([r]) => r).join(','));
 }
 
+
+section('§8.0(1) — a role with no administration key is sent to the assistant');
+{
+  const { ADMIN_KEYS, ROLE_PERMS: RP } = await import('../src/rbac.js');
+  ok('there is one list of administration keys, on the server', ADMIN_KEYS.length > 0, ADMIN_KEYS.join(','));
+
+  /* canAdmin is what both admin clients redirect on, so it has to be exactly
+   * "holds at least one of these", per role — not a hand-kept list of roles. */
+  for (const [role, keys] of Object.entries(RP)) {
+    const expected = ADMIN_KEYS.some((k) => keys.includes(k));
+    const who = one('SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id '
+      + 'JOIN roles r ON r.id = ur.role_id WHERE r.key = ? LIMIT 1', role);
+    if (!who) continue;
+    eq(`${role} canAdmin follows its keys, not a list of role names`,
+      loadPrincipal(who.id).canAdmin, expected);
+  }
+
+  eq('Staff is the role that gets redirected', loadPrincipal(sokha.id).canAdmin, false);
+  ok('and every other seeded persona stays in the workspace',
+    [admin, sophea, vichea, dara, thida].every((p) => p.canAdmin),
+    [admin, sophea, vichea, dara, thida].filter((p) => !p.canAdmin).map((p) => p.username).join());
+
+}
+
 section('AC-04 — incremental re-index touches only changed clauses');
 {
   const aml = docBy('POL-CMP-0001');
@@ -1363,6 +1387,21 @@ section('HTTP layer — the API is the security boundary, not the menu');
   eq('login succeeds', login.status, 200);
   const sid = login.body.token;
 
+  /* The redirect is client-side, so what the suite can pin is the flag it reads.
+   * Both places a client can learn who it is must carry it, or the workspace
+   * would bounce a Staff member on sign-in but not on a page reload. */
+  const staffLogin = await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'demo1234' } });
+  eq('login carries it', staffLogin.body.user.canAdmin, false);
+  const staffSid = staffLogin.body.token;
+  eq('/me carries it', (await call('/api/me', {}, staffSid)).body.user.canAdmin, false);
+  eq('/session carries it', (await call('/api/session', {}, staffSid)).body.user.canAdmin, false);
+
+  /* And the thing the redirect is FOR: there is genuinely nothing for them
+   * there. Every administration menu key is absent, so the workspace would be
+   * an empty shell rather than a restricted one. */
+  const staffMenu = (await call('/api/me', {}, staffSid)).body.menu.map((m) => m.key);
+  ok('a Staff menu holds no administration screen at all',
+    !staffMenu.some((k) => ['approvals', 'admin', 'audit', 'settings'].includes(k)), staffMenu.join(','));
   const menuKeys = login.body.menu.map((m) => m.key);
   ok('Staff menu hides Audit Logs entirely (hidden, not disabled)', !menuKeys.includes('audit'), menuKeys.join());
   ok('Staff menu hides Settings entirely', !menuKeys.includes('settings'));

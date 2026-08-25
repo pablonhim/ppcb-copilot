@@ -45,6 +45,8 @@ export interface Principal {
   deptIds: number[];
   managedDeptIds: number[];
   landing: string;
+  /** Whether the admin workspace has anything for them; see rbac.js ADMIN_KEYS. */
+  canAdmin: boolean;
 }
 
 export interface MenuChild { label: string }

@@ -63,6 +63,22 @@ export const ROLE_SUMMARY = {
   SUPER_ADMIN: 'Everything the other roles can do, plus users, roles, departments and settings. Its own permissions cannot be edited away.',
 };
 
+/**
+ * The keys that make the admin workspace worth showing at all.
+ *
+ * A person holding none of them has nothing to do at `/`: every administration
+ * item is hidden (§8.0(1) — hidden, not disabled), leaving a workspace shell
+ * around the two things the chat client already does better. So the sign-in
+ * sends them to /chat instead, and both clients decide that from ONE list.
+ *
+ * It was three lists — one in each client — which is the drift this codebase has
+ * been bitten by twice already. It is computed on the principal now, so a client
+ * asks `user.canAdmin` rather than re-deriving it.
+ */
+export const ADMIN_KEYS = [
+  'DOC.UPLOAD', 'DOC.REVISE', 'APPROVAL.DECIDE', 'AUDIT.VIEW', 'DASH.VIEW', 'ADMIN.USERS',
+];
+
 // §8.0(5) default landing page per role, most-privileged first.
 export const LANDING = [
   ['SUPER_ADMIN', 'admin'], ['AUDITOR', 'audit'], ['APPROVAL_MANAGER', 'approvals'],
@@ -130,6 +146,8 @@ export function loadPrincipal(userId) {
     deptIds: depts.map((d) => d.id),
     managedDeptIds: depts.filter((d) => d.managed).map((d) => d.id),
     landing: (LANDING.find(([r]) => roles.includes(r)) || [null, 'ask'])[1],
+    // Whether the admin workspace has anything for them; see ADMIN_KEYS.
+    canAdmin: ADMIN_KEYS.some((k) => perms.has(k)),
   };
 }
 
