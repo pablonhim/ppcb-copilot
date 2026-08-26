@@ -132,14 +132,23 @@ button,input,textarea{font-family:inherit;}
 .send:hover{background:var(--teal-strong);}
 .send:disabled{background:var(--line);cursor:not-allowed;}
 /* The guarantee line, and the product's whole promise: every answer quotes its
-   clause, it says so when nothing applies, and the question is logged. It was
-   --ink-mute at 9px, which measured 3.61:1 on the card — under the 4.5:1 this
-   size needs, so the one line stating what the system will and will not do was
-   the least legible thing on the screen. --brass-dark is 6.15:1 and carries the
-   emphasis; plain --brass would have been 3.55:1, no better than what it
-   replaced. */
-.foot{max-width:760px;margin:7px auto 0;font-family:var(--font-mono);font-size:9px;
-  letter-spacing:.06em;color:var(--brass-dark);text-align:center;}
+   clause, it says so when nothing applies, and the question is logged.
+
+   Marked like a highlighter pen. --brass-hi is the token for exactly that — it
+   is what a matched search term is painted with — so the band means "read this"
+   here for the same reason it does there, and it holds up in both themes
+   (4.98:1 light, 5.91:1 dark against --brass-dark). It started as --ink-mute at
+   3.61:1, under the 4.5:1 this size needs, which made the one line stating what
+   the system will and will not do the least legible thing on the screen.
+
+   `width: fit-content` with `margin: … auto` is what makes the band hug the
+   text and stay centred. A block background would stretch the full 760px and
+   read as a footer bar rather than as a mark on the sentence — and it needs no
+   extra element in either client to do it. */
+.foot{width:fit-content;max-width:760px;margin:7px auto 0;
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;
+  color:var(--brass-dark);text-align:center;
+  background:var(--brass-hi);padding:3px 10px;border-radius:var(--r-sm);}
 
 /* drawer for the source document */
 .drawer{position:fixed;inset:0;background:rgba(28,43,69,.4);display:none;z-index:50;}
