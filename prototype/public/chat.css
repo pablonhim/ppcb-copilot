@@ -131,7 +131,15 @@ button,input,textarea{font-family:inherit;}
 .send{width:36px;height:36px;border-radius:11px;border:none;background:var(--teal);color:var(--on-dark);font-size:15px;cursor:pointer;flex:none;}
 .send:hover{background:var(--teal-strong);}
 .send:disabled{background:var(--line);cursor:not-allowed;}
-.foot{max-width:760px;margin:7px auto 0;font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);text-align:center;}
+/* The guarantee line, and the product's whole promise: every answer quotes its
+   clause, it says so when nothing applies, and the question is logged. It was
+   --ink-mute at 9px, which measured 3.61:1 on the card — under the 4.5:1 this
+   size needs, so the one line stating what the system will and will not do was
+   the least legible thing on the screen. --brass-dark is 6.15:1 and carries the
+   emphasis; plain --brass would have been 3.55:1, no better than what it
+   replaced. */
+.foot{max-width:760px;margin:7px auto 0;font-family:var(--font-mono);font-size:9px;
+  letter-spacing:.06em;color:var(--brass-dark);text-align:center;}
 
 /* drawer for the source document */
 .drawer{position:fixed;inset:0;background:rgba(28,43,69,.4);display:none;z-index:50;}
@@ -181,6 +189,14 @@ button,input,textarea{font-family:inherit;}
 
 .compin { border-radius: var(--r-xl); box-shadow: var(--sh-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .compin:focus-within { box-shadow: var(--sh-2), var(--ring); }
+/* The ring belongs to the BOX, once, on its outside edge.
+
+   theme.css gives every focusable element a ring, textareas included — so
+   focusing the composer drew two: one around the box and a second one INSIDE
+   it, hugging the textarea. The inner one is the wrong shape (the textarea is
+   only part of the box, which also holds the send button) and it read as a
+   highlight around the typing area rather than around the control. */
+.compin textarea:focus-visible { box-shadow: none; outline: none; }
 .send { transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .send:hover:not(:disabled) { transform: translateY(-1px); }
 
