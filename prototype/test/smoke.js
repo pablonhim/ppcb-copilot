@@ -2294,6 +2294,87 @@ section('HTTP layer — the API is the security boundary, not the menu');
   const meStill = await call('/api/me', {}, pwSid);
   eq('/me itself still answers', meStill.status, 200);
   ok('with the menu, so the password route did not shadow it', Array.isArray(meStill.body.menu));
+
+  /* ---- who may change a document, and who may only read it --------------
+   * A Doc Manager owns the documents of the department they manage: they
+   * upload, revise, retire and decide who can find them. For everybody else —
+   * including another department's Doc Manager, and including when the document
+   * is shared to ALL STAFF — the document is read-only.
+   *
+   * The keys alone do not say that. dara holds DOC.REVISE and DOC.RETIRE
+   * everywhere she goes; what stops her outside Compliance is the managesDept
+   * check the route applies ON TOP of the key. Only one of those four routes was
+   * covered before, so widening managesDept or dropping the check from the other
+   * three would have gone unnoticed. */
+  const ownDoc = docBy('POL-CMP-0001');          // Compliance — dara manages it
+  const otherDoc = docBy('SOP-OPS-0001');        // Operations — she does not
+  const amlPath = 'POL-CMP-0001_AML-CFT-Policy_v1.0.md';
+
+  const asDara = (p, o) => call(p, o, dsid);
+  /* Not shared with her, so it is INVISIBLE rather than forbidden: 404, not 403.
+     Saying "you may not see this" would already disclose that it exists
+     (BR-04, EC-10). The shared case is the one just below. */
+  eq('a document from another department that is not shared is invisible',
+    (await asDara(`/api/documents/${otherDoc.id}`)).status, 404);
+
+  const foreignRevise = await asDara(`/api/documents/${otherDoc.id}/revisions`,
+    { method: 'POST', body: { samplePath: amlPath, changeSummary: 'x' } });
+  eq('but cannot revise it', foreignRevise.status, 403);
+  const foreignRetire = await asDara(`/api/documents/${otherDoc.id}/retire`,
+    { method: 'POST', body: { reason: 'x' } });
+  eq('cannot retire it', foreignRetire.status, 403);
+  const foreignAccess = await asDara(`/api/documents/${otherDoc.id}/access`,
+    { method: 'PUT', body: { rules: [{ rule_type: 'ALL_STAFF', target_id: null }] } });
+  eq('and cannot change who else can find it', foreignAccess.status, 403);
+  ok('each refusal names the department scope, not just the key',
+    /own department/.test(foreignRevise.body.permissionKey || foreignRevise.body.error || ''),
+    JSON.stringify(foreignRevise.body));
+
+  /* Sharing widens who can READ. It does not hand out the manager's rights —
+   * which is the whole point of an access rule. */
+  const shared = one(
+    `SELECT d.id, d.doc_code FROM documents d
+       JOIN doc_access a ON a.document_id = d.id
+      WHERE a.rule_type = 'ALL_STAFF' AND d.dept_id <> ? LIMIT 1`,
+    one("SELECT id FROM departments WHERE code = 'CMP'").id);
+  ok('there is a document shared to all staff from another department', !!shared, 'none found');
+  eq('a Doc Manager can read it, because it is shared',
+    (await asDara(`/api/documents/${shared.id}`)).status, 200);
+  eq('and still cannot retire it, because sharing is not ownership',
+    (await asDara(`/api/documents/${shared.id}/retire`, { method: 'POST', body: { reason: 'x' } })).status,
+    403);
+  eq('a Staff member can read it too', (await call(`/api/documents/${shared.id}`, {}, sid)).status, 200);
+  eq('and is refused for want of the key itself, not the department',
+    (await call(`/api/documents/${shared.id}/retire`, { method: 'POST', body: { reason: 'x' } }, sid)).status,
+    403);
+
+  /* The owning manager really can do all four. A fresh document, so retiring it
+   * does not disturb the counts the sections above and below rely on. */
+  const mineCreate = await asDara('/api/documents', { method: 'POST', body: {
+    samplePath: amlPath, title: 'Ownership probe', deptId: ownDoc.dept_id,
+    docTypeId: one("SELECT id FROM doc_types WHERE code = 'SOP'").id, revision: '1.0' } });
+  eq('the owning Doc Manager can upload into their own department', mineCreate.status, 201);
+  const mineId = mineCreate.body.documentId;
+  eq('and revise it', (await asDara(`/api/documents/${mineId}/revisions`,
+    { method: 'POST', body: { samplePath: amlPath, changeSummary: 'a real revision' } })).status, 201);
+  eq('and set who can find it', (await asDara(`/api/documents/${mineId}/access`,
+    { method: 'PUT', body: { rules: [{ rule_type: 'ALL_STAFF', target_id: null }] } })).status, 200);
+  eq('and retire it', (await asDara(`/api/documents/${mineId}/retire`,
+    { method: 'POST', body: { reason: 'ownership probe' } })).status, 200);
+
+  /* Retire is the DELETE this system offers, and it is not a delete. doc_code is
+   * permanent (BR-11) and answers already given cite these revisions (BR-12), so
+   * the row stays and the clauses leave the live index instead. */
+  ok('the document row still exists after retiring — nothing is deleted',
+    !!one('SELECT id FROM documents WHERE id = ?', mineId));
+  eq('no revision is left ACTIVE, so it stops answering',
+    one(`SELECT COUNT(*) c FROM revisions WHERE document_id = ? AND status = 'ACTIVE'`, mineId).c, 0);
+  eq('and its clauses leave the live index for the archive (BR-08)',
+    one(`SELECT COUNT(*) c FROM chunks ch JOIN revisions r ON r.id = ch.revision_id
+          WHERE r.document_id = ? AND ch.index_kind = 'ACTIVE'`, mineId).c, 0);
+  ok('the retirement is audited against the permanent doc_code',
+    !!one(`SELECT id FROM audit_log WHERE action = 'RETIRED' AND target = ?`, mineCreate.body.docCode),
+    mineCreate.body.docCode);
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();
