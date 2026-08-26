@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
 import { config, resolveRef, asDay } from './config.js';
-import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles, permsForRole } from './rbac.js';
+import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles, permsForRole, ADMIN_KEYS } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
@@ -106,6 +106,37 @@ function menuFor(p) {
     { label: 'My departments & roles (read-only)' }, { label: 'Language preference' },
   ] });
   return m;
+}
+
+/**
+ * What a role actually SEES after signing in — for the sign-in screen.
+ *
+ * menuFor() builds the ADMIN workspace menu, and a role holding no
+ * administration key never gets there: sign-in sends them to the chat client
+ * instead, because every administration item would be hidden and the workspace
+ * would be an empty shell (§8.0(1), ADMIN_KEYS).
+ *
+ * So advertising "Document Library" to Staff was a promise about a screen they
+ * are redirected away from. They read documents through the citations on an
+ * answer, not from the library screen — which is a different thing and worth
+ * saying differently.
+ */
+function roleSurface(roleKey) {
+  const perms = permsForRole(roleKey);
+  const has = (k) => perms.includes(k);
+  if (ADMIN_KEYS.some(has)) {
+    return { landsIn: 'Admin workspace', menus: menuFor({ perms }).map((m) => m.label) };
+  }
+  return {
+    landsIn: 'Policy Assistant (chat)',
+    menus: [
+      'Ask',
+      ...(has('ASK.HISTORY.OWN') ? ['My conversations'] : []),
+      ...(has('DOC.VIEW') ? ['Cited sources'] : []),
+      ...(has('DOC.DOWNLOAD') ? ['Original files'] : []),
+      'My profile',
+    ],
+  };
 }
 
 // ---------------------------------------------------------------- approvals
@@ -430,13 +461,11 @@ export async function handleApi(req, res, url, body) {
           primaryRoleLabel: roleKeys.length ? (ROLE_NAMES[roleKeys[0]] || roleKeys[0]) : 'No role',
           // One sentence on what the group can do; see rbac.js ROLE_SUMMARY.
           primaryRoleSummary: roleKeys.length ? (ROLE_SUMMARY[roleKeys[0]] || '') : '',
-          /* The screens this role actually gets, computed by menuFor() — the
-           * same function that builds the real menu after sign-in. Listing them
-           * by hand on the sign-in screen would be a fourth copy of the
-           * permission model, and the first to go stale. */
-          primaryRoleMenus: roleKeys.length
-            ? menuFor({ perms: permsForRole(roleKeys[0]) }).map((m) => m.label)
-            : [],
+          /* Where this role lands and what it gets there — see roleSurface().
+           * Computed from the same keys the app itself checks, so the sign-in
+           * screen cannot promise a screen the role is redirected away from. */
+          primaryRoleLandsIn: roleKeys.length ? roleSurface(roleKeys[0]).landsIn : '',
+          primaryRoleMenus: roleKeys.length ? roleSurface(roleKeys[0]).menus : [],
           password: 'demo1234',
         };
       })

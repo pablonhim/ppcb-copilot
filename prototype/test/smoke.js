@@ -2401,8 +2401,23 @@ section('HTTP layer — the API is the security boundary, not the menu');
     /* The payload deliberately carries no user id — it is the one unauthenticated
        route, so it exposes a username and nothing that identifies a row. */
     const row = one('SELECT id FROM users WHERE username = ?', u.username);
-    const real = menuOf(asPrincipal(row.id)).map((m) => m.label);
-    if (u.roleKeys.length === 1) {
+    const principal = asPrincipal(row.id);
+    const real = menuOf(principal).map((m) => m.label);
+
+    /* A role holding no administration key never reaches the admin workspace:
+       sign-in redirects it to the chat. Promising it "Document Library" was a
+       promise about a screen it is redirected AWAY from — which is the bug this
+       case now guards. What it gets is the chat surface. */
+    if (!principal.canAdmin) {
+      eq(`${u.username}: lands in the chat, not the workspace`,
+        u.primaryRoleLandsIn, 'Policy Assistant (chat)');
+      const ADMIN_ONLY = ['Dashboard', 'Document Library', 'Approvals', 'Audit Logs', 'Settings'];
+      ok(`${u.username}: and is promised no admin screen it cannot reach`,
+        !u.primaryRoleMenus.some((m) => ADMIN_ONLY.includes(m)),
+        u.primaryRoleMenus.join(','));
+      ok(`${u.username}: but is promised the thing it can do`,
+        u.primaryRoleMenus.includes('Ask'), u.primaryRoleMenus.join(','));
+    } else if (u.roleKeys.length === 1) {
       eq(`${u.username}: the screens promised at sign-in are the screens they get`,
         u.primaryRoleMenus.join(' · '), real.join(' · '));
     } else {

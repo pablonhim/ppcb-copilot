@@ -911,6 +911,11 @@ tr.grouprow > td {
 /* The screens the role gets, as chips. Mono and small so they read as a list
    of names rather than as more prose, and tinted with the role colour the
    group header already uses. */
+/* Where the role lands. Named because two of these groups never reach the
+   admin workspace at all, and a list of screens with no destination on it
+   reads as though everybody sees the same app. */
+.rolewhat .lands{font-size:11px;color:var(--ink-mute);}
+.rolewhat .lands b{color:var(--role);font-weight:600;}
 .rolemenus{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
 .rolemenus .rm{font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;
   padding:2px 7px;border-radius:var(--r-pill,3px);white-space:nowrap;

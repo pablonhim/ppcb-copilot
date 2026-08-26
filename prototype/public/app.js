@@ -480,6 +480,7 @@ const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
              what the role does and which screens it gets; that is worth its
              own line. -->
         <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
+          <span class="lands">Signs in to <b>${esc(lead.primaryRoleLandsIn || '')}</b></span>
           ${menuListHtml(lead.primaryRoleMenus)}${
   also ? `<span class="also">${esc(also)}</span>` : ''}</div>
       </div>`;

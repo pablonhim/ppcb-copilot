@@ -156,6 +156,10 @@ export function Login({ variant, message, onSignedIn }: Props) {
                 rectangle. Hover also hid it outright on a touch screen. */}
             <div className="rolewhat">
               <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
+              {/* Where they land. Staff hold no administration key, so sign-in
+                  sends them to the chat client and the admin menu below would
+                  be a promise about screens they never reach. */}
+              <span className="lands">Signs in to <b>{g.users[0]?.primaryRoleLandsIn}</b></span>
               {/* Where they do it. Served by menuFor(), the same function that
                   builds the real menu, so it cannot drift from what they see
                   a second after signing in. */}

@@ -80,7 +80,9 @@ export interface DemoUser {
   primaryRoleLabel: string;
   /** One sentence on what that role can do; see rbac.js ROLE_SUMMARY. */
   primaryRoleSummary: string;
-  /** The menu labels this role gets, computed server-side by menuFor(). */
+  /** Where this role lands: the admin workspace, or the chat client. */
+  primaryRoleLandsIn: string;
+  /** What it actually gets THERE — admin menu, or the chat surface. */
   primaryRoleMenus: string[];
   departments: string | null;
 }
