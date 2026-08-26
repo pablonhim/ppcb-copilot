@@ -81,6 +81,9 @@ export interface DemoUser {
   /** One sentence on what that role can do; see rbac.js ROLE_SUMMARY. */
   primaryRoleSummary: string;
   /** Where this role lands: the admin workspace, or the chat client. */
+  /** The SEEDED password, so a card can sign in without the form it replaced.
+   *  Prototype convenience — see the /demo-users comment in src/api.js. */
+  password?: string;
   primaryRoleLandsIn: string;
   /** Catalogue key for the landing, so the sign-in can translate it. */
   primaryRoleLandsInKey: string;

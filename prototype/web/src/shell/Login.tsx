@@ -73,6 +73,28 @@ export function Login({ variant, message, onSignedIn }: Props) {
   const [busy, setBusy] = useState(false);
   const [cat, setCat] = useState<SigninCatalogue | null>(null);
   const [lang, setLang] = useState(readSigninLang());
+  const [showForm, setShowForm] = useState<false | 'u' | 'p'>(false);
+
+  /* Which field to land on when the form appears. The reveal link starts at the
+     username; a card that could not shortcut has already filled it, so it
+     starts at the password. Without this the form opens with focus nowhere and
+     you have to go find it with the mouse. */
+  useEffect(() => {
+    if (!showForm) return;
+    document.getElementById(showForm)?.focus();
+  }, [showForm]);
+
+  /* What the card promises. A card whose account no longer holds the seeded
+     password cannot shortcut, so it says so and opens the form instead of
+     firing a request we already know answers "invalid credentials". */
+  const cardSays = (u: DemoUser) => (u.password
+    ? t('card.signin', 'Sign in as {name}')
+    : t('card.typepw', 'Type {name}’s password')).replace('{name}', u.full_name);
+  const cardGo = (u: DemoUser) => {
+    setUsername(u.username);
+    if (!u.password) { setShowForm('p'); return; }
+    void go(u.username, u.password);
+  };
 
   useEffect(() => {
     let live = true;
@@ -100,13 +122,16 @@ export function Login({ variant, message, onSignedIn }: Props) {
       .catch(() => { /* the seeded-persona shortcut is a convenience, not required */ });
   }, [variant]);
 
-  const go = async (as?: string) => {
+  /* `pw` is the card's own seeded password, sent by /demo-users. A card must not
+     depend on the state of a form that is now hidden — and it must not carry its
+     own copy of the literal either. */
+  const go = async (as?: string, pw?: string) => {
     const u = as ?? username;
     if (!u) return;
     setBusy(true);
     setError(null);
     try {
-      await Api.login(u, password);
+      await Api.login(u, pw ?? password);
       onSignedIn();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'sign-in failed');
@@ -166,10 +191,13 @@ export function Login({ variant, message, onSignedIn }: Props) {
       ) : null}
       <h1>{t('app.title', 'Policy Search')}</h1>
       <div className="tag">{t('app.tag', 'PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE')}</div>
-      <div className="lead">
-        {t('app.lead', 'Sign in as one of the seeded roles. Each one sees a different menu, a different')}
-        library and different answers — the permission model is the demo.
-      </div>
+      {/* One string, not two. Translating this replaced only the first LINE of
+          the sentence and left the rest of the English sitting after it — the
+          Korean screen ended in "…이 데모입니다.library and different answers".
+          app.lead carries the whole sentence in both languages. */}
+      <div className="lead">{t('app.lead',
+        'Sign in as one of the seeded roles. Each one sees a different menu, a different '
+        + 'library and different answers — the permission model is the demo.')}</div>
       {error ? <div className="alert">{error}</div> : null}
       {/* Grouped by role, most-privileged first — the API sends the rows in that
           order and marks each one's primary role, so the grouping is a walk over
@@ -185,8 +213,15 @@ export function Login({ variant, message, onSignedIn }: Props) {
             </div>
             <div className="rolerow">
               {g.users.map((u) => (
+                /* The card IS the sign-in. It always was — clicking one has signed
+                   you in since the personas existed — but nothing on it said so, so
+                   it read as a description of a role and the form below it read as
+                   the way in. The hover strip says it outright, and the title
+                   carries the same sentence for a pointer that hovers without
+                   reading. */
                 <button key={u.username} className="persona" data-u={u.username} disabled={busy}
-                  onClick={() => { setUsername(u.username); void go(u.username); }}>
+                  title={cardSays(u)}
+                  onClick={() => cardGo(u)}>
                   <span className="av">{initials(u.full_name)}</span>
                   <span>
                     <span className="nm">{u.full_name}</span><br />
@@ -202,6 +237,11 @@ export function Login({ variant, message, onSignedIn }: Props) {
                       </span>
                     </span>
                   </span>
+                  {/* Absolutely positioned, so hovering a card never changes the
+                      height of its row. A hover-revealed element that takes
+                      layout space is the exact bug that once stretched every row
+                      to its tallest panel and pushed the form off screen. */}
+                  <span className="pgo">{cardSays(u)}</span>
                 </button>
               ))}
             </div>
@@ -232,23 +272,36 @@ export function Login({ variant, message, onSignedIn }: Props) {
           </div>
         ))}
       </div>
-      <div className="loginform">
-        <div className="ffield">
-          <label htmlFor="u">{t('form.username', 'USERNAME')}</label>
-          <input id="u" value={username} autoComplete="username"
-            onChange={(e) => setUsername(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
+      {/* Hidden, not removed.
+
+          The cards send the SEEDED password, so a persona whose password was
+          changed through the account menu — a feature this prototype has — can
+          only be reached by typing one. Deleting the form would make that
+          account unreachable and the only cure a reseed. So it collapses behind
+          a link instead: out of the way, still there. */}
+      {showForm ? (
+        <div className="loginform">
+          <div className="ffield">
+            <label htmlFor="u">{t('form.username', 'USERNAME')}</label>
+            <input id="u" value={username} autoComplete="username"
+              onChange={(e) => setUsername(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
+          </div>
+          <div className="ffield">
+            <label htmlFor="p">{t('form.password', 'PASSWORD')}</label>
+            <input id="p" type="password" value={password} autoComplete="current-password"
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
+          </div>
+          <button className="btn gold" id="go" disabled={busy} onClick={() => void go()}>
+            {busy ? t('form.busy', 'Signing in…') : t('form.submit', 'Sign in')}
+          </button>
         </div>
-        <div className="ffield">
-          <label htmlFor="p">{t('form.password', 'PASSWORD')}</label>
-          <input id="p" type="password" value={password} autoComplete="current-password"
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
-        </div>
-        <button className="btn gold" id="go" disabled={busy} onClick={() => void go()}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </div>
+      ) : (
+        <button type="button" className="revealform" id="revealForm"
+          onClick={() => setShowForm('u')}>
+          {t('form.reveal', 'Sign in with a username and password')}</button>
+      )}
     </div></div>
   );
 }

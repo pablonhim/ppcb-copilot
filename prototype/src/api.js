@@ -482,16 +482,26 @@ export async function handleApi(req, res, url, body) {
      * off. A shortcut list must not contain shortcuts that cannot work. */
     // Every role, in rank order — the sort below reads a position from it.
     const order = rankRoles(Object.keys(ROLE_PERMS));
+    /* The seeded password, and the only one a card may send. Every account here
+     * starts with it (src/seed.js), but this prototype can CHANGE a password
+     * from the account menu — and now that the card is the sign-in, an account
+     * whose password moved on is a card that can only fail. So the row carries
+     * the password only while it is still the seeded one, and a card without one
+     * opens the form with the username filled instead of pretending. Same rule
+     * as active = 1 above: a shortcut list must not contain shortcuts that
+     * cannot work. */
+    const DEMO_PW = 'demo1234';
     const rows = all(
-      `SELECT u.username, u.full_name, GROUP_CONCAT(r.key) roles FROM users u
+      `SELECT u.username, u.full_name, u.password_hash, GROUP_CONCAT(r.key) roles FROM users u
          LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
         WHERE u.active = 1
         GROUP BY u.id ORDER BY u.id`)
       .map((u) => {
         // Most-privileged first, so roleKeys[0] is the one that decides the group.
         const roleKeys = rankRoles((u.roles || '').split(','));
+        const { password_hash: hash, ...row } = u;
         return {
-          ...u,
+          ...row,
           roleKeys,
           roleLabels: roleKeys.map((k) => ROLE_NAMES[k] || k),
           primaryRole: roleKeys[0] || null,
@@ -507,7 +517,9 @@ export async function handleApi(req, res, url, body) {
            * chat surface, which every role gets. */
           primaryRoleMenus: roleKeys.length ? roleSurface(roleKeys[0]).workspace : [],
           primaryRoleChatMenus: roleKeys.length ? roleSurface(roleKeys[0]).chat : [],
-          password: 'demo1234',
+          /* null, not the literal, when the account has moved on: the client
+             reads a missing password as "make them type it". */
+          password: verifyHash(DEMO_PW, hash) ? DEMO_PW : null,
         };
       })
       .sort((a, b) => order.indexOf(a.primaryRole) - order.indexOf(b.primaryRole)

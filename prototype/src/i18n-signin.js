@@ -33,9 +33,21 @@ const EN = {
   'app.lead': 'Sign in as one of the seeded roles. Each one sees a different menu, a different '
     + 'library and different answers — the permission model is the demo.',
 
+  /* {name} is substituted by the client. A card IS the sign-in now, so it has
+     to say so on hover — a clickable panel that reads like a description is a
+     panel nobody clicks. */
+  'card.signin': 'Sign in as {name}',
+  /* The card cannot shortcut: this account's password is no longer the seeded
+     one, so clicking it opens the form with the username filled. */
+  'card.typepw': 'Type {name}’s password',
+
   'form.username': 'USERNAME',
   'form.password': 'PASSWORD',
   'form.submit': 'Sign in',
+  'form.busy': 'Signing in…',
+  /* The escape hatch. The cards send the SEEDED password, so a persona whose
+     password was changed through the account menu can only be reached here. */
+  'form.reveal': 'Sign in with a username and password',
 
   'panel.landsIn': 'Signs in to',
   'panel.workspace': 'WORKSPACE',
@@ -84,9 +96,14 @@ const KO = {
   'app.lead': '시드된 역할 중 하나로 로그인하세요. 역할마다 메뉴가 다르고, 열람할 수 있는 '
     + '문서가 다르고, 답변도 다릅니다 — 권한 모델 자체가 이 데모입니다.',
 
+  'card.signin': '{name} 계정으로 로그인',
+  'card.typepw': '{name} 계정의 비밀번호 입력',
+
   'form.username': '아이디',
   'form.password': '비밀번호',
   'form.submit': '로그인',
+  'form.busy': '로그인 중…',
+  'form.reveal': '아이디와 비밀번호로 로그인',
 
   'panel.landsIn': '로그인 위치',
   'panel.workspace': '관리 화면',

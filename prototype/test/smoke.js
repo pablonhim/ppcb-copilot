@@ -2572,6 +2572,66 @@ section('HTTP layer — the API is the security boundary, not the menu');
       ok(`${m.key} is translated`, !!slKo.strings[m.key], `${m.key} (${m.label})`);
     }
   }
+  /* ---- the persona card IS the sign-in --------------------------------
+   * The username/password form is hidden behind a link now, so a card that
+   * cannot sign you in is a screen with no way in at all.
+   */
+  for (const k of ["card.signin", "card.typepw"]) {
+    ok(`${k} keeps the {name} placeholder in English`,
+      slEn.strings[k].includes("{name}"), slEn.strings[k]);
+    ok(`${k} keeps it in Korean too, or the card names nobody`,
+      slKo.strings[k].includes("{name}"), slKo.strings[k]);
+  }
+
+  ok("no card leaks a password hash to the sign-in screen",
+    slUsers.every((u) => !("password_hash" in u)), Object.keys(slUsers[0]).join(","));
+
+  /* Every card offering a shortcut must actually work — a card that can only
+     answer "invalid credentials" is a button with no way in behind it. */
+  let quick = 0;
+  for (const u of slUsers) {
+    if (!u.password) continue;
+    quick++;
+    const r = await call("/api/login",
+      { method: "POST", body: { username: u.username, password: u.password } });
+    eq(`the card for ${u.username} really signs in`, r.status, 200);
+  }
+  ok("and most cards do offer one, so the screen is usable",
+    quick >= slUsers.length - 4, `${quick} of ${slUsers.length}`);
+
+  /* And the ones WITHOUT a shortcut are withheld for the right reason, not by
+     accident: the seeded password genuinely no longer opens them. This suite
+     creates accounts with their own passwords, which is exactly the case. */
+  for (const u of slUsers.filter((x) => !x.password)) {
+    const r = await call("/api/login",
+      { method: "POST", body: { username: u.username, password: "demo1234" } });
+    eq(`${u.username} is withheld because the seeded password really fails`,
+      r.status, 401);
+  }
+
+  /* The other direction. This prototype can change your own password, so a
+     card must LOSE its shortcut when the account moves on rather than keep
+     sending a password that no longer works. */
+  const drSid = (await call("/api/login",
+    { method: "POST", body: { username: "sokha", password: "demo1234" } })).body.token;
+  await call("/api/me/password", { method: "POST",
+    body: { currentPassword: "demo1234", newPassword: "Drifted99" } }, drSid);
+  const drifted = (await call("/api/demo-users")).body;
+  eq("a persona whose password moved on loses its shortcut",
+    drifted.find((u) => u.username === "sokha").password, null);
+  eq("and exactly one more card loses it — no collateral",
+    drifted.filter((u) => !u.password).length,
+    slUsers.filter((u) => !u.password).length + 1);
+  /* Back to seeded, or every later run of this suite starts from a different
+     password than the one it asserts. */
+  const drSid2 = (await call("/api/login",
+    { method: "POST", body: { username: "sokha", password: "Drifted99" } })).body.token;
+  await call("/api/me/password", { method: "POST",
+    body: { currentPassword: "Drifted99", newPassword: "demo1234" } }, drSid2);
+  eq("and the shortcut comes back when it does",
+    (await call("/api/demo-users")).body.find((u) => u.username === "sokha").password,
+    "demo1234");
+
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

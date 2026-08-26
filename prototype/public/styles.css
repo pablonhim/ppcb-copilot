@@ -822,6 +822,46 @@ tr.grouprow > td {
 .rolegrp .persona:hover{border-color:var(--role);background:var(--role-soft);}
 .rolegrp .persona .av{background:var(--role);}
 
+/* ------------------------------------------------- the card IS the sign-in
+ * A clickable panel that reads like a description is a panel nobody clicks, so
+ * on hover the card says what will happen in words.
+ *
+ * ABSOLUTE, and the card clips it: this is the one thing that must not take
+ * layout space. The role summary was once a hover-revealed COLUMN, and it
+ * stretched every row to the height of its tallest panel — the box grew past
+ * the viewport and the form at the bottom became unreachable. Same trap.
+ *
+ * pointer-events:none so the strip can never eat the click it is advertising.
+ */
+.rolegrp .persona{position:relative;overflow:hidden;}
+.persona .pgo{position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+  /* NOT background:var(--role). A solid role fill under 9px white text measured
+     3.55:1 for the gold in light mode and 2.4-2.9:1 for EVERY role in dark,
+     where --role is a light pastel. --ink-surface is the token for a dark
+     surface in both themes (13.0:1 / 12.1:1 against --on-ink); the role keeps
+     its identity on the top edge instead of under the words. */
+  background:var(--ink-surface);color:var(--on-ink);border-top:2px solid var(--role);
+  font-family:var(--font-mono);
+  font-size:9px;letter-spacing:.07em;text-transform:uppercase;padding:4px 8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  /* +1px, not a flat 100%: translateY(100%) of a fractional height rounds to
+     one visible pixel of gold at the card's bottom edge, which reads as a
+     rendering artifact rather than a hidden element. */
+  transform:translateY(calc(100% + 1px));transition:transform var(--dur) var(--ease);}
+/* :focus-visible too — the cards are buttons, and tabbing through them is how
+   this screen is used without a mouse. */
+.persona:hover .pgo,.persona:focus-visible .pgo{transform:translateY(0);}
+
+/* The escape hatch, not the main road: a text link, not a button that competes
+   with eight gold-edged cards above it. */
+.revealform{display:block;margin:0 auto;background:none;border:0;padding:6px 8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;
+  /* --ink-soft, not --ink-mute: mute measured 3.61:1 behind 10px uppercase mono,
+     which is not large text by any definition. */
+  text-transform:uppercase;color:var(--ink-soft);cursor:pointer;
+  border-bottom:1px dotted var(--line);}
+.revealform:hover{color:var(--brass-dark);border-bottom-color:var(--brass);}
+
 /* The role this card is filed under, in words — so the group's colour is never
    the only thing carrying the meaning. */
 .rolechips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}

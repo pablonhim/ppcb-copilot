@@ -481,11 +481,28 @@ const alsoHolds = (u) => {
   return extra.length ? `Also holds: ${extra.join(', ')}` : '';
 };
 
-const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
+/* The card IS the sign-in. It always was — clicking one has signed you in since
+   the personas existed — but nothing on it said so, so it read as a description
+   of a role while the form below it read as the way in. The hover strip says it
+   outright; the title carries the same sentence for a pointer that hovers
+   without reading. The seeded password rides on the card, so it does not depend
+   on the state of a form that is now hidden. */
+const signinAs = (u) => (u.password
+  ? SL.t('card.signin', 'Sign in as {name}')
+  : SL.t('card.typepw', 'Type {name}’s password')
+).replace('{name}', u.full_name || u.username);
+
+const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}"
+        data-pw="${esc(u.password || '')}" title="${esc(signinAs(u))}">
         <span class="av">${esc(initials(u.full_name))}</span>
         <span><span class="nm">${esc(u.full_name)}</span><br>
         <span class="rl">${esc(u.username)}</span>
         <span class="rolechips"><span class="rolechip" data-role="${esc(u.primaryRole || '')}">${esc(u.primaryRoleLabel || '')}</span></span></span>
+        <!-- Absolutely positioned, so hovering a card never changes the height of
+             its row. A hover-revealed element that takes layout space is the exact
+             bug that once stretched every row to its tallest panel and pushed the
+             form off the bottom of the screen. -->
+        <span class="pgo">${esc(signinAs(u))}</span>
       </button>`;
 
 /* The screens this role gets, named. The sentence above says what they may DO;
@@ -539,13 +556,37 @@ async function renderLogin(msg) {
     <div class="lead">${esc(SL.t('app.lead', 'Sign in as one of the seeded roles.'))}</div>
     ${msg ? `<div class="alert">${esc(msg)}</div>` : ''}
     <div class="personas">${roleGroupsHtml(users)}</div>
-    <div class="loginform">
+    <!-- Hidden, not removed.
+
+         The cards send the SEEDED password, so a persona whose password was
+         changed through the account menu — a feature this prototype has — can
+         only be reached by typing one. Deleting the form would make that account
+         unreachable and the only cure a reseed. So it collapses behind a link:
+         out of the way, still there. -->
+    <button class="revealform" id="revealForm">${esc(SL.t('form.reveal', 'Sign in with a username and password'))}</button>
+    <div class="loginform" id="loginform" hidden>
       <div class="ffield"><label>${esc(SL.t('form.username', 'USERNAME'))}</label><input id="u" value="sokha"></div>
       <div class="ffield"><label>${esc(SL.t('form.password', 'PASSWORD'))}</label><input id="p" type="password" value="demo1234"></div>
       <button class="btn gold" id="go">${esc(SL.t('form.submit', 'Sign in'))}</button>
     </div>
   </div></div>`;
-  $$('.persona').forEach((b) => { b.onclick = () => { $('#u').value = b.dataset.u; doLogin(); }; });
+  const showForm = (focus) => {
+    $('#loginform').hidden = false;
+    $('#revealForm').hidden = true;
+    $(focus).focus();
+  };
+  $$('.persona').forEach((b) => {
+    b.onclick = () => {
+      $('#u').value = b.dataset.u;
+      /* No seeded password left on this account, so there is nothing to send.
+         Opening the form on the password field is the honest outcome — better
+         than firing a request we know answers 'invalid credentials'. */
+      if (!b.dataset.pw) return showForm('#p');
+      $('#p').value = b.dataset.pw;
+      doLogin();
+    };
+  });
+  $('#revealForm').onclick = () => showForm('#u');
   /* Switching redraws the whole screen: every string on it comes from the
      catalogue, so there is nothing to patch in place. */
   $$('.slbtn').forEach((b) => {
