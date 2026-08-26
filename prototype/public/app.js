@@ -1662,7 +1662,7 @@ const sourceFileHtml = (samples) => (UP.file
   ? `<input value="${esc(UP.file.filename)} — uploaded file" disabled style="background:#f3f4f7;">
      <div class="edhint">The dropped file is what gets submitted — remove it above to pick from the corpus instead.</div>`
   : `<select id="file">${samples.map((x) => `<option>${esc(x)}</option>`).join('')}</select>
-     <div class="edhint">Or drop your own file in the zone above.</div>`);
+     <div class="edhint">The seeded demo corpus — mostly markdown fixtures, which is why it is wider than what an upload accepts. Your own file goes in the zone above: Word or PDF.</div>`);
 
 function dropzoneHtml(o, err) {
   if (UP.file) {

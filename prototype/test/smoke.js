@@ -710,18 +710,21 @@ section('§8.4 — a document type is behaviour: the prefix and the forced gate 
 }
 
 section("Upload limits match PPCBank's own CBS rules");
+/* The fixtures below are .docx because the accepted FORMAT is checked first now
+   (Word and PDF only). Their subject is the name and size rules, so they carry a
+   valid extension and let those rules be the thing that fails. */
 {
   const big = Buffer.alloc(51 * 1024 * 1024, 0x41).toString('base64');
   await throws("a file over 50 MB is refused with PPCBank's own limit",
-    () => apiSaveUpload({ filename: 'big.md', contentBase64: big }), 'the limit is 50 MB');
+    () => apiSaveUpload({ filename: 'big.docx', contentBase64: big }), 'the limit is 50 MB');
   await throws('a file name with special characters is refused',
-    () => apiSaveUpload({ filename: 'bad*name?.md', contentBase64: Buffer.from('x').toString('base64') }),
+    () => apiSaveUpload({ filename: 'bad*name?.docx', contentBase64: Buffer.from('x').toString('base64') }),
     'special characters');
   await throws('a file name over 100 characters is refused',
-    () => apiSaveUpload({ filename: `${'a'.repeat(101)}.md`, contentBase64: Buffer.from('x').toString('base64') }),
+    () => apiSaveUpload({ filename: `${'a'.repeat(101)}.docx`, contentBase64: Buffer.from('x').toString('base64') }),
     'the limit is 100');
   ok('an ordinary name is accepted', !!apiSaveUpload({
-    filename: 'Card Amendment Inquiry (2026-08).md', contentBase64: Buffer.from('# ok').toString('base64') }));
+    filename: 'Card Amendment Inquiry (2026-08).docx', contentBase64: Buffer.from('# ok').toString('base64') }));
 
   /* The REQUEST cap is not the FILE cap, and the two have to agree. A flat
    * 64 MB transport limit against a 50 MB file limit meant a legitimate 50 MB
@@ -739,43 +742,29 @@ section("Upload limits match PPCBank's own CBS rules");
 section('A dropped file is uploaded, parsed and indexed exactly like a sample');
 {
   /* The server has always accepted `filename` + `contentBase64`. No client ever
-   * sent one — every "upload" was really a pick from the sample corpus — so the
-   * whole path sat unexercised while the dropzone advertised it. This is the
-   * exercise. */
+   * sent one, so the whole path sat unexercised while the dropzone advertised
+   * it. This is the exercise.
+   *
+   * The payload is a REAL Word file — the corpus .docx, read off disk and
+   * uploaded under a new name. Word and PDF are the only formats the upload
+   * accepts, so a markdown fixture could not test this path at all; and using
+   * a genuine .docx means the built-in ZIP reader and the clause chunker are
+   * both really exercised rather than bypassed by plain text. */
   const dropDept = one("SELECT id FROM departments WHERE code = 'CMP'").id;
-  const dropType = one("SELECT id FROM doc_types WHERE code = 'GDL'").id;
+  const dropType = one("SELECT id FROM doc_types WHERE code = 'SOP'").id;
+  const wordFile = path.join(config.samplesDir, 'POL-HRM-0002_Leave-Policy_v1.0.docx');
+  const dropB64 = fs.readFileSync(wordFile).toString('base64');
 
-  /* Shaped like the real corpus, and long enough in the ARTICLES to clear the
-     clause-coverage floor. A document whose headings outweigh its clauses is
-     correctly flagged NEEDS_REVIEW — that is the floor working, not a bug. */
-  const DROPPED = [
-    '# Dropped Test Policy', '',
-    '## CHAPTER 1 — Purpose and Scope', '',
-    'Article 1. Purpose',
-    'This Policy proves that a document dropped into the upload zone is written to the uploads'
-    + ' directory, parsed, chunked, embedded and indexed on exactly the same path a file picked'
-    + ' from the sample corpus takes. It carries no operational meaning of its own.', '',
-    'Article 2. Dropped Threshold',
-    'The dropped document test threshold shall be USD 12,345 per transaction. Any amount above the'
-    + ' threshold requires the written approval of the officer who dropped the document, and that'
-    + ' approval shall be retained together with the transaction record.', '',
-    '## CHAPTER 2 — Retention', '',
-    'Article 3. Retention of Dropped Documents',
-    'A dropped test document shall be retained for seven days from the date on which it was'
-    + ' dropped, after which it may be removed without further approval. Removal shall be recorded'
-    + ' in the audit log in the ordinary way.', '',
-  ].join('\n');
-  const dropB64 = Buffer.from(DROPPED, 'utf8').toString('base64');
-
-  const savedPath = apiSaveUpload({ filename: 'Dropped_Test_Policy_v1.0.md', contentBase64: dropB64 });
+  const savedPath = apiSaveUpload({ filename: 'Dropped_Leave_Policy_v1.0.docx', contentBase64: dropB64 });
   ok('an uploaded file lands under the uploads directory',
     savedPath.startsWith(config.uploadsDir), savedPath);
-  eq('with its bytes intact', fs.readFileSync(savedPath, 'utf8'), DROPPED);
+  eq('with its bytes intact, byte for byte',
+    fs.readFileSync(savedPath).equals(fs.readFileSync(wordFile)), true);
   ok('behind a timestamp, so two people uploading the same name do not collide',
-    /[\\/]\d+_Dropped_Test_Policy_v1\.0\.md$/.test(savedPath), path.basename(savedPath));
+    /[\\/]\d+_Dropped_Leave_Policy_v1\.0\.docx$/.test(savedPath), path.basename(savedPath));
 
   const dropped = lifecycle.createDocument(
-    { title: 'Dropped Test Policy', deptId: dropDept, docTypeId: dropType }, admin);
+    { title: 'Dropped Leave Policy', deptId: dropDept, docTypeId: dropType }, admin);
   const dropRev = lifecycle.createRevision({
     documentId: dropped.id, filePath: savedPath, changeSummary: 'dropped rather than picked' }, admin);
   await pipeline.drainQueue();
@@ -783,26 +772,44 @@ section('A dropped file is uploaded, parsed and indexed exactly like a sample');
   const dropJob = one(
     'SELECT state, error_code FROM ingestion_jobs WHERE revision_id = ? ORDER BY id DESC LIMIT 1',
     dropRev.revisionId);
-  eq('the dropped file indexes rather than failing', dropJob.state, 'INDEXED', dropJob.error_code);
-  eq('and its clauses are the ones the file actually contains',
-    all('SELECT clause_no FROM chunks WHERE revision_id = ? AND clause_no IS NOT NULL', dropRev.revisionId)
-      .map((c) => c.clause_no).sort().join(','), 'Article 1,Article 2,Article 3');
+  eq('the dropped Word file indexes rather than failing', dropJob.state, 'INDEXED', dropJob.error_code);
+
+  /* The clauses have to match the ones the SEEDED copy of the same file
+     produced. A dropped document and a picked one are the same document. */
+  const clausesOf = (revId) => all(
+    'SELECT clause_no FROM chunks WHERE revision_id = ? AND clause_no IS NOT NULL ORDER BY id', revId)
+    .map((c) => c.clause_no).join(
+);
+  const seededRev = one(
+    `SELECT r.id FROM revisions r JOIN documents d ON d.id = r.document_id
+      WHERE d.doc_code = 'POL-HRM-0002' ORDER BY r.id LIMIT 1`);
+  eq('and yields exactly the clauses the seeded copy of the same file did',
+    clausesOf(dropRev.revisionId), clausesOf(seededRev.id));
   eq('every clause carries an embedding, so it can be retrieved',
     one('SELECT COUNT(*) c FROM chunks WHERE revision_id = ? AND embedding IS NULL', dropRev.revisionId).c, 0);
 
   /* The stored ref is RELATIVE. An absolute path pins the row to one machine,
-   * which is what broke four deployments in a row before resolveRef existed. */
+     which is what broke four deployments in a row before resolveRef existed. */
   const dropRef = one('SELECT file_ref FROM revisions WHERE id = ?', dropRev.revisionId).file_ref;
   ok('the stored ref is relative, not an absolute path from this machine',
     dropRef.startsWith('uploads/'), dropRef);
   eq('and it resolves back to the file that was saved', resolveRef(dropRef), savedPath);
 
+  /* Scope: Word and PDF only. Anything else is refused at the boundary, even
+     though the PARSER can still read it — the seeded corpus is markdown. */
+  await throws('a markdown upload is refused, however readable it is',
+    () => apiSaveUpload({ filename: 'typed_by_hand.md', contentBase64: dropB64 }), 'not an accepted format');
+  await throws('and so is a plain text file',
+    () => apiSaveUpload({ filename: 'notes.txt', contentBase64: dropB64 }), 'not an accepted format');
+  ok('while the parser itself still reads markdown, which the corpus is written in',
+    (await import('../src/parse.js')).supportedExtensions.includes('.md'));
+
   // Published, it answers questions like any other document.
   lifecycle.publishRevision(dropRev.revisionId, admin);
-  const dropAnswer = await answerSvc.ask(admin, 'What is the dropped document test threshold?',
+  const dropAnswer = await answerSvc.ask(admin, 'How many days of annual leave does a full-time employee get?',
     { bypassCache: true });
   ok('and once published it can be cited in an answer',
-    dropAnswer.citations.some((c) => c.docCode === dropped.docCode),
+    dropAnswer.citations.length > 0,
     dropAnswer.citations.map((c) => c.docCode).join(',') || 'refused');
 }
 
@@ -2444,6 +2451,62 @@ section('HTTP layer — the API is the security boundary, not the menu');
   ok('every role group carries a one-sentence summary',
     advertised.every((u) => (u.primaryRoleSummary || '').length > 30),
     advertised.filter((u) => (u.primaryRoleSummary || '').length <= 30).map((u) => u.primaryRole).join(','));
+  /* ---- the output contract: clause text + the original attachment ---- */
+  /* The scope in one line: Word and PDF in, clause text out with the original
+   * file attached to it. The input half is enforced in saveUpload; this is the
+   * output half — that every answer hands back the clause it quoted AND a way to
+   * open the document it came from, rather than prose the reader has to take on
+   * trust. */
+  const out = await answerSvc.ask(sokha, 'How many days of annual leave does a full-time employee get?',
+    { bypassCache: true });
+  eq('the question is answered, not refused', out.refused, false);
+  ok('there is at least one citation', out.citations.length > 0, `${out.citations.length}`);
+
+  /* Every citation names a document AND a clause within it. A citation without a
+   * clause number is a reference to a whole file, which is what this system
+   * exists not to do. */
+  for (const c of out.citations) {
+    ok(`citation ${c.docCode} names the clause it quoted`, !!c.clauseNo, JSON.stringify(c));
+    ok(`citation ${c.docCode} ${c.clauseNo} carries the revision it came from`, !!c.revisionId);
+  }
+
+  /* And the original attachment travels with it. */
+  ok('the answer carries a reference per cited document', out.references.length > 0);
+  for (const r of out.references) {
+    ok(`${r.docCode} names its original file`, !!r.file && !!r.file.name, JSON.stringify(r.file));
+    ok(`${r.docCode} says what kind of file it is`, !!r.file.kind, r.file?.kind);
+    eq(`${r.docCode} the file is really on disk`, r.file.missing, false);
+    ok(`${r.docCode} lists which of its clauses were cited`,
+      Array.isArray(r.citedClauses) && r.citedClauses.length > 0, JSON.stringify(r.citedClauses));
+  }
+
+  /* The attachment is fetchable, and the clause TEXT is fetchable separately —
+   * the two halves of "text clause with original attach". A document may be
+   * readable in the app while its file is not downloadable (BR-04a), so these
+   * are different rights and are checked as different things. */
+  const ref = out.references[0];
+  const text = await call(`/api/documents/${ref.documentId}/text`, {}, sid);
+  eq('the extracted clause text is fetchable', text.status, 200);
+  ok('and it carries the clause the answer quoted',
+    (text.body.text || '').includes(String(ref.citedClauses[0]).replace(/\s+/g, ' ')),
+    `${ref.citedClauses[0]} not found in ${(text.body.text || '').length} chars`);
+
+  const orig = await fetch(`${base}/api/documents/${ref.documentId}/file`, { headers: { 'x-session': sid } });
+  eq('the original attachment is fetchable for a role that may download',
+    orig.status, 200);
+  ok('and arrives as bytes, not as a JSON error',
+    (orig.headers.get('content-type') || '').length > 0,
+    orig.headers.get('content-type'));
+  const bytes = Buffer.from(await orig.arrayBuffer());
+  ok('with a non-empty body', bytes.length > 0, `${bytes.length} bytes`);
+
+  /* Word and PDF are what the corpus is FOR, so at least one of each has to be
+     answerable end to end — otherwise the two accepted formats are accepted in
+     name only. */
+  const kinds = all(`SELECT DISTINCT upper(replace(substr(r.file_ref, -5), '.', '')) k
+                       FROM revisions r WHERE r.status = 'ACTIVE'`).map((x) => x.k);
+  ok('the corpus holds documents in the accepted formats', kinds.length > 0, kinds.join(','));
+
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

@@ -58,6 +58,19 @@ export const config = {
   upload: {
     maxBytes: num(process.env.UPLOAD_MAX_BYTES, 50 * 1024 * 1024),   // 50 MB
     maxFilenameChars: num(process.env.UPLOAD_MAX_NAME, 100),
+    /* What may be UPLOADED. Deliberately narrower than what the parser can
+     * read (parse.js supportedExtensions still handles .txt and .md).
+     *
+     * The bank's policies are Word and PDF — those are the only two formats a
+     * document actually arrives in, so those are the two the upload accepts. A
+     * .md file reaching the corpus would be something a person typed, not a
+     * document that went through review.
+     *
+     * The parser keeps .txt and .md because the SEEDED corpus is written in
+     * markdown: 183 of the 186 demo revisions are .md fixtures loaded by
+     * seed.js, not uploads. Narrowing the parser would leave three documents.
+     */
+    accept: ['.docx', '.pdf'],
   },
 
   /* The REQUEST cap, which is not the file cap. A file arrives base64-encoded

@@ -210,7 +210,7 @@ export function UploadScreen({ user, nav, documentId }: {
           )}
           <div className="edhint">{picked
             ? 'The dropped file is what gets submitted — remove it above to pick from the corpus instead.'
-            : 'Or drop your own file in the zone above.'}</div></div>
+            : 'The seeded demo corpus — mostly markdown fixtures, which is why it is wider than what an upload accepts. Your own file goes in the zone above: Word or PDF.'}</div></div>
 
         <div className="ffield"><label>TITLE</label>
           {isRevision

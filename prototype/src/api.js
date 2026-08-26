@@ -376,6 +376,14 @@ export function saveUpload({ filename, contentBase64, samplePath }) {
    * nature — the server never sees where the bytes came from — so it is
    * documented rather than enforced.) */
   const base = path.basename(filename);
+  /* Format first, before the name and size checks: "that is not a Word or PDF
+     file" is the useful answer, and it is true regardless of what else is
+     wrong with the name. */
+  const ext = path.extname(base).toLowerCase();
+  if (!config.upload.accept.includes(ext)) {
+    throw Object.assign(new Error(
+      `${ext || 'that'} is not an accepted format — upload Word (.docx) or PDF`), { status: 400 });
+  }
   if (base.length > config.upload.maxFilenameChars) {
     throw Object.assign(new Error(
       `file name is ${base.length} characters — the limit is ${config.upload.maxFilenameChars}`), { status: 400 });
@@ -569,7 +577,11 @@ export async function handleApi(req, res, url, body) {
     return json(res, 200, {
       maxBytes: config.upload.maxBytes,
       maxFilenameChars: config.upload.maxFilenameChars,
-      extensions: parse.supportedExtensions,
+      /* What the form should OFFER and accept — the two formats a policy
+       * arrives in. parse.supportedExtensions is wider because the seeded
+       * corpus is markdown; that is a fixture, not an upload. */
+      extensions: config.upload.accept,
+      parses: parse.supportedExtensions,
       /* Read from disk, not listed by hand: a sample that has been renamed or
        * removed would otherwise stay in the dropdown and fail on submit. */
       samples: sampleCorpus(),
