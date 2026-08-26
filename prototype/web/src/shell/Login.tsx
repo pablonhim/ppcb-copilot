@@ -153,6 +153,16 @@ export function Login({ variant, message, onSignedIn }: Props) {
                   sideways as the pointer arrives is worse than no panel. */}
               <div className="rolewhat">
                 <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
+                {/* Where they do it. Served by menuFor(), the same function that
+                    builds the real menu, so it cannot drift from what they see
+                    a second after signing in. */}
+                {g.users[0]?.primaryRoleMenus?.length ? (
+                  <span className="rolemenus">
+                    {g.users[0].primaryRoleMenus.map((m) => (
+                      <span className="rm" key={m}>{m}</span>
+                    ))}
+                  </span>
+                ) : null}
                 {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
               </div>
             </div>

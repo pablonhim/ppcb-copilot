@@ -2375,6 +2375,52 @@ section('HTTP layer — the API is the security boundary, not the menu');
   ok('the retirement is audited against the permanent doc_code',
     !!one(`SELECT id FROM audit_log WHERE action = 'RETIRED' AND target = ?`, mineCreate.body.docCode),
     mineCreate.body.docCode);
+
+  /* ---- the sign-in screen's promise ------------------------------------
+   * Each role group on the sign-in screen names the screens that role gets. It
+   * is a promise about what happens after you click, so it has to be the SAME
+   * list the menu is built from — not a fourth hand-written copy of the
+   * permission model, which is the drift this codebase has been bitten by with
+   * the audit filters, the role ranking and the sample corpus.
+   *
+   * This walks every persona: what the sign-in advertised, against what /me
+   * actually returns once that persona is signed in. */
+  const advertised = (await call('/api/demo-users')).body;
+  ok('the sign-in screen lists menus for every persona',
+    advertised.every((u) => Array.isArray(u.primaryRoleMenus) && u.primaryRoleMenus.length),
+    advertised.filter((u) => !u.primaryRoleMenus?.length).map((u) => u.username).join(','));
+
+  /* Compared through loadPrincipal + menuFor rather than by signing in: several
+     personas here were created BY this suite with their own passwords, and
+     "demo1234 did not work" would be a fact about the fixture, not about the
+     promise being tested. */
+  const { menuFor: menuOf } = await import('../src/api.js');
+  const { loadPrincipal: asPrincipal } = await import('../src/rbac.js');
+
+  for (const u of advertised) {
+    /* The payload deliberately carries no user id — it is the one unauthenticated
+       route, so it exposes a username and nothing that identifies a row. */
+    const row = one('SELECT id FROM users WHERE username = ?', u.username);
+    const real = menuOf(asPrincipal(row.id)).map((m) => m.label);
+    if (u.roleKeys.length === 1) {
+      eq(`${u.username}: the screens promised at sign-in are the screens they get`,
+        u.primaryRoleMenus.join(' · '), real.join(' · '));
+    } else {
+      /* Two roles means the MENU is the union (§8.0(2)) while the group summary
+         describes the primary role alone — so this person sees at least what was
+         advertised, and may see more. Advertising less than the truth is fine.
+         Advertising MORE is the failure this exists to catch. */
+      ok(`${u.username} holds ${u.roleKeys.length} roles, so the promise is a subset of the union`,
+        u.primaryRoleMenus.every((m) => real.includes(m)),
+        `promised ${u.primaryRoleMenus.join(',')} · real ${real.join(',')}`);
+    }
+  }
+
+  /* And the sentence beside the list has to survive the same test: every role
+   * summary must name something, or the panel is a coloured rectangle. */
+  ok('every role group carries a one-sentence summary',
+    advertised.every((u) => (u.primaryRoleSummary || '').length > 30),
+    advertised.filter((u) => (u.primaryRoleSummary || '').length <= 30).map((u) => u.primaryRole).join(','));
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

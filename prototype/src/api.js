@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, one, run } from './db.js';
 import { config, resolveRef, asDay } from './config.js';
-import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles } from './rbac.js';
+import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles, permsForRole } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
@@ -430,6 +430,13 @@ export async function handleApi(req, res, url, body) {
           primaryRoleLabel: roleKeys.length ? (ROLE_NAMES[roleKeys[0]] || roleKeys[0]) : 'No role',
           // One sentence on what the group can do; see rbac.js ROLE_SUMMARY.
           primaryRoleSummary: roleKeys.length ? (ROLE_SUMMARY[roleKeys[0]] || '') : '',
+          /* The screens this role actually gets, computed by menuFor() — the
+           * same function that builds the real menu after sign-in. Listing them
+           * by hand on the sign-in screen would be a fourth copy of the
+           * permission model, and the first to go stale. */
+          primaryRoleMenus: roleKeys.length
+            ? menuFor({ perms: permsForRole(roleKeys[0]) }).map((m) => m.label)
+            : [],
           password: 'demo1234',
         };
       })

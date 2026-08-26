@@ -454,6 +454,15 @@ const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
         <span class="rolechips"><span class="rolechip" data-role="${esc(u.primaryRole || '')}">${esc(u.primaryRoleLabel || '')}</span></span></span>
       </button>`;
 
+/* The screens this role gets, named. The sentence above says what they may DO;
+   this says where they do it — which is the question somebody looking at a
+   sign-in screen full of unfamiliar roles is actually asking. The list comes
+   from the server, computed by the same menuFor() that builds the real menu,
+   so it cannot drift from what they will see a second later. */
+const menuListHtml = (menus) => (Array.isArray(menus) && menus.length
+  ? `<span class="rolemenus">${menus.map((m) => `<span class="rm">${esc(m)}</span>`).join('')}</span>`
+  : '');
+
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
   const lead = g.users[0] || {};
   const also = alsoHolds(lead);
@@ -464,7 +473,8 @@ const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
           <!-- Reserved on the right and revealed on hover, so the row does not
                move when it appears — a panel that pushes the cards sideways as
                the pointer arrives is worse than no panel. -->
-          <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>${
+          <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
+            ${menuListHtml(lead.primaryRoleMenus)}${
   also ? `<span class="also">${esc(also)}</span>` : ''}</div>
         </div>
       </div>`;

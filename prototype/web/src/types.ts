@@ -80,6 +80,8 @@ export interface DemoUser {
   primaryRoleLabel: string;
   /** One sentence on what that role can do; see rbac.js ROLE_SUMMARY. */
   primaryRoleSummary: string;
+  /** The menu labels this role gets, computed server-side by menuFor(). */
+  primaryRoleMenus: string[];
   departments: string | null;
 }
 

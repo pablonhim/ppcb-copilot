@@ -890,6 +890,13 @@ tr.grouprow > td {
   opacity:0;transition:opacity var(--dur) var(--ease);pointer-events:none;}
 .rolegrp:hover .rolewhat,
 .rolegrp:focus-within .rolewhat{opacity:1;}
+/* The screens the role gets, as chips. Mono and small so they read as a list
+   of names rather than as more prose, and tinted with the role colour the
+   group header already uses. */
+.rolemenus{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
+.rolemenus .rm{font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;
+  padding:2px 7px;border-radius:var(--r-pill,3px);white-space:nowrap;
+  background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
 .rolewhat .also{font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;
   color:var(--role);}
 
