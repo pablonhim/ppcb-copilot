@@ -46,6 +46,7 @@ different library and different answers; that is the demonstration.
 
 | File | What it is |
 |---|---|
+| **`MVP_Phase_1.md`** | What Phase 1 is, why it exists, what goes in and comes out, the functions it performs, and what happens next. Start here. |
 | **`Policy_Search_System_Requirement_Spec.md`** | The specification. Business rules (BR-01…BR-13), acceptance criteria, edge cases, the permission model, and §13 — the single open-question register (Q1–Q19) that every other document refers to. |
 | **`PPCBank_Client_Profile.md`** | Every fact this proposal asserts about PPCBank, with its source on the bank's public website. Read this before quoting a number about the client. |
 | **`PPCBank_Document_Format_Analysis.md`** | The two real documents PPCBank supplied, analysed: twelve gaps between the spec and the bank’s actual format, what was changed in response, and six new open questions (Q13–Q18). |

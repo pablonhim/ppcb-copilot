@@ -254,4 +254,9 @@ export const Api = {
   }) => api<{ warning: string | null }>(`/admin/doctypes/${id}`, { method: 'PUT', body }),
   deleteDocType: (id: number) =>
     api<{ deleted: boolean }>(`/admin/doctypes/${id}`, { method: 'DELETE' }),
+
+  /* Your OWN password. Not /admin/users/:id/password, which needs ADMIN.USERS:
+     everybody may change their own, and the current password is the check. */
+  changeOwnPassword: (currentPassword: string, newPassword: string) =>
+    api<{ changed: boolean }>('/me/password', { method: 'POST', body: { currentPassword, newPassword } }),
 } as const;

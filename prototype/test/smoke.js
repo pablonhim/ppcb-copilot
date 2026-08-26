@@ -2240,6 +2240,60 @@ section('HTTP layer — the API is the security boundary, not the menu');
   ok('not even one naming somebody else',
     (await call('/api/approvals/history?q=Vichea', {}, dsid)).body
       .every((r) => r.submitted_by === daraId));
+
+  /* ---- changing your OWN password ---------------------------------------
+   * Until now the only password route was /admin/users/:id/password, guarded by
+   * ADMIN.USERS — so a Staff member could not change their own password at all,
+   * and an administrator had to do it for them. The account menu needs a route
+   * every role can reach, and the current password is what makes that safe. */
+  const pwSid = (await call('/api/login',
+    { method: 'POST', body: { username: 'sokha', password: 'demo1234' } })).body.token;
+
+  const wrongCurrent = await call('/api/me/password', { method: 'POST',
+    body: { currentPassword: 'not-my-password', newPassword: 'Brandnew9' } }, pwSid);
+  eq('a wrong current password is refused', wrongCurrent.status, 403);
+  ok('and says so rather than leaking whether the new one was acceptable',
+    /current password is not correct/i.test(wrongCurrent.body.error || ''), wrongCurrent.body.error);
+  eq('the old password still works, so nothing was changed',
+    (await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'demo1234' } })).status,
+    200);
+
+  const weak = await call('/api/me/password', { method: 'POST',
+    body: { currentPassword: 'demo1234', newPassword: 'short' } }, pwSid);
+  eq('a new password under the policy is refused', weak.status, 400);
+  const sameAgain = await call('/api/me/password', { method: 'POST',
+    body: { currentPassword: 'demo1234', newPassword: 'demo1234' } }, pwSid);
+  eq('and so is re-setting the one already in use', sameAgain.status, 400);
+
+  const changed = await call('/api/me/password', { method: 'POST',
+    body: { currentPassword: 'demo1234', newPassword: 'Brandnew9' } }, pwSid);
+  eq('with the right current password it succeeds', changed.status, 200);
+  eq('the new password signs in',
+    (await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'Brandnew9' } })).status,
+    200);
+  eq('and the old one no longer does',
+    (await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'demo1234' } })).status,
+    401);
+
+  /* BR-05: the fact is recorded, the password never is. */
+  const pwAudit = one(
+    `SELECT category, action, detail_json FROM audit_log WHERE action = 'PASSWORD_CHANGED' ORDER BY id DESC LIMIT 1`);
+  ok('the change is audited', !!pwAudit, 'no PASSWORD_CHANGED row');
+  eq('under a category the audit screen already offers as a filter', pwAudit.category, 'AUTH');
+  ok('and neither password appears anywhere in the log',
+    !all('SELECT detail_json FROM audit_log').some((r) => /Brandnew9/.test(r.detail_json || '')));
+
+  // Put it back, so the rest of the suite and the demo personas still work.
+  await call('/api/me/password', { method: 'POST',
+    body: { currentPassword: 'Brandnew9', newPassword: 'demo1234' } },
+  (await call('/api/login', { method: 'POST', body: { username: 'sokha', password: 'Brandnew9' } })).body.token);
+  eq('and it can be set back', (await call('/api/login',
+    { method: 'POST', body: { username: 'sokha', password: 'demo1234' } })).status, 200);
+
+  /* The route must not have been swallowed by the catch-all /me above it. */
+  const meStill = await call('/api/me', {}, pwSid);
+  eq('/me itself still answers', meStill.status, 200);
+  ok('with the menu, so the password route did not shadow it', Array.isArray(meStill.body.menu));
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

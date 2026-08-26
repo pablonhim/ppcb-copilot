@@ -17,6 +17,7 @@ import { EMPTY, applyLang, onLangChange, readLang, translator } from '../shell/l
 import type { Catalogue } from '../types';
 import { FileViewer } from '../ui/FileViewer';
 import { Highlight } from '../ui/Highlight';
+import { FormModal } from '../ui/Modal';
 import { ScopeWas } from '../ui/ScopeWas';
 import { ToastHost, toast } from '../ui/Toasts';
 import { AnswerBody } from './AnswerBody';
@@ -141,6 +142,11 @@ export function ChatApp() {
    * full-screen overlay for that would cover the conversation they were
    * reading. */
   const [acct, setAcct] = useState<'root' | 'profile' | null>(null);
+  /* Staff never see the admin workspace, so this menu is the ONLY place they
+   * can change their password. It opens the SAME dialog the admin workspace
+   * uses — theme.css carries it now, so there is one password form, not two
+   * that drift. */
+  const [pw, setPw] = useState(false);
   const acctRef = useRef<HTMLDivElement>(null);
 
   const streamRef = useRef<HTMLDivElement>(null);
@@ -256,7 +262,12 @@ export function ChatApp() {
   const today = new Date().toISOString().slice(0, 10);
   const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
   const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-  const bucket = (d: string) => (d === today ? 'TODAY' : d === yest ? 'YESTERDAY' : d >= week ? 'THIS WEEK' : 'EARLIER');
+  /* Translated, like every other label in this client. These four were the only
+     strings still hardcoded in English, so a Khmer or Korean reader got a rail
+     of translated conversations under English date headings. */
+  const bucket = (d: string) => (d === today ? tr('nav.today')
+    : d === yest ? tr('nav.yesterday')
+      : d >= week ? tr('nav.thisWeek') : tr('nav.earlier'));
   let lastBucket = '';
 
   return (
@@ -339,6 +350,9 @@ export function ChatApp() {
                       <button className="acctitem" role="menuitem" onClick={() => setAcct('profile')}>
                         <span className="ic">👤</span>{tr('menu.profile')}
                       </button>
+                      <button className="acctitem" role="menuitem" onClick={() => { setAcct(null); setPw(true); }}>
+                        <span className="ic">🔑</span>{tr('menu.password')}
+                      </button>
                       {canAdmin ? (
                         <button className="acctitem" role="menuitem" id="toAdmin"
                           onClick={() => { window.location.href = '/'; }}>
@@ -382,6 +396,29 @@ export function ChatApp() {
                     </>
                   )}
                 </div>
+              ) : null}
+
+              {pw ? (
+                <FormModal
+                  title={tr('menu.password')}
+                  note={tr('pw.why')}
+                  submit={tr('menu.password')}
+                  onClose={() => setPw(false)}
+                  fields={[
+                    { k: 'currentPassword', label: tr('pw.current'), type: 'password' },
+                    { k: 'newPassword', label: tr('pw.new'), type: 'password', hint: tr('pw.hint') },
+                    { k: 'confirm', label: tr('pw.repeat'), type: 'password' },
+                  ]}
+                  onSave={async (v) => {
+                    /* Checked here because the server never sees the confirmation
+                       — it cannot tell a typo from a deliberate value. */
+                    if (String(v.newPassword ?? '') !== String(v.confirm ?? '')) {
+                      throw new Error(tr('pw.mismatch'));
+                    }
+                    await Api.changeOwnPassword(String(v.currentPassword ?? ''), String(v.newPassword ?? ''));
+                    toast(tr('pw.done'), '');
+                  }}
+                />
               ) : null}
 
               <button className="acctbtn" aria-haspopup="menu" aria-expanded={acct !== null}

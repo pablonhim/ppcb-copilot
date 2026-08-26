@@ -1,5 +1,5 @@
 /**
- * Admin Dashboard — the mockup's `.cards` KPI strip, two `.two` panel rows, the
+ * Dashboard — the mockup's `.cards` KPI strip, two `.two` panel rows, the
  * `.bars` cost chart and the indexing queue.
  *
  * Two round trips: /dashboard for the counts, cost and evaluation record, /jobs

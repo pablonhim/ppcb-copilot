@@ -49,6 +49,20 @@ function principalFor(req) {
 function menuFor(p) {
   const has = (k) => can(p, k);
   const m = [];
+  /* Dashboard first, above the workspace screens: it is the overview the rest
+     drill down from, and the command palette lists the menu in THIS order, so
+     the sidebar and the palette have to agree on what leads. Roles without a
+     dashboard key simply start at Ask. */
+  if (has('DASH.VIEW') || has('DASH.INDEXQUEUE.OWN')) {
+    m.push({ key: 'admin', icon: '📊', label: 'Dashboard', reduced: !has('DASH.VIEW'), children: [
+      { label: 'KPI cards', visible: has('DASH.VIEW') },
+      { label: 'Indexing queue & status' },
+      { label: 'Token usage & cost per department', visible: has('DASH.VIEW') },
+      { label: 'Evaluation runs & accuracy trend', visible: has('DASH.VIEW') },
+      { label: 'Run evaluation set', visible: has('DASH.EVAL.RUN') },
+      { label: 'Cache statistics / clear cache', visible: has('DASH.VIEW') },
+    ].filter((c) => c.visible !== false) });
+  }
   m.push({ key: 'ask', icon: '🔍', label: 'Ask (Chat)', children: [
     { label: 'New question / scope filters' },
     { label: 'My History', visible: has('ASK.HISTORY.OWN') },
@@ -71,16 +85,6 @@ function menuFor(p) {
       { label: has('APPROVAL.DECIDE') ? 'Pending queue (own department)' : 'My submissions (status only)' },
       { label: 'Review screen — clause-level diff', visible: has('APPROVAL.DECIDE') },
       { label: 'Approval history', visible: has('APPROVAL.HISTORY.VIEW') },
-    ].filter((c) => c.visible !== false) });
-  }
-  if (has('DASH.VIEW') || has('DASH.INDEXQUEUE.OWN')) {
-    m.push({ key: 'admin', icon: '📊', label: 'Admin Dashboard', reduced: !has('DASH.VIEW'), children: [
-      { label: 'KPI cards', visible: has('DASH.VIEW') },
-      { label: 'Indexing queue & status' },
-      { label: 'Token usage & cost per department', visible: has('DASH.VIEW') },
-      { label: 'Evaluation runs & accuracy trend', visible: has('DASH.VIEW') },
-      { label: 'Run evaluation set', visible: has('DASH.EVAL.RUN') },
-      { label: 'Cache statistics / clear cache', visible: has('DASH.VIEW') },
     ].filter((c) => c.visible !== false) });
   }
   if (has('AUDIT.VIEW')) {
@@ -445,6 +449,14 @@ export async function handleApi(req, res, url, body) {
     res.setHeader('set-cookie', session.cookieFor(null, req, { clear: true }));
     audit(p, 'AUTH', 'LOGOUT', p.username, null);
     return json(res, 200, { ok: true });
+  }
+  /* Before the catch-all below, which matches /me/anything.
+   *
+   * No permission key: everybody may change their own password, and gating it
+   * behind ADMIN.USERS — the only password route that existed — meant Staff
+   * could not change theirs at all. The current password is the check. */
+  if (seg[0] === 'me' && seg[1] === 'password' && method === 'POST') {
+    return json(res, 200, admin.changeOwnPassword(p, body.currentPassword, body.newPassword));
   }
   if (seg[0] === 'me') return json(res, 200, { user: p, menu: menuFor(p), provider: providerName() });
 

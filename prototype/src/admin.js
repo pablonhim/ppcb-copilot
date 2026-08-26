@@ -29,7 +29,7 @@
 import { all, one, run, tx } from './db.js';
 import { audit } from './audit.js';
 import { PERMS, ROLE_PERMS, ROLE_NAMES, IMMUTABLE_ROLES, permsForRole, rankRoles } from './rbac.js';
-import { makeHash } from './hash.js';
+import { makeHash, verifyHash } from './hash.js';
 
 export class AdminError extends Error {
   constructor(message, rule = '§9.0', status = 400) {
@@ -232,6 +232,35 @@ export function setUserPassword(id, password, actor) {
     audit(actor, 'ADMIN', 'USER_PASSWORD_RESET', u.username,
       { by: actor.username, self: id === actor.id });
     return { id, reset: true };
+  });
+}
+
+/**
+ * Somebody changing their OWN password.
+ *
+ * Deliberately not setUserPassword(). The rules differ in both directions:
+ * this one needs no ADMIN.USERS key, because everybody may change their own —
+ * without it a Staff member cannot change their password at all — and it
+ * REQUIRES the current one, which an administrator reset does not.
+ *
+ * That second half is the point. A session left open on a shared branch
+ * terminal is enough to reach this screen; it must not be enough to lock the
+ * real owner out of their own account.
+ */
+export function changeOwnPassword(actor, currentPassword, newPassword) {
+  const u = existingUser(actor.id);
+  if (!verifyHash(String(currentPassword ?? ''), u.password_hash)) {
+    bad('your current password is not correct', '§9.0', 403);
+  }
+  const pw = checkPassword(newPassword);
+  if (verifyHash(pw, u.password_hash)) {
+    bad('the new password is the same as the current one', '§9.0');
+  }
+  return tx(() => {
+    run('UPDATE users SET password_hash = ? WHERE id = ?', makeHash(pw), actor.id);
+    // The fact, never the password (BR-05).
+    audit(actor, 'AUTH', 'PASSWORD_CHANGED', u.username, { self: true });
+    return { changed: true };
   });
 }
 

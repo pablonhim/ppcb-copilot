@@ -14,6 +14,7 @@ import { Login } from '../shell/Login';
 import { can, useSession } from '../shell/useSession';
 import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
 import { ToastHost, toast } from '../ui/Toasts';
+import { AccountMenu } from './AccountMenu';
 import { CommandPalette } from './CommandPalette';
 import { AskScreen } from './screens/Ask';
 import { LibraryScreen } from './screens/Library';
@@ -37,7 +38,7 @@ const META: Record<ScreenKey, [string, string]> = {
   upl: ['DOCUMENT LIBRARY / UPLOAD', 'Upload Document'],
   det: ['DOCUMENT LIBRARY / DETAIL', 'Document Detail'],
   apr: ['ADMINISTRATION / APPROVALS', 'Approvals — Pending Revisions'],
-  adm: ['ADMINISTRATION / DASHBOARD', 'Admin Dashboard'],
+  adm: ['ADMINISTRATION / DASHBOARD', 'Dashboard'],
   aud: ['ADMINISTRATION / AUDIT LOGS', 'Audit Logs — Append-Only Record'],
   set: ['ADMINISTRATION / SETTINGS', 'Settings'],
   prof: ['WORKSPACE / MY PROFILE', 'My Profile'],
@@ -53,8 +54,6 @@ const SCREEN_OF: Record<string, ScreenKey> = {
   ask: 'ask', library: 'lib', approvals: 'apr', admin: 'adm',
   audit: 'aud', settings: 'set', profile: 'prof',
 };
-
-const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
 /** Where the Back control returns to, and what it should say. */
 export interface ReturnTo { screen: ScreenKey; label: string }
@@ -195,9 +194,13 @@ export function AdminApp() {
     );
   };
 
+  /* Dashboard sits ABOVE the workspace group, ungrouped: it is the overview the
+     rest drill down from. A role without a dashboard key renders nothing here
+     and the rail simply starts at WORKSPACE. The order matches the command
+     palette, which lists the menu as the SERVER declares it. */
+  const dashItem = item('adm', '📊', 'Dashboard');
   const adminItems = [
     item('apr', '✔', 'Approvals', pending ? { text: String(pending), gold: true } : undefined),
-    item('adm', '📊', 'Admin Dashboard'),
     item('aud', '🛡', 'Audit Logs'),
     item('set', '⚙', 'Settings'),
   ].filter(Boolean);
@@ -216,6 +219,7 @@ export function AdminApp() {
             <div className="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
           </div>
           <nav className="nav">
+            {dashItem}
             <div className="grp">WORKSPACE</div>
             {item('ask', '🔍', 'Ask', { text: 'RAG' })}
             {item('lib', '📚', 'Document Library')}
@@ -233,13 +237,11 @@ export function AdminApp() {
             </a>
           </nav>
           <div className="userbox">
-            <div className="av">{initials(s.user.full_name)}</div>
-            <div>
-              <div className="nm">{s.user.full_name}</div>
-              <div className="rl">
-                {s.user.roles.join(' + ').replace(/_/g, ' ')} · {s.user.departments.map((d) => d.code).join(',')}
-              </div>
-            </div>
+            <AccountMenu
+              user={s.user}
+              onProfile={() => setScreen('prof')}
+              onSignOut={() => { void s.signOut(); }}
+            />
           </div>
         </aside>
 

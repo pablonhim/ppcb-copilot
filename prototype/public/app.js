@@ -45,7 +45,7 @@ const META = {
   upl: ['DOCUMENT LIBRARY / UPLOAD', 'Upload Document'],
   det: ['DOCUMENT LIBRARY / DETAIL', 'Document Detail'],
   apr: ['ADMINISTRATION / APPROVALS', 'Approvals — Pending Revisions'],
-  adm: ['ADMINISTRATION / DASHBOARD', 'Admin Dashboard'],
+  adm: ['ADMINISTRATION / DASHBOARD', 'Dashboard'],
   aud: ['ADMINISTRATION / AUDIT LOGS', 'Audit Logs — Append-Only Record'],
   set: ['ADMINISTRATION / SETTINGS', 'Settings'],
   prof: ['WORKSPACE / MY PROFILE', 'My Profile'],
@@ -535,6 +535,97 @@ async function preload() {
 }
 
 /* ============================== SHELL ============================== */
+/* ---------------------------------------------------------------- account
+ * The rail footer is a control, not a label.
+ *
+ * It was three lines of static text: name, roles, department. Everything you
+ * might want to do with your own account lived somewhere else — and changing
+ * your own password lived nowhere at all, because the only password route was
+ * ADMIN.USERS-only.
+ *
+ * The markup and the styles are the chat client's, moved into theme.css so the
+ * two rails are one control rather than two that drift.
+ */
+const acctMenuHtml = () => {
+  const u = S.me;
+  const roles = (u.roles || []).map((r) => r.replace(/_/g, ' '));
+  const depts = (u.departments || []).map((d) => d.code).join(', ');
+  return `<div class="acctmenu" role="menu">
+    <div class="accthead">
+      <span class="av">${esc(initials(u.full_name))}</span>
+      <span class="acctwho">
+        <span class="n">${esc(u.full_name)}</span>
+        <span class="u">${esc(u.username)}</span></span>
+    </div>
+    <div class="acctroles">${roles.map((r) => `<span class="acctrole">${esc(r)}</span>`).join('')}</div>
+    <dl class="acctfacts">
+      <dt>Email</dt><dd>${esc(u.email || '—')}</dd>
+      <dt>Department</dt><dd>${esc(depts || 'none')}</dd>
+      <dt>Branch</dt><dd>${u.branch ? `${esc(u.branch.code)} ${esc(u.branch.name)}` : '—'}</dd>
+    </dl>
+    <div class="acctsep"></div>
+    <button class="acctitem" role="menuitem" id="acctProfile">
+      <span class="ic">👤</span>My profile</button>
+    <button class="acctitem" role="menuitem" id="acctPw">
+      <span class="ic">🔑</span>Change password</button>
+    <div class="acctsep"></div>
+    <button class="acctitem danger" role="menuitem" id="acctOut">
+      <span class="ic">⏏</span>Sign out</button>
+  </div>`;
+};
+
+function wireAcct() {
+  const btn = $('#acctBtn');
+  if (!btn) return;
+  const box = $('#acctBox');
+  const close = () => {
+    box.querySelector('.acctmenu')?.remove();
+    btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', away, true);
+    document.removeEventListener('keydown', esckey, true);
+  };
+  /* Capture phase: a click anywhere else closes it, including on a nav item,
+     and the nav item still gets its own click. */
+  const away = (e) => { if (!box.contains(e.target)) close(); };
+  const esckey = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
+
+  btn.onclick = () => {
+    if (btn.getAttribute('aria-expanded') === 'true') return close();
+    btn.setAttribute('aria-expanded', 'true');
+    box.insertAdjacentHTML('beforeend', acctMenuHtml());
+    document.addEventListener('click', away, true);
+    document.addEventListener('keydown', esckey, true);
+
+    $('#acctProfile').onclick = () => { close(); S.screen = 'prof'; renderShell(); };
+    $('#acctOut').onclick = async () => {
+      close(); await api('/logout', { method: 'POST' }); S.me = null; renderLogin();
+    };
+    $('#acctPw').onclick = () => {
+      close();
+      editForm({
+        title: 'Change your password',
+        note: 'Your <b>current</b> password is required. A session left open on a shared terminal '
+          + 'is enough to reach this screen — it is not enough to take the account.',
+        submit: 'Change password',
+        fields: [
+          { k: 'currentPassword', label: 'Current password', type: 'password' },
+          { k: 'newPassword', label: 'New password', type: 'password',
+            hint: 'At least 8 characters, with a letter and a digit' },
+          { k: 'confirm', label: 'Repeat new password', type: 'password' },
+        ],
+        onSave: async (v) => {
+          /* Checked here as well as on the server: the server cannot tell a typo
+             in the confirmation from a deliberate value, so it never sees it. */
+          if (v.newPassword !== v.confirm) throw new Error('the two new passwords do not match');
+          await api('/me/password', { method: 'POST', body: {
+            currentPassword: v.currentPassword, newPassword: v.newPassword } });
+          toast('Password changed', 'Your next sign-in uses the new one.');
+        },
+      });
+    };
+  };
+}
+
 function renderShell() {
   const visible = new Set(S.menu.map((m) => SCREEN_OF[m.key]));
   const item = (key, icon, label, pill) => {
@@ -542,8 +633,13 @@ function renderShell() {
     return `<a data-s="${key}" class="${S.screen === key ? 'active' : ''}"><span class="ic">${icon}</span> ${esc(label)}` +
       `${pill ? `<span class="pill"${pill.gold ? ' style="background:var(--brass)"' : ''}>${esc(pill.text)}</span>` : ''}</a>`;
   };
+  /* Dashboard sits ABOVE the workspace group, ungrouped: it is the overview the
+     rest drill down from. A role without a dashboard key renders nothing here
+     and the rail simply starts at WORKSPACE. The order matches the command
+     palette, which lists the menu as the SERVER declares it. */
+  const dashItem = item('adm', '📊', 'Dashboard');
   const adminItems = item('apr', '✔', 'Approvals', S.pendingCount ? { text: String(S.pendingCount), gold: true } : null)
-    + item('adm', '📊', 'Admin Dashboard') + item('aud', '🛡', 'Audit Logs') + item('set', '⚙', 'Settings');
+    + item('aud', '🛡', 'Audit Logs') + item('set', '⚙', 'Settings');
 
   document.body.innerHTML = `
   <div class="app">
@@ -554,6 +650,7 @@ function renderShell() {
         <div class="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
       </div>
       <nav class="nav">
+        ${dashItem}
         <div class="grp">WORKSPACE</div>
         ${item('ask', '🔍', 'Ask', { text: 'RAG' })}
         ${item('lib', '📚', 'Document Library')}
@@ -564,9 +661,16 @@ function renderShell() {
         <a id="signout"><span class="ic">⏏</span> Sign out</a>
       </nav>
       <div class="userbox">
-        <div class="av">${esc(initials(S.me.full_name))}</div>
-        <div><div class="nm">${esc(S.me.full_name)}</div>
-        <div class="rl">${esc(S.me.roles.join(' + ').replace(/_/g, ' '))} · ${esc(S.me.departments.map((d) => d.code).join(','))}</div></div>
+        <div class="acct" id="acctBox">
+          <button class="acctbtn" id="acctBtn" aria-haspopup="menu" aria-expanded="false"
+            title="Your account — profile, password, sign out">
+            <span class="av">${esc(initials(S.me.full_name))}</span>
+            <span class="acctwho">
+              <span class="nm">${esc(S.me.full_name)}</span>
+              <span class="rl">${esc(S.me.roles.join(' + ').replace(/_/g, ' '))} · ${esc(S.me.departments.map((d) => d.code).join(','))}</span></span>
+            <span class="cv">▲</span>
+          </button>
+        </div>
       </div>
     </aside>
     <div class="main">
@@ -597,6 +701,7 @@ function renderShell() {
   });
   $('#signout').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; renderLogin(); };
   if ($('#toChat')) $('#toChat').onclick = () => { window.location.href = '/chat'; };
+  wireAcct();
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
   if ($('#cmdkbtn')) $('#cmdkbtn').onclick = cmdkOpen;
   // Global search-scope preference, so it is visible and switchable from every
@@ -806,7 +911,7 @@ function threadItem(it, idx) {
       <div class="oldbody">
         ${r.olderVersions.map((c, i) => `<div class="oldsrc" data-old-src="${idx}:${i}" title="Open ${esc(c.docCode)} version history">
           <div class="st"><span class="oldtag">OLD VERSION</span> ${esc(c.docTitle)}
-            <span class="cl" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);font-weight:400;">Rev ${esc(c.revision)} · ${esc(c.clauseNo)} · superseded ${esc(c.supersededDate || '—')}</span></div>
+            <span class="cl" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);font-weight:400;">Rev ${esc(c.revision)} · ${esc(c.clauseNo)} · superseded ${esc(c.supersededDate || '—')}</span></div>
           <div class="sx">"…${esc(c.excerpt)}…"</div>
           <div class="repl">→ REPLACED BY ${esc(c.replacedBy || 'A NEWER REVISION')} · NOT USED IN ANSWERS UNLESS "INCLUDE OLD VERSIONS" IS ON</div>
         </div>`).join('')}
@@ -1166,7 +1271,7 @@ async function drawDetail() {
             : 'The document is not searchable until the pipeline reaches INDEXED.'}</div></div></div>
         <div class="rb" style="display:block;">
           <div class="pbar"><div class="fillp" style="width:${job.progress}%"></div></div>
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-mute);">
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);">
             JOB #${job.id} · ${esc(job.stage || job.state)} · ${job.progress}%</div>
           <div class="stagerow">${STAGES.map((s) => {
             // A job that reached VERIFYING / NEEDS_REVIEW / INDEXED has cleared
@@ -1206,7 +1311,7 @@ async function drawDetail() {
       </div>` : ''}
 
       <div class="acclog revlist">
-        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">VERSION HISTORY — SUPERSEDE CHAIN</p>
+        <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">VERSION HISTORY — SUPERSEDE CHAIN</p>
         ${revs.map((r) => {
           const pillStyle = r.status === 'ACTIVE' ? 'background:var(--teal-soft);color:var(--teal)'
             : r.status === 'PENDING_APPROVAL' ? 'background:var(--brass-soft);color:var(--brass-dark)' : '';
@@ -1337,7 +1442,7 @@ async function drawAccess() {
       </div>` : `<p class="askhint">READ-ONLY — YOU HOLD DOC.ACCESS.VIEW BUT NOT DOC.ACCESS.MANAGE FOR THIS DEPARTMENT</p>`}
 
       <div class="acclog">
-        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">ACCESS CHANGE HISTORY</p>
+        <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">ACCESS CHANGE HISTORY</p>
         ${(acc.history || []).length ? acc.history.map((h) => {
           let c = {};
           try { c = JSON.parse(h.change_json); } catch { c = {}; }
@@ -1552,7 +1657,7 @@ function dropzoneHtml(o, err) {
     aria-label="Drop a document here, or press Enter to browse">
     ⬆ &nbsp;<b>Drop a document here</b> or click to browse — ${esc(o.extensions.join(', '))} ·
     max ${o.maxBytes / 1048576} MB<br>
-    <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;">A CONTENT HASH IS COMPUTED ON UPLOAD —
+    <span style="font-family:var(--font-mono);font-size:10px;">A CONTENT HASH IS COMPUTED ON UPLOAD —
       A DUPLICATE IS WARNED, NOT DOUBLE-INDEXED (EC-07) · OR PICK FROM THE SAMPLE CORPUS BELOW</span>
     ${err ? `<div class="drop-err">${esc(err)}</div>` : ''}</div>`;
 }
@@ -1922,14 +2027,14 @@ async function drawApprovals({ refocus = false } = {}) {
 
     <div class="accwrap" style="max-width:900px;">
       ${wantPending ? `
-      <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 12px;">
+      <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 12px;">
         ${canDecide ? `PENDING APPROVAL (${rows.length})` : `MY SUBMISSIONS AWAITING APPROVAL (${rows.length}) — STATUS ONLY, NO DECISION RIGHT`}${note}</p>
 
       ${rows.length ? rows.map((r) => `
         <div class="rule">
           <div class="rh"><div style="flex:1">
             <div class="rt">${esc(r.title)} — Rev ${esc(r.revision)}
-              <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:400;color:var(--ink-mute)">
+              <span style="font-family:var(--font-mono);font-size:10px;font-weight:400;color:var(--ink-mute)">
               ${esc(r.doc_code)} · submitted by ${esc(r.uploader || '—')} · ${esc((r.created_at || '').slice(0, 10))} ·
               effective ${esc(r.effective_date || 'immediately')} · index ${esc(r.job_state || '—')}</span></div>
             <div class="rd">Change summary: ${esc(r.change_summary || '(none provided)')}</div>
@@ -1938,16 +2043,16 @@ async function drawApprovals({ refocus = false } = {}) {
           <div class="rb">
             ${r.canDecide
     ? `<button class="btn gold" data-rev="${r.revision_id}">Open clause diff &amp; decide</button>
-                 <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>`
+                 <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>`
     : `<span class="stat fail">BLOCKED</span>
-                 <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:10px;">${esc((r.blockedReason || 'no decision right').toUpperCase())}</span>`}
+                 <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:10px;">${esc((r.blockedReason || 'no decision right').toUpperCase())}</span>`}
           </div>
         </div>`).join('')
     : `<div class="empty">${filtered ? 'Nothing pending matches this filter.' : 'Nothing pending.'}</div>`}` : ''}
 
       ${wantHistory ? `
       <div class="acclog">
-        <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY${note}</p>
+        <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--brass-dark);margin:0 0 8px;">APPROVAL HISTORY${note}</p>
         ${hist.length ? hist.map((h) => `<div class="qrow"><span class="qn">${esc((h.decided_at || '').slice(5, 10))}</span>
           <span class="grow">${esc(h.doc_code)} ${esc(h.title)} Rev ${esc(h.revision)} — <b>${h.status === 'APPROVED' ? 'Approved' : 'Rejected'}</b>
           by ${esc(h.decided_by_name || '—')}${h.comment ? ` — "${esc(h.comment)}"` : ''}</span>
@@ -2012,14 +2117,14 @@ async function drawApprovalDiff() {
             ${d.removed.map((c) => `<div class="old"><s>− ${esc(c.clauseNo)} REMOVED — …${esc(c.before.slice(0, 220))}…</s></div>`).join('')}
             ${total === 0 ? '<div style="color:var(--ink-mute)">No clause text changed — metadata/editorial revision only.</div>' : ''}
           </div>
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-bottom:10px;">
+          <div style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-bottom:10px;">
             ACCESS RULES THAT WILL APPLY: ${esc(d.accessRules.rules.map((r) => r.label).join(' · '))}</div>
           <div class="ffield" style="margin-bottom:10px"><label>COMMENT (MANDATORY WHEN REJECTING)</label>
             <input class="cmt" id="cmt" placeholder="Reason for the decision"></div>
           <button class="btn gold" id="ap">✔ Approve — atomic publish</button>
           <button class="btn ghost" id="rj" style="margin-left:8px;">✕ Reject (comment required)</button>
           <button class="btn ghost" id="back" style="margin-left:8px;">← Queue</button>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>
+          <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>
         </div>
       </div>
       <div id="dMsg"></div>
@@ -2143,7 +2248,7 @@ async function drawAdmin() {
         <div class="qrow">${S.me.perms.includes('DASH.EVAL.RUN')
           ? '<button class="btn ghost" id="runEval" style="padding:5px 11px;font-size:11.5px">Run evaluation set</button>'
           : '<span style="color:var(--ink-mute);font-size:11.5px">Running the exam requires DASH.EVAL.RUN</span>'}
-          <span id="evalMsg" style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:10px"></span></div>
+          <span id="evalMsg" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:10px"></span></div>
       </div>
     </div>
 
@@ -2152,7 +2257,7 @@ async function drawAdmin() {
         <div class="ph">TOKEN COST PER DEPARTMENT <span class="r">WHO IS ASKING</span></div>
         ${u.byDept.length ? u.byDept.map((r) => `<div class="qrow"><span class="qn">${esc((r.dept || '').slice(0, 8).toUpperCase())}</span>
           <span class="grow">${esc(r.dept)}</span><span>${r.questions} q</span>
-          <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace">${money(r.cost)}</span></div>`).join('')
+          <span style="margin-left:auto;font-family:var(--font-mono)">${money(r.cost)}</span></div>`).join('')
           : '<div class="empty">No questions yet.</div>'}
       </div>
       <div class="panel">
@@ -2162,7 +2267,7 @@ async function drawAdmin() {
         <div class="qrow"><span class="qn">SAVED</span><span class="grow">≈ ${c.approxTokensAvoided} tokens never sent to a model</span></div>
         <div class="qrow"><span class="qn">INDEX</span><span class="grow">${d.activeIndexClauses} active clauses · ${d.archiveIndexClauses} archived (BR-08)</span></div>
         ${S.me.perms.includes('DASH.CACHE.CLEAR')
-          ? '<div class="qrow"><button class="btn ghost" id="clearCache" style="padding:5px 11px;font-size:11.5px">Clear cache</button><span id="cacheMsg" style="font-family:\'IBM Plex Mono\',monospace;font-size:9.5px;color:var(--ink-mute);margin-left:10px"></span></div>'
+          ? '<div class="qrow"><button class="btn ghost" id="clearCache" style="padding:5px 11px;font-size:11.5px">Clear cache</button><span id="cacheMsg" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:10px"></span></div>'
           : ''}
       </div>
     </div>
@@ -2300,7 +2405,7 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL', from = '', to = '') {
         <td>${auditDetail(r)}</td><td class="rev">${esc(r.target || '—')}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty">No entries match this filter.</td></tr>'}</tbody>
     </table>
-    <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:12px;">
+    <p style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-top:12px;">
       ${d.total} OF ${d.grandTotal} ENTRIES MATCH · APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING
       SUPER ADMIN (THE TABLE ITSELF REFUSES UPDATE/DELETE) · RETENTION PER BANK POLICY (OPEN POINT Q6) ·
       EXPORTS WATERMARKED</p>`);
@@ -2376,9 +2481,9 @@ async function drawSettings() {
       <div class="ph">ROLES → PERMISSION KEYS <span class="r">THE BACKEND CHECKS THESE ON EVERY REQUEST</span></div>
       ${s.roles.map((r) => `<div class="qrow"><span class="qn">${esc(r.key.slice(0, 8))}</span>
         <span class="grow"><b>${esc(r.name)}</b> — ${r.permCount} keys<br>
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute)">${esc(r.perms.join(' · '))}</span></span></div>`).join('')}
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute)">${esc(r.perms.join(' · '))}</span></span></div>`).join('')}
     </div>
-    <p style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--ink-mute);margin-top:14px;">
+    <p style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-top:14px;">
       SUPER ADMIN ONLY · EVERY CHANGE HERE IS WRITTEN TO ADMIN ACTIONS IN AUDIT LOGS — NO EXEMPTIONS</p>`);
 
     // Open a pane by clicking anywhere on a manageable card, or by keyboard.
@@ -2711,7 +2816,7 @@ async function drawSettingsPane(pane) {
           <th style="width:6%">STATE</th><th style="width:13%">MANAGE</th>
         </tr></thead>
         <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
-          <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
+          <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:10px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
           <td class="mono">${esc(u.username)}</td>
           <td class="roleset" title="${roleLabelsOf(u).length > 1
     ? esc(`Holds ${roleLabelsOf(u).length} roles: ${roleLabelsOf(u).join(', ')}`) : ''}">${roleLabelsOf(u).length
@@ -2722,7 +2827,7 @@ async function drawSettingsPane(pane) {
             <span class="mono b">${u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : 'no department'}</span>
           </td>
           <td class="mono">${u.questions}</td>
-          <td class="mono" style="font-size:9.5px">${esc((u.last_login || 'never').slice(0, 10))}</td>
+          <td class="mono" style="font-size:10px">${esc((u.last_login || 'never').slice(0, 10))}</td>
           <td>${u.active ? '<span class="tagx">active</span>' : '<span class="tagx role">disabled</span>'}</td>
           <td class="acts">
             <button data-eu="${u.id}">Edit</button>
@@ -2934,7 +3039,7 @@ async function drawSettingsPane(pane) {
         <tbody>${brs.map((b) => `<tr${b.active ? '' : ' class="dim"'}>
           <td class="mono"><b>${esc(b.code)}</b></td>
           <td>${esc(b.name)}</td>
-          <td class="mono" style="font-size:9.5px">${esc(b.kind.replace(/_/g, ' '))}</td>
+          <td class="mono" style="font-size:10px">${esc(b.kind.replace(/_/g, ' '))}</td>
           <td class="mono">${b.departments
     ? `${b.active_departments}${b.departments !== b.active_departments ? ` <span style="color:var(--ink-mute)">of ${b.departments}</span>` : ''}`
     : '<span class="tagx role" title="A branch with no departments can hold no staff">none</span>'}</td>
@@ -2966,7 +3071,7 @@ async function drawSettingsPane(pane) {
             <td class="mono">${r.active_revisions}</td>
             <td class="mono">${r.members}</td>
             <td>${r.managers ? esc(r.managers) : '<span class="tagx role">none assigned</span>'}</td>
-            <td class="mono" style="font-size:9.5px">${r.granted_by_rule
+            <td class="mono" style="font-size:10px">${r.granted_by_rule
     ? `${r.granted_by_rule} doc${r.granted_by_rule === 1 ? '' : 's'} scoped`
     : '<span style="color:var(--ink-mute)">not used</span>'}</td>
             <td class="acts"><button data-edp="${r.id}">Edit</button>
@@ -2974,7 +3079,7 @@ async function drawSettingsPane(pane) {
           </tr>`).join('')}`).join('')}</tbody>
       </table>
     </div>
-    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);max-width:1240px">
+    <p class="mono" style="font-size:10px;color:var(--ink-mute);max-width:1240px">
       THE ORG CHART IS A TREE: BRANCH → DEPARTMENT → EMPLOYEE. A DEPARTMENT SITS UNDER ONE BRANCH, AND A
       PERSON&rsquo;S BRANCH FOLLOWS THEIR DEPARTMENT — IT IS NOT SET ON THEM, SO IT CANNOT CONTRADICT ITSELF.
       DEPARTMENTS STILL OWN DOCUMENTS AND DRIVE ACCESS RULES (BR-04); THE BRANCH SAYS WHERE THE DEPARTMENT
@@ -3141,7 +3246,7 @@ async function drawSettingsPane(pane) {
           <td class="mono">${t.documents}</td>
           <td class="mono">${t.active_revisions}</td>
           <td class="mono">${t.pending || 0}</td>
-          <td class="mono" style="font-size:9.5px">${t.documents
+          <td class="mono" style="font-size:10px">${t.documents
     ? `${esc(t.first_code)} … ${esc(t.last_code)}` : '<span style="color:var(--ink-mute)">none yet</span>'}</td>
           <td class="acts"><button data-edt="${t.id}">Edit</button>
             <button data-xdt="${t.id}" class="warn">Delete</button></td>
@@ -3161,7 +3266,7 @@ async function drawSettingsPane(pane) {
         </tr>`).join('')}</tbody>
       </table>
     </div>
-    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);max-width:1240px">
+    <p class="mono" style="font-size:10px;color:var(--ink-mute);max-width:1240px">
       A TYPE IS BEHAVIOUR, NOT A LABEL. THE PREFIX BECOMES THE FIRST SEGMENT OF EVERY doc_code THE TYPE ISSUES
       (<b>POL</b>-CMP-0001) AND THOSE CODES ARE PERMANENT (BR-11) — RENAMING A PREFIX DOES NOT REWRITE THEM.<br>
       &ldquo;ALWAYS REQUIRED&rdquo; OVERRIDES WHATEVER THE UPLOADER TICKED (BR-13), AND APPLIES TO REVISIONS
@@ -3256,7 +3361,7 @@ async function drawSettingsPane(pane) {
         <tbody>${g.rows.map(([k, v, envv, why]) => `<tr>
           <td>${esc(k)}</td>
           <td class="mono"><b>${esc(v)}</b></td>
-          <td class="mono" style="font-size:9.5px;color:var(--ink-mute)">${esc(envv)}</td>
+          <td class="mono" style="font-size:10px;color:var(--ink-mute)">${esc(envv)}</td>
           <td${g.rebuilds ? ' style="color:var(--red-ink)"' : ''}>${esc(why)}</td>
         </tr>`).join('')}</tbody>
       </table>
@@ -3265,7 +3370,7 @@ async function drawSettingsPane(pane) {
 
   const editable = pane === 'users' || pane === 'departments';
   paint(head + body + `
-    <p class="mono" style="font-size:9.5px;color:var(--ink-mute);margin-top:14px;max-width:1240px">
+    <p class="mono" style="font-size:10px;color:var(--ink-mute);margin-top:14px;max-width:1240px">
       ${editable
     ? 'EVERY CHANGE ON THIS SCREEN IS WRITTEN TO ADMIN ACTIONS IN THE AUDIT LOG, WITH ITS BEFORE AND AFTER '
       + 'VALUES, IN THE SAME TRANSACTION AS THE CHANGE — NO EXEMPTIONS, NOT EVEN FOR SUPER ADMIN. '

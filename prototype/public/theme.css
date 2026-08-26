@@ -65,6 +65,13 @@
   --rail-ink: #c7cede;
   --rail-mute: #8f9ab2;
   --rail-grp: #6f7c97;
+  /* The rail is dark in BOTH themes, so an accent on it always needs the
+     light-on-dark value. --brass is #a9822f in the light theme, tuned for the
+     paper background, and it measures 4.00:1 against the rail — under the
+     4.5:1 small text needs. This is the dark-theme brass, pinned, and it is
+     5.99:1 in light and 8.10:1 in dark. Defined once: the dark blocks below
+     inherit it unchanged, which is the point. */
+  --rail-accent: #cfa14f;
   --rail-hover: rgba(255, 255, 255, .06);
   --rail-active: rgba(169, 130, 47, .18);
   --rail-line: rgba(255, 255, 255, .12);
@@ -83,7 +90,31 @@
   /* The mono stack, named once. Both front ends had it inline in dozens of
      places; the React screens need it inside style objects, where a repeated
      literal is exactly what drifts. */
-  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* ---- type ------------------------------------------------------------
+     Matched to the PPCBank AI Copilot build (ppcbank-ai-copilot.vercel.app)
+     so the two PPCBank surfaces read as one product: Inter for interface
+     text, Lora for display, and the SYSTEM monospace stack rather than a
+     webfont. Noto Sans KR and Noto Sans Khmer sit inside the sans and serif
+     stacks, so Korean and Khmer fall through to a face that has the glyphs
+     instead of to a browser default.
+
+     Every rule reads these. They used to be spelled out at 170 call sites,
+     which is 170 places to miss when the type changes. */
+  --font-sans: "Inter", "Noto Sans KR", "Noto Sans Khmer", ui-sans-serif, system-ui,
+    "Segoe UI", Roboto, "Malgun Gothic", "Khmer UI", sans-serif;
+  --font-serif: "Lora", "Noto Sans KR", "Noto Sans Khmer", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  /* TYPE SCALE — the same rungs the Copilot build uses. Stay on them:
+
+       9  10  10.5  11  11.5  12  12.5  13  13.5  14
+       14.5  15  15.5  16  17  17.5  20  22  28  32
+
+     9px is the floor. A step of half a pixel is not a step — it is two
+     sizes that look identical and have to be maintained separately. */
+
+  /* Kept as an alias: --mono is already used in the React client. */
+  --mono: var(--font-mono);
 
   /* --- modern primitives --- */
   --r-xs: 3px;
@@ -318,12 +349,164 @@
 .cmdklist { max-height: 52vh; overflow-y: auto; padding: 6px; }
 .cmdkitem { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: var(--r-sm); cursor: pointer; font-size: 13.5px; color: var(--ink); }
 .cmdkitem:hover, .cmdkitem.sel { background: var(--surface-3); }
-.cmdkitem .kind { font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; letter-spacing: .1em; color: var(--brass-dark); background: var(--brass-soft); border: 1px solid var(--brass-line); padding: 2px 6px; border-radius: var(--r-xs); flex: none; }
-.cmdkitem .sub { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: var(--ink-mute); }
-.cmdkfoot { border-top: 1px solid var(--line-soft); padding: 8px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: .08em; color: var(--ink-mute); }
+.cmdkitem .kind { font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em; color: var(--brass-dark); background: var(--brass-soft); border: 1px solid var(--brass-line); padding: 2px 6px; border-radius: var(--r-xs); flex: none; }
+.cmdkitem .sub { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); }
+.cmdkfoot { border-top: 1px solid var(--line-soft); padding: 8px 14px; font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; color: var(--ink-mute); }
 .cmdkempty { padding: 22px 16px; text-align: center; color: var(--ink-mute); font-size: 13px; }
 
 /* Respect the OS motion preference. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ==========================================================================
+   ACCOUNT MENU — SHARED by the chat rail and the admin sidebar.
+
+   It lived in chat.css, which meant the admin workspace could not use it: its
+   footer stayed a plain label while the chat footer was a real control. Both
+   pages already load theme.css, so it lives here and there is one copy rather
+   than two that drift.
+
+   Everything below is unchanged apart from this note.
+   ========================================================================== */
+/* The menu opens UPWARD (bottom: 100%) because the trigger sits at the bottom
+   of the rail; dropping down from there would open off the screen. The profile
+   facts are a second VIEW inside the same popup rather than a modal — a handful
+   of read-only facts about the person already signed in does not deserve a
+   full-screen overlay, and one would cover what they were reading. */
+.acct{position:relative;}
+.acctbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  background:none;border:none;color:inherit;font:inherit;cursor:pointer;
+  padding:6px 6px;border-radius:var(--r-md);
+  transition:background var(--dur) var(--ease);}
+.acctbtn:hover,.acctbtn[aria-expanded="true"]{background:var(--rail-hover);}
+/* The avatar, name and role line were styled as `.me .av` etc, and this button
+   replaced the .me element — so they lost every one of those rules and the
+   footer rendered as three lines of plain text. Styled here directly rather than
+   by putting .me back on the button: this is a control now, not a label, and it
+   wants its own hover, truncation and caret. */
+.acctbtn .av{width:30px;height:30px;border-radius:50%;background:var(--brass);
+  color:var(--on-dark);display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;flex:none;letter-spacing:.02em;}
+/* min-width:0 is what lets the two lines below actually truncate: a flex child
+   refuses to shrink past its content without it, so a long name would push the
+   caret off the rail instead of ellipsing. */
+.acctbtn .acctwho{min-width:0;flex:1;overflow:hidden;}
+.acctbtn .nm{display:block;color:var(--on-dark);font-size:12.5px;font-weight:500;
+  line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.acctbtn .rl{display:block;font-family:var(--font-mono);font-size:9px;
+  letter-spacing:.04em;color:var(--rail-mute);line-height:1.3;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.acctbtn .cv{flex:none;color:var(--rail-mute);font-size:9px;line-height:1;
+  transition:color var(--dur) var(--ease);}
+.acctbtn:hover .cv,.acctbtn[aria-expanded="true"] .cv{color:var(--on-dark);}
+
+.acctmenu{position:absolute;bottom:100%;left:0;right:0;margin-bottom:6px;z-index:20;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);
+  box-shadow:var(--sh-3);padding:5px;
+  max-height:60vh;overflow-y:auto;}
+.acctmenu .who{padding:8px 9px 9px;border-bottom:1px solid var(--line-soft);margin-bottom:5px;}
+.acctmenu .who .n{font-size:12.5px;font-weight:600;color:var(--ink);}
+.acctmenu .who .u{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);}
+.acctitem{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  background:none;border:none;font:inherit;font-size:12.5px;color:var(--ink);
+  padding:8px 9px;border-radius:var(--r-sm);cursor:pointer;
+  transition:background var(--dur) var(--ease);}
+.acctitem:hover{background:var(--paper);}
+.acctitem .ic{width:15px;flex:none;text-align:center;color:var(--ink-mute);}
+.acctitem.danger{color:var(--red);}
+.acctitem.danger:hover{background:var(--red-soft);}
+.acctsep{height:1px;background:var(--line-soft);margin:5px 0;}
+
+/* The profile view: label above value, because a permission list and a branch
+   name are wildly different lengths and a two-column grid would leave one of
+   them ragged at every width. */
+.acctfacts{padding:2px 9px 6px;}
+.acctfacts dt{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;
+  color:var(--ink-mute);margin-top:9px;}
+.acctfacts dd{font-size:12px;color:var(--ink);line-height:1.5;margin:2px 0 0;}
+.acctfacts .mg{font-family:var(--font-mono);font-size:9px;color:var(--brass-dark);}
+
+/* The profile view. The menu it opens from is dark-on-rail; this is a light
+   panel, so the avatar and name need their own colours rather than the rail's. */
+.acctback{background:none;border:none;font:inherit;font-size:11px;color:var(--ink-mute);
+  cursor:pointer;padding:6px 9px;border-radius:var(--r-sm);
+  transition:color var(--dur) var(--ease),background var(--dur) var(--ease);}
+.acctback:hover{color:var(--ink);background:var(--paper);}
+.accthead{display:flex;align-items:center;gap:10px;padding:4px 9px 10px;
+  border-bottom:1px solid var(--line-soft);}
+.accthead .av{width:34px;height:34px;border-radius:50%;background:var(--brass);
+  color:var(--on-dark);display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:600;flex:none;}
+.accthead .acctwho{min-width:0;display:flex;flex-direction:column;}
+.accthead .n{font-size:13px;font-weight:600;color:var(--ink);line-height:1.25;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.accthead .u{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);}
+
+/* Roles as their own row, because a person can hold more than one and a comma
+   list makes two roles look like one long title. */
+.acctroles{display:flex;flex-wrap:wrap;gap:4px;padding:9px 9px 2px;}
+
+.acctrole{font-family:var(--font-mono);font-size:9px;letter-spacing:.07em;
+  text-transform:uppercase;padding:2px 7px;border-radius:var(--r-sm);white-space:nowrap;
+  background:var(--brass-soft);color:var(--brass-dark);border:1px solid var(--brass-line);}
+
+/* ==========================================================================
+   DIALOG + BUTTON — SHARED by the admin workspace and the chat client.
+
+   These lived in styles.css, which only the admin pages load. That is why the
+   chat client could not open the same "Change your password" dialog the admin
+   already had and had to grow an in-menu form instead. A dialog and a button
+   are design-system pieces, not admin features.
+
+   Moved verbatim, in their original order so the refinements still refine.
+   ========================================================================== */
+.btn{border:none;border-radius:6px;padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font-sans);}
+.btn.gold{background:var(--brass);color:var(--on-dark);}
+.btn.gold:hover{background:var(--brass-dark);}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink-soft);font-weight:500;}
+.btn { border-radius: var(--r-sm); transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.btn:hover { box-shadow: var(--sh-1); }
+.btn:active { transform: translateY(.5px); }
+.ed { position: fixed; inset: 0; z-index: 160; display: none;
+  background: rgba(10, 14, 20, .5); backdrop-filter: blur(2px);
+  align-items: center; justify-content: center; padding: 28px; }
+.ed.open { display: flex; }
+.edbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--sh-4); width: min(620px, 100%); max-height: 88vh;
+  display: flex; flex-direction: column; overflow: hidden; animation: fvin 170ms var(--ease); }
+.edhead { display: flex; align-items: center; gap: 10px; padding: 13px 18px;
+  border-bottom: 1px solid var(--line-soft); }
+.edhead .t { font-family: var(--font-serif); font-size: 16px; font-weight: 600; flex: 1; }
+.edhead .x { background: none; border: 1px solid var(--line); border-radius: var(--r-sm);
+  width: 26px; height: 26px; font-size: 12px; cursor: pointer; color: var(--ink-soft);
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.edhead .x:hover { border-color: var(--red); color: var(--red); }
+.ednote { padding: 10px 18px; font-size: 12px; line-height: 1.6; color: var(--ink-soft);
+  background: var(--paper); border-bottom: 1px solid var(--line-soft); }
+.ednote.danger { background: var(--red-soft); color: var(--red-ink); border-bottom-color: var(--red-line); }
+.edbody { padding: 16px 18px; overflow-y: auto; flex: 1; }
+.ederr { background: var(--red-soft); border: 1px solid var(--red-line); color: var(--red-ink);
+  border-radius: var(--r-md); padding: 10px 13px; font-size: 12.5px; line-height: 1.55; margin-bottom: 14px; }
+.edrow { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; margin-bottom: 14px; }
+.edrow > label { font-size: 12.5px; font-weight: 600; padding-top: 7px; }
+.edin input[type=text], .edin input[type=email], .edin input[type=password], .edin select {
+  width: 100%; padding: 7px 10px; font-size: 13px; font-family: inherit;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-sm); }
+.edin input:focus-visible, .edin select:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--teal); }
+.edhint { font-size: 11px; color: var(--ink-mute); margin-top: 5px; line-height: 1.5; }
+.edtog { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
+.edchecks { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+.edchecks.wide { grid-template-columns: 1fr; }
+.edcheck { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer;
+  padding: 3px 5px; border-radius: var(--r-sm); }
+.edcheck:hover { background: var(--paper); }
+.edcheck.off { opacity: .5; cursor: not-allowed; }
+.edcheck.dept { display: grid; grid-template-columns: 18px 1fr auto; gap: 7px; }
+.edcheck .mgr { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute);
+  display: inline-flex; align-items: center; gap: 4px; }
+.edfoot { display: flex; justify-content: flex-end; gap: 9px; padding: 12px 18px;
+  border-top: 1px solid var(--line-soft); background: var(--paper); }
+.btn.danger { background: var(--red); border-color: var(--red); color: var(--on-dark); }
+.btn.danger:hover { filter: brightness(1.08); }

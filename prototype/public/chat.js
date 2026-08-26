@@ -161,6 +161,69 @@ const langBarHtml = () => (CAT.reviewed ? '' :
  * Release notes, Download apps and Report a bug; none of those exist here, and a
  * menu item that goes nowhere is worse than a shorter menu.
  */
+/* The password dialog. Same markup and the same classes the admin workspace
+ * uses; theme.css carries them now, so this is the same form rather than a
+ * second one that drifts. Only the fields this screen needs — porting the
+ * admin's whole field-renderer for three password inputs would be machinery
+ * without a purpose. */
+function pwDialog() {
+  let el = document.querySelector('#ed');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ed';
+    el.className = 'ed';
+    document.body.appendChild(el);
+  }
+  const row = (id, label, hint) => `<div class="edrow">
+    <label for="${id}">${esc(label)}</label>
+    <div class="edin"><input type="password" id="${id}" autocomplete="${id === 'pwCur' ? 'current-password' : 'new-password'}">
+      ${hint ? `<div class="edhint">${esc(hint)}</div>` : ''}</div></div>`;
+  el.innerHTML = `<div class="edbox" role="dialog" aria-modal="true" aria-labelledby="edt">
+    <div class="edhead"><span class="t" id="edt">${esc(tr('menu.password'))}</span>
+      <button class="x" id="edX" title="Cancel (Esc)">✕</button></div>
+    <div class="ednote">${esc(tr('pw.why'))}</div>
+    <div class="edbody">
+      <div class="ederr" id="edErr" hidden></div>
+      ${row('pwCur', tr('pw.current'))}
+      ${row('pwNew', tr('pw.new'), tr('pw.hint'))}
+      ${row('pwRep', tr('pw.repeat'))}
+    </div>
+    <div class="edfoot">
+      <button class="btn ghost" id="edCancel">Cancel</button>
+      <button class="btn gold" id="edSave">${esc(tr('menu.password'))}</button>
+    </div></div>`;
+  el.classList.add('open');
+  const close = () => { el.classList.remove('open'); el.innerHTML = ''; };
+  el.onclick = (e) => { if (e.target === el) close(); };
+  $('#edX').onclick = close;
+  $('#edCancel').onclick = close;
+  document.getElementById('pwCur')?.focus();
+
+  const save = async () => {
+    const err = $('#edErr');
+    const btn = $('#edSave');
+    err.hidden = true;
+    /* Checked here because the server never sees the confirmation — it cannot
+       tell a typo from a deliberate value. */
+    if ($('#pwNew').value !== $('#pwRep').value) {
+      err.hidden = false; err.textContent = tr('pw.mismatch'); return;
+    }
+    btn.disabled = true;
+    try {
+      await api('/me/password', { method: 'POST', body: {
+        currentPassword: $('#pwCur').value, newPassword: $('#pwNew').value } });
+      close();
+    } catch (e) {
+      err.hidden = false; err.textContent = e.message;
+    } finally { btn.disabled = false; }
+  };
+  $('#edSave').onclick = save;
+  el.onkeydown = (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
+  };
+}
+
 function acctMenuHtml() {
   const u = S.me;
   if (S.acct === 'profile') {
@@ -185,6 +248,7 @@ function acctMenuHtml() {
   return `<div class="acctmenu" role="menu">
     <div class="who"><div class="n">${esc(u.full_name)}</div><div class="u">${esc(u.username)}</div></div>
     <button class="acctitem" role="menuitem" data-acct="profile"><span class="ic">👤</span>${esc(tr('menu.profile'))}</button>
+    <button class="acctitem" role="menuitem" id="toPw"><span class="ic">🔑</span>${esc(tr('menu.password'))}</button>
     ${S.canAdmin ? `<button class="acctitem" role="menuitem" id="toAdmin"><span class="ic">⚙</span>${esc(tr('nav.admin'))}</button>` : ''}
     <div class="acctsep"></div>
     <button class="acctitem danger" role="menuitem" id="out"><span class="ic">⏏</span>${esc(tr('nav.signOut'))}</button>
@@ -277,8 +341,8 @@ function shell() {
       b.onclick = () => { S.acct = b.dataset.acct; drawAcct(); };
     });
     if ($('#toAdmin')) $('#toAdmin').onclick = () => { window.location.href = '/'; };
-    if ($('#out')) {
-      $('#out').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; login(); };
+    if ($('#toPw')) {
+      $('#toPw').onclick = () => { S.acct = null; drawAcct(); pwDialog(); };
     }
   };
   wireAcct();
