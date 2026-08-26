@@ -130,7 +130,13 @@ function roleSurface(roleKey) {
    * landing differs: no administration key means the workspace would be an
    * empty shell, so sign-in goes straight to the chat instead. */
   return {
-    landsIn: canAdmin ? 'Admin workspace' : 'Policy Assistant (chat)',
+    /* Both named for an administrator, because one sign-in reaches both: the
+       workspace is where they land and the rail links straight to the chat.
+       Staff get the chat alone — the workspace would be an empty shell, so
+       sign-in never takes them there. */
+    landsIn: canAdmin
+      ? 'Admin workspace + Policy Assistant (chat)'
+      : 'Policy Assistant (chat)',
     workspace: canAdmin ? menuFor({ perms }).map((m) => m.label) : [],
     chat: [
       'Ask',

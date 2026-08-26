@@ -2422,6 +2422,8 @@ section('HTTP layer — the API is the security boundary, not the menu');
       ok(`${u.username}: but is promised the thing it can do`,
         u.primaryRoleChatMenus.includes('Ask'), u.primaryRoleChatMenus.join(','));
     } else if (u.roleKeys.length === 1) {
+      eq(`${u.username}: the landing names both surfaces, because one sign-in reaches both`,
+        u.primaryRoleLandsIn, 'Admin workspace + Policy Assistant (chat)');
       eq(`${u.username}: the workspace screens promised are the screens they get`,
         u.primaryRoleMenus.join(' · '), real.join(' · '));
       ok(`${u.username}: and the chat is offered too, because every role has it`,
