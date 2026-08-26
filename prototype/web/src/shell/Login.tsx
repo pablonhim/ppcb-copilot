@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Api } from '../api';
-import type { DemoUser, SigninCatalogue } from '../types';
+import type { DemoUser, RoleMenuItem, SigninCatalogue } from '../types';
 
 interface Props {
   variant: 'admin' | 'chat';
@@ -15,14 +15,17 @@ interface Props {
 
 function MenuRow({ where, menus, t }: {
   where: string;
-  menus?: { key: string; label: string }[] | undefined;
+  menus?: RoleMenuItem[] | undefined;
   t: (key: string, fallback?: string) => string;
 }) {
   if (!menus?.length) return null;
   return (
     <span className="rolemenus">
       <span className="rmw">{where}</span>
-      {menus.map((m) => <span className="rm" key={m.key}>{t(m.key, m.label)}</span>)}
+      {menus.map((m) => (
+        <span className={`rm${m.signature ? ' sig' : ''}`} key={m.key}>
+          {t(m.key, m.label)}</span>
+      ))}
     </span>
   );
 }

@@ -48,14 +48,25 @@ function principalFor(req) {
 // ---------------------------------------------------------------- menu (§8.1)
 /** Hidden, not disabled: items the role cannot use are simply absent. */
 function menuFor(p) {
-  const has = (k) => can(p, k);
+  /* Each screen also reports the permission keys it was BUILT from, collected as
+   * they are consulted rather than listed by hand beside it — a hand-written list
+   * is a second copy of the gates, and a second copy drifts. roleSurface() reads
+   * them to work out which screen a role is actually FOR; the rail ignores them.
+   *
+   * opens() starts a screen and RESETS the collection, so a top-level key that
+   * came back false cannot leak into the next screen's list. has() appends.
+   */
+  let gates = [];
+  const has = (k) => { gates.push(k); return can(p, k); };
+  const opens = (...keys) => { gates = [...keys]; return keys.some((k) => can(p, k)); };
   const m = [];
+  const screen = (entry) => { m.push({ ...entry, keys: [...new Set(gates)] }); gates = []; };
   /* Dashboard first, above the workspace screens: it is the overview the rest
      drill down from, and the command palette lists the menu in THIS order, so
      the sidebar and the palette have to agree on what leads. Roles without a
      dashboard key simply start at Ask. */
-  if (has('DASH.VIEW') || has('DASH.INDEXQUEUE.OWN')) {
-    m.push({ key: 'admin', icon: '📊', label: 'Dashboard', reduced: !has('DASH.VIEW'), children: [
+  if (opens('DASH.VIEW', 'DASH.INDEXQUEUE.OWN')) {
+    screen({ key: 'admin', icon: '📊', label: 'Dashboard', reduced: !has('DASH.VIEW'), children: [
       { label: 'KPI cards', visible: has('DASH.VIEW') },
       { label: 'Indexing queue & status' },
       { label: 'Token usage & cost per department', visible: has('DASH.VIEW') },
@@ -75,8 +86,8 @@ function menuFor(p) {
    * a bookmark keeps functioning and nothing about the permission model changes
    * (ASK.QUERY is still what /ask checks).
    */
-  if (has('DOC.VIEW')) {
-    m.push({ key: 'library', icon: '📚', label: 'Document Library', children: [
+  if (opens('DOC.VIEW')) {
+    screen({ key: 'library', icon: '📚', label: 'Document Library', children: [
       { label: 'Browse / filter documents' },
       { label: 'Document detail (clauses, index status)' },
       { label: 'Version history (supersede chain)' },
@@ -87,29 +98,31 @@ function menuFor(p) {
       { label: 'Trigger re-index / OCR review', visible: has('DOC.REINDEX') },
     ].filter((c) => c.visible !== false) });
   }
-  if (has('APPROVAL.QUEUE.VIEW')) {
-    m.push({ key: 'approvals', icon: '✔', label: 'Approvals', children: [
+  if (opens('APPROVAL.QUEUE.VIEW')) {
+    screen({ key: 'approvals', icon: '✔', label: 'Approvals', children: [
       { label: has('APPROVAL.DECIDE') ? 'Pending queue (own department)' : 'My submissions (status only)' },
       { label: 'Review screen — clause-level diff', visible: has('APPROVAL.DECIDE') },
       { label: 'Approval history', visible: has('APPROVAL.HISTORY.VIEW') },
     ].filter((c) => c.visible !== false) });
   }
-  if (has('AUDIT.VIEW')) {
-    m.push({ key: 'audit', icon: '🛡', label: 'Audit Logs', children: [
+  if (opens('AUDIT.VIEW')) {
+    screen({ key: 'audit', icon: '🛡', label: 'Audit Logs', children: [
       { label: 'Q&A logs' }, { label: 'Document lifecycle log' },
       { label: 'Access change log' }, { label: 'Admin action log' },
       { label: 'Export (CSV, watermarked)', visible: has('AUDIT.EXPORT') },
     ].filter((c) => c.visible !== false) });
   }
-  if (has('ADMIN.USERS')) {
-    m.push({ key: 'settings', icon: '⚙', label: 'Settings', children: [
+  if (opens('ADMIN.USERS')) {
+    screen({ key: 'settings', icon: '⚙', label: 'Settings', children: [
       { label: 'Users & role assignment' }, { label: 'Roles & permission keys' },
       { label: 'Departments' }, { label: 'Document types & code scheme' },
       { label: 'LLM / embedding configuration' }, { label: 'Cache & retention policies' },
       { label: 'Evaluation set management' },
     ] });
   }
-  m.push({ key: 'profile', icon: '👤', label: 'My Profile', children: [
+  /* No gate at all: everyone has a profile, which is why it can never be the
+     screen that tells you what a role is for. gates is already empty here. */
+  screen({ key: 'profile', icon: '👤', label: 'My Profile', children: [
     { label: 'My departments & roles (read-only)' }, { label: 'Language preference' },
   ] });
   return m;
@@ -128,10 +141,59 @@ function menuFor(p) {
  * answer, not from the library screen — which is a different thing and worth
  * saying differently.
  */
+/**
+ * The screen a role is FOR.
+ *
+ * Read flat, five panels of four-to-six chips say the roles are much the same.
+ * They are not: one chip on each panel is the reason the role exists. The
+ * Approval Manager holds no upload key at all — Approvals IS the role. The
+ * Auditor changes nothing anywhere, so Audit Logs is theirs. Bolding that one
+ * chip is the difference between a list and an explanation.
+ *
+ * DERIVED, not listed. A "strong point per role" table would be a second copy
+ * of the permission model, and a second copy drifts — grant Settings to a new
+ * role and the table still says Super Admin alone. So the signature is the
+ * screen gated by the RAREST key this role holds, counted across the roles that
+ * actually exist: literally "the screen fewest others can do this on".
+ *
+ * A screen with no gate (My Profile) can never win, and a screen whose every key
+ * everybody holds is not a distinction — which is why Staff, who hold nothing
+ * rare, fall through to the surface they land on instead.
+ */
+const ALL_ROLE_KEYS = Object.keys(ROLE_PERMS);
+const holdersOf = (key) => ALL_ROLE_KEYS
+  .filter((r) => permsForRole(r).includes(key)).length;
+
+function markSignature(menu, perms) {
+  const scored = menu.map((m) => {
+    const held = (m.keys || []).filter((k) => perms.includes(k));
+    return {
+      key: m.key,
+      /* Infinity, not 0: an ungated screen must lose the comparison, never win it. */
+      rarity: held.length ? Math.min(...held.map(holdersOf)) : Infinity,
+      /* The Dashboard REPORTS on the other screens — indexing queue, cost,
+         evaluation runs, cache — so its rare keys are rare because the screens
+         they report on are. It ties with Settings for Super Admin and with Audit
+         Logs for the Auditor, and in both cases the other screen is the answer.
+         So it loses ties. It does not lose outright: a role whose ONLY rare key
+         is a dashboard key really is a dashboard role, and would still win. */
+      overview: m.key === "admin",
+    };
+  });
+  /* One winner, not a set. Two bold chips on a panel is two answers to a
+     question that has one. */
+  const best = [...scored].sort((a, b) => a.rarity - b.rarity
+    || Number(a.overview) - Number(b.overview))[0];
+  /* Rarity equal to the number of roles means every role holds it, which
+     distinguishes nobody — Staff land here, and fall through to the chat. */
+  const tells = best && Number.isFinite(best.rarity) && best.rarity < ALL_ROLE_KEYS.length;
+  return menu.map((m) => ({ ...m, signature: tells && m.key === best.key }));
+}
 function roleSurface(roleKey) {
   const perms = permsForRole(roleKey);
   const has = (k) => perms.includes(k);
   const canAdmin = ADMIN_KEYS.some(has);
+  const workspace = canAdmin ? markSignature(menuFor({ perms }), perms) : [];
   /* Every role can ask questions, and the workspace rail links to the chat
    * unconditionally — so an administrator gets BOTH surfaces, not one. Only the
    * landing differs: no administration key means the workspace would be an
@@ -149,11 +211,16 @@ function roleSurface(roleKey) {
       ? 'Admin workspace + Policy Assistant (chat)'
       : 'Policy Assistant (chat)',
     landsInKey: canAdmin ? 'where.both' : 'where.chat',
-    workspace: canAdmin
-      ? menuFor({ perms }).map((m) => ({ key: `screen.${m.key}`, label: m.label }))
-      : [],
+    workspace: workspace.map((m) => ({
+      key: `screen.${m.key}`, label: m.label, signature: m.signature,
+    })),
     chat: [
-      { key: 'chat.ask', label: 'Ask' },
+      /* Staff hold no key any other role lacks, so nothing in their workspace
+         could be bolded — they have no workspace. Asking IS the role, which is
+         what their summary says in words, so the signature falls through to
+         here. For every other role the point is upstairs, and bolding a chat
+         chip as well would say they have two. */
+      { key: 'chat.ask', label: 'Ask', signature: !workspace.some((m) => m.signature) },
       ...(has('ASK.HISTORY.OWN') ? [{ key: 'chat.history', label: 'My conversations' }] : []),
       ...(has('DOC.VIEW') ? [{ key: 'chat.sources', label: 'Cited sources' }] : []),
       ...(has('DOC.DOWNLOAD') ? [{ key: 'chat.files', label: 'Original files' }] : []),

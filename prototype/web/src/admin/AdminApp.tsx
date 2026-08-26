@@ -247,7 +247,7 @@ export function AdminApp() {
               title="The staff-facing chat client — ask and read sources, no administration."
               onClick={() => { window.location.href = '/chat'; }}>
               <span className="ic">💬</span>
-              <span className="lb">Policy Assistant (chat)</span>
+              <span className="lb">Policy Assistant (chat) →</span>
             </a>
             <AccountMenu
               user={s.user}

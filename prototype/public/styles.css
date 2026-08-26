@@ -995,6 +995,26 @@ tr.grouprow > td {
 .rolemenus .rm{font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;
   padding:2px 7px;border-radius:var(--r-pill,3px);white-space:nowrap;
   background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
+/* THE screen this role is for — one chip per panel, derived server-side from
+   the rarest permission the role holds (see markSignature in src/api.js).
+
+   Filled in the role colour rather than tinted by it, so the eye finds one chip
+   per panel before it reads any of them: five panels of six chips read as five
+   similar lists, and the whole point of the screen is that they are not.
+
+   Bold AND filled AND ringed — three signals, because bold alone at 9px mono is
+   almost invisible, and colour alone is not a signal at all for the ~8% of men
+   who cannot separate these hues.
+
+   NOT background:var(--role) with white on it. That is the pair I had just
+   measured at 3.55:1 for the gold in light mode and 2.4-2.9:1 for every role in
+   dark, where --role is a pale tint. --ink-surface / --on-ink is the token pair
+   for a dark fill in both themes; the role identity rides on the ring and the
+   panel around it, which is where it was already coming from. */
+.rolemenus .rm.sig{background:var(--ink-surface);color:var(--on-ink);
+  border-color:var(--ink-surface);font-weight:700;letter-spacing:.06em;
+  box-shadow:0 0 0 2px var(--role);}
+
 .rolewhat .also{font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;
   color:var(--role);}
 

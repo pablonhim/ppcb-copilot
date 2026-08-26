@@ -2572,6 +2572,45 @@ section('HTTP layer — the API is the security boundary, not the menu');
       ok(`${m.key} is translated`, !!slKo.strings[m.key], `${m.key} (${m.label})`);
     }
   }
+  /* ---- one chip per panel says what the role is FOR -------------------
+   * Five panels of four-to-six chips read as five similar lists. Exactly one
+   * chip on each is bolded, derived from the rarest permission the role holds,
+   * so the panel explains the role instead of listing it.
+   *
+   * These expectations are the POINT of the feature, so they are spelled out
+   * rather than recomputed from the same rule the server used — a test that
+   * re-derives the answer only proves the code ran.
+   */
+  const SIGNATURE = {
+    SUPER_ADMIN: "screen.settings",
+    AUDITOR: "screen.audit",
+    APPROVAL_MANAGER: "screen.approvals",
+    DOC_MANAGER: "screen.library",
+    STAFF: "chat.ask",
+  };
+  const seenRole = new Set();
+  for (const u of slUsers) {
+    if (!u.primaryRole || seenRole.has(u.primaryRole)) continue;
+    seenRole.add(u.primaryRole);
+    const chips = [...u.primaryRoleMenus, ...u.primaryRoleChatMenus];
+    const marked = chips.filter((m) => m.signature).map((m) => m.key);
+    eq(`${u.primaryRole} has exactly one signature chip`, marked.length, 1,
+      marked.join(","));
+    if (SIGNATURE[u.primaryRole]) {
+      eq(`and for ${u.primaryRole} it is the screen the role exists for`,
+        marked[0], SIGNATURE[u.primaryRole]);
+    }
+  }
+  /* My Profile is on every panel and gated by nothing, so it can never be the
+     answer — the assertion that would catch an ungated screen scoring 0. */
+  ok("no panel points at My Profile",
+    slUsers.every((u) => ![...u.primaryRoleMenus, ...u.primaryRoleChatMenus]
+      .some((m) => m.signature && /profile/.test(m.key))));
+  /* And the Dashboard loses ties rather than winning them: it reports on the
+     other screens, so its rare keys are rare because theirs are. */
+  ok("no panel points at the Dashboard",
+    slUsers.every((u) => !u.primaryRoleMenus.some((m) => m.signature && m.key === "screen.admin")));
+
   /* ---- the persona card IS the sign-in --------------------------------
    * The username/password form is hidden behind a link now, so a card that
    * cannot sign you in is a screen with no way in at all.

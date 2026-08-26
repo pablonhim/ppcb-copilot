@@ -88,9 +88,9 @@ export interface DemoUser {
   /** Catalogue key for the landing, so the sign-in can translate it. */
   primaryRoleLandsInKey: string;
   /** The admin workspace menu — empty for a role that never reaches it. */
-  primaryRoleMenus: { key: string; label: string }[];
+  primaryRoleMenus: RoleMenuItem[];
   /** The chat surface, which every role gets. */
-  primaryRoleChatMenus: { key: string; label: string }[];
+  primaryRoleChatMenus: RoleMenuItem[];
   departments: string | null;
 }
 
@@ -250,6 +250,14 @@ export interface Catalogue {
 
 /** Scope chips carry `n`, the document count behind the chip. */
 export interface ScopeChip { id: number; code: string; name: string; n: number }
+/** One chip on the sign-in panel. `signature` marks THE screen the role is for
+ *  — derived server-side from the rarest permission it holds (markSignature). */
+export interface RoleMenuItem {
+  key: string;
+  label: string;
+  signature?: boolean;
+}
+
 /** GET /i18n/signin — the sign-in screen in Korean or English. */
 export interface SigninCatalogue {
   lang: string;

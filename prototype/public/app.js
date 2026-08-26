@@ -515,7 +515,8 @@ const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}"
    one menu with two halves. */
 const menuListHtml = (where, menus) => (Array.isArray(menus) && menus.length
   ? `<span class="rolemenus"><span class="rmw">${esc(where)}</span>${
-    menus.map((m) => `<span class="rm">${esc(SL.t(m.key, m.label))}</span>`).join('')}</span>`
+    menus.map((m) => `<span class="rm${m.signature ? ' sig' : ''}">${
+      esc(SL.t(m.key, m.label))}</span>`).join('')}</span>`
   : '');
 
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
@@ -781,7 +782,7 @@ function renderShell() {
       <div class="userbox">
         <a class="chatlink" id="toChat"
           title="The staff-facing chat client — ask and read sources, no administration.">
-          <span class="ic">💬</span><span class="lb">Policy Assistant (chat)</span></a>
+          <span class="ic">💬</span><span class="lb">Policy Assistant (chat) →</span></a>
         <div class="acct" id="acctBox">
           <button class="acctbtn" id="acctBtn" aria-haspopup="menu" aria-expanded="false"
             title="Your account — profile, password, sign out">
