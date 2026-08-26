@@ -82,10 +82,12 @@ export interface DemoUser {
   primaryRoleSummary: string;
   /** Where this role lands: the admin workspace, or the chat client. */
   primaryRoleLandsIn: string;
+  /** Catalogue key for the landing, so the sign-in can translate it. */
+  primaryRoleLandsInKey: string;
   /** The admin workspace menu — empty for a role that never reaches it. */
-  primaryRoleMenus: string[];
+  primaryRoleMenus: { key: string; label: string }[];
   /** The chat surface, which every role gets. */
-  primaryRoleChatMenus: string[];
+  primaryRoleChatMenus: { key: string; label: string }[];
   departments: string | null;
 }
 
@@ -245,6 +247,15 @@ export interface Catalogue {
 
 /** Scope chips carry `n`, the document count behind the chip. */
 export interface ScopeChip { id: number; code: string; name: string; n: number }
+/** GET /i18n/signin — the sign-in screen in Korean or English. */
+export interface SigninCatalogue {
+  lang: string;
+  default: string;
+  reviewed: boolean;
+  langs: { code: string; label: string; name: string }[];
+  strings: Record<string, string>;
+}
+
 export interface ScopeChips { departments: ScopeChip[]; docTypes: ScopeChip[] }
 
 /* --------------------------------------------------------------- documents */

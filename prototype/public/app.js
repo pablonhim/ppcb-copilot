@@ -430,13 +430,47 @@ function guardApiLinks(onDead) {
  * most-privileged-first and marks each one's primary role, so this only has to
  * notice where the role changes — a ranking here would be a second copy of the
  * server's, free to drift from it and from the React client's. */
+/* ---------------------------------------------------- sign-in language
+ * Korean and English, Korean by default — PPCBank is Korean-owned, so the
+ * sign-in leads in Korean. Separate from the chat client's three-language
+ * catalogue: see src/i18n-signin.js for why.
+ *
+ * SL.t(key, fallback) falls back to the ENGLISH the server already sent, so a
+ * role or screen added later renders in English rather than as a raw key. */
+const SIGNIN_LANG_KEY = 'ps-signin-lang';
+const SL = { lang: 'ko', strings: {}, langs: [] };
+
+const readSigninLang = () => {
+  try { return localStorage.getItem(SIGNIN_LANG_KEY) || 'ko'; } catch { return 'ko'; }
+};
+const writeSigninLang = (code) => {
+  try { localStorage.setItem(SIGNIN_LANG_KEY, code); } catch { /* private window */ }
+};
+async function loadSigninLang(code) {
+  try {
+    const c = await api(`/i18n/signin?lang=${encodeURIComponent(code)}`);
+    SL.lang = c.lang; SL.strings = c.strings; SL.langs = c.langs;
+  } catch {
+    /* The screen still has to render: every lookup falls through to the
+       English the server sent with the personas. */
+    SL.lang = 'en'; SL.strings = {}; SL.langs = [];
+  }
+}
+SL.t = (key, fallback) => SL.strings[key] || fallback || '';
+
+const langBarSigninHtml = () => (SL.langs.length
+  ? `<div class="signinlang">${SL.langs.map((l) => `<button class="slbtn${
+    l.code === SL.lang ? ' on' : ''}" data-sl="${esc(l.code)}" title="${esc(l.name)}">${
+    esc(l.label)}</button>`).join('')}</div>`
+  : '');
+
 function groupByRole(users) {
   const groups = [];
   for (const u of users) {
     const last = groups[groups.length - 1];
     const key = u.primaryRole || null;
     if (last && last.key === key) last.users.push(u);
-    else groups.push({ key, label: u.primaryRoleLabel || 'No role', users: [u] });
+    else groups.push({ key, label: SL.t(`role.${key}`, u.primaryRoleLabel || 'No role'), users: [u] });
   }
   return groups;
 }
@@ -464,7 +498,7 @@ const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
    one menu with two halves. */
 const menuListHtml = (where, menus) => (Array.isArray(menus) && menus.length
   ? `<span class="rolemenus"><span class="rmw">${esc(where)}</span>${
-    menus.map((m) => `<span class="rm">${esc(m)}</span>`).join('')}</span>`
+    menus.map((m) => `<span class="rm">${esc(SL.t(m.key, m.label))}</span>`).join('')}</span>`
   : '');
 
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
@@ -483,33 +517,44 @@ const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
              rectangle. Hover also hides it outright on a touch screen. It says
              what the role does and which screens it gets; that is worth its
              own line. -->
-        <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
-          <span class="lands">Signs in to <b>${esc(lead.primaryRoleLandsIn || '')}</b></span>
-          ${menuListHtml('WORKSPACE', lead.primaryRoleMenus)}
-          ${menuListHtml('CHAT', lead.primaryRoleChatMenus)}${
+        <div class="rolewhat"><span class="sum">${esc(SL.t(`sum.${g.key}`, lead.primaryRoleSummary || ''))}</span>
+          <span class="lands">${esc(SL.t('panel.landsIn', 'Signs in to'))} <b>${
+  esc(SL.t(lead.primaryRoleLandsInKey, lead.primaryRoleLandsIn || ''))}</b></span>
+          ${menuListHtml(SL.t('panel.workspace', 'WORKSPACE'), lead.primaryRoleMenus)}
+          ${menuListHtml(SL.t('panel.chat', 'CHAT'), lead.primaryRoleChatMenus)}${
   also ? `<span class="also">${esc(also)}</span>` : ''}</div>
       </div>`;
 }).join('');
 
 async function renderLogin(msg) {
   let users = [];
+  await loadSigninLang(readSigninLang());
   try { users = await api('/demo-users'); } catch { /* ignore */ }
   document.body.innerHTML = `
   <div class="loginwrap"><div class="loginbox">
     <img class="brandlogo wide" src="/brand/ppcbank-logo.svg" alt="PPCBank" width="170" height="34">
-    <h1>Policy Search</h1>
-    <div class="tag">PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE</div>
-    <div class="lead">Sign in as one of the seeded roles. Each one sees a different menu, a different
-      library and different answers — the permission model is the demo.</div>
+    ${langBarSigninHtml()}
+    <h1>${esc(SL.t('app.title', 'Policy Search'))}</h1>
+    <div class="tag">${esc(SL.t('app.tag', 'PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE'))}</div>
+    <div class="lead">${esc(SL.t('app.lead', 'Sign in as one of the seeded roles.'))}</div>
     ${msg ? `<div class="alert">${esc(msg)}</div>` : ''}
     <div class="personas">${roleGroupsHtml(users)}</div>
     <div class="loginform">
-      <div class="ffield"><label>USERNAME</label><input id="u" value="sokha"></div>
-      <div class="ffield"><label>PASSWORD</label><input id="p" type="password" value="demo1234"></div>
-      <button class="btn gold" id="go">Sign in</button>
+      <div class="ffield"><label>${esc(SL.t('form.username', 'USERNAME'))}</label><input id="u" value="sokha"></div>
+      <div class="ffield"><label>${esc(SL.t('form.password', 'PASSWORD'))}</label><input id="p" type="password" value="demo1234"></div>
+      <button class="btn gold" id="go">${esc(SL.t('form.submit', 'Sign in'))}</button>
     </div>
   </div></div>`;
   $$('.persona').forEach((b) => { b.onclick = () => { $('#u').value = b.dataset.u; doLogin(); }; });
+  /* Switching redraws the whole screen: every string on it comes from the
+     catalogue, so there is nothing to patch in place. */
+  $$('.slbtn').forEach((b) => {
+    b.onclick = async () => {
+      writeSigninLang(b.dataset.sl);
+      await loadSigninLang(b.dataset.sl);
+      renderLogin(msg);
+    };
+  });
   $('#go').onclick = doLogin;
   $('#p').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
 }
@@ -534,7 +579,9 @@ async function doLogin() {
     const r = await api('/login', { method: 'POST', body: { username: $('#u').value, password: $('#p').value } });
     if (toChatIfStaff(r.user)) return;
     S.me = r.user; S.menu = r.menu;
-    S.screen = SCREEN_OF[r.user.landing] || 'ask';
+    /* Falls back to the library, not to Ask: Ask is no longer a workspace screen,
+       so it would have been an empty rail with a hidden screen behind it. */
+    S.screen = SCREEN_OF[r.user.landing] || 'lib';
     S.thread = []; S.chips = null; S.curHist = null;
     await preload();
     renderShell();
@@ -673,7 +720,6 @@ function renderShell() {
       <nav class="nav">
         ${dashItem}
         <div class="grp">WORKSPACE</div>
-        ${item('ask', '🔍', 'Ask', { text: 'RAG' })}
         ${item('lib', '📚', 'Document Library')}
         ${adminItems ? `<div class="grp">ADMINISTRATION</div>${adminItems}` : ''}
         <div class="grp">ACCOUNT</div>
@@ -3436,7 +3482,7 @@ function drawProfile() {
     if (!r.authenticated) return renderLogin();
     if (toChatIfStaff(r.user)) return;
     S.me = r.user; S.menu = r.menu; S.provider = r.provider;
-    S.screen = SCREEN_OF[r.user.landing] || 'ask';
+    S.screen = SCREEN_OF[r.user.landing] || 'lib';
     await preload();
     renderShell();
   } catch { renderLogin(); }

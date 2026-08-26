@@ -2001,7 +2001,25 @@ section('HTTP layer — the API is the security boundary, not the menu');
   const menuKeys = login.body.menu.map((m) => m.key);
   ok('Staff menu hides Audit Logs entirely (hidden, not disabled)', !menuKeys.includes('audit'), menuKeys.join());
   ok('Staff menu hides Settings entirely', !menuKeys.includes('settings'));
-  ok('Staff menu shows Ask and Library', menuKeys.includes('ask') && menuKeys.includes('library'));
+  /* And the landing must name a screen the workspace still HAS. It named 'ask'
+     until asking moved to the chat, at which point a Staff landing pointed at a
+     hidden screen — invisible only because the redirect fires first. */
+  const { LANDING } = await import('../src/rbac.js');
+  const workspaceKeys = new Set(['library', 'approvals', 'admin', 'audit', 'settings', 'profile']);
+  for (const [role, landing] of LANDING) {
+    if (role === 'STAFF') {
+      eq('Staff land in the chat, not on a workspace screen', landing, 'chat');
+    } else {
+      ok(`${role} lands on a screen the workspace still offers`,
+        workspaceKeys.has(landing), landing);
+    }
+  }
+
+  /* Asking moved to the chat client entirely, so the workspace menu no longer
+     carries it for anybody. What is left for a Staff member here is the library —
+     and the redirect means they do not come here at all. */
+  ok('the workspace menu no longer offers Ask to anyone', !menuKeys.includes('ask'), menuKeys.join());
+  ok('Staff menu still shows the Document Library', menuKeys.includes('library'), menuKeys.join());
 
   // The real test: call the endpoints the menu hid.
   const upload = await call('/api/documents', { method: 'POST', body: { title: 'x', deptId: 1, docTypeId: 1 } }, sid);
@@ -2427,22 +2445,24 @@ section('HTTP layer — the API is the security boundary, not the menu');
       eq(`${u.username}: is offered no workspace menu at all`,
         u.primaryRoleMenus.length, 0);
       ok(`${u.username}: but is promised the thing it can do`,
-        u.primaryRoleChatMenus.includes('Ask'), u.primaryRoleChatMenus.join(','));
+        u.primaryRoleChatMenus.some((m) => m.key === 'chat.ask'),
+        u.primaryRoleChatMenus.map((m) => m.label).join(','));
     } else if (u.roleKeys.length === 1) {
       eq(`${u.username}: the landing names both surfaces, because one sign-in reaches both`,
         u.primaryRoleLandsIn, 'Admin workspace + Policy Assistant (chat)');
       eq(`${u.username}: the workspace screens promised are the screens they get`,
-        u.primaryRoleMenus.join(' · '), real.join(' · '));
+        u.primaryRoleMenus.map((m) => m.label).join(' · '), real.join(' · '));
       ok(`${u.username}: and the chat is offered too, because every role has it`,
-        u.primaryRoleChatMenus.includes('Ask'), u.primaryRoleChatMenus.join(','));
+        u.primaryRoleChatMenus.some((m) => m.key === 'chat.ask'),
+        u.primaryRoleChatMenus.map((m) => m.label).join(','));
     } else {
       /* Two roles means the MENU is the union (§8.0(2)) while the group summary
          describes the primary role alone — so this person sees at least what was
          advertised, and may see more. Advertising less than the truth is fine.
          Advertising MORE is the failure this exists to catch. */
       ok(`${u.username} holds ${u.roleKeys.length} roles, so the promise is a subset of the union`,
-        u.primaryRoleMenus.every((m) => real.includes(m)),
-        `promised ${u.primaryRoleMenus.join(',')} · real ${real.join(',')}`);
+        u.primaryRoleMenus.every((m) => real.includes(m.label)),
+        `promised ${u.primaryRoleMenus.map((m) => m.label).join(',')} · real ${real.join(',')}`);
     }
   }
 
@@ -2507,6 +2527,51 @@ section('HTTP layer — the API is the security boundary, not the menu');
                        FROM revisions r WHERE r.status = 'ACTIVE'`).map((x) => x.k);
   ok('the corpus holds documents in the accepted formats', kinds.length > 0, kinds.join(','));
 
+
+  /* ---- the sign-in screen speaks Korean and English --------------------
+   * PPCBank is Korean-owned, so the sign-in leads in Korean. A SEPARATE
+   * catalogue from the chat's: that one is en/km/ko and its suite requires a
+   * Khmer value for every English key, which would have obliged me to invent
+   * Khmer for a screen nobody asked to be in Khmer. */
+  const slDefault = await call('/api/i18n/signin');
+  eq('the sign-in catalogue is public, so the screen can render before sign-in',
+    slDefault.status, 200);
+  eq('and it defaults to Korean', slDefault.body.lang, 'ko');
+  eq('which it also declares, so a client need not hard-code it',
+    slDefault.body.default, 'ko');
+  eq('it offers Korean and English, Korean first',
+    slDefault.body.langs.map((l) => l.code).join(','), 'ko,en');
+  ok('each language names itself in its own script',
+    slDefault.body.langs.every((l) => l.label && l.name),
+    JSON.stringify(slDefault.body.langs));
+
+  const slEn = (await call('/api/i18n/signin?lang=en')).body;
+  const slKo = (await call('/api/i18n/signin?lang=ko')).body;
+  const slKeys = Object.keys(slEn.strings);
+  ok('English carries the whole key set', slKeys.length > 25, `${slKeys.length} keys`);
+  eq('Korean has every key English has, so no lookup can miss',
+    slKeys.filter((k) => !(k in slKo.strings)).length, 0);
+  ok('and actually translates all of them rather than echoing English',
+    slKeys.filter((k) => slKo.strings[k] === slEn.strings[k]).length === 0,
+    slKeys.filter((k) => slKo.strings[k] === slEn.strings[k]).join(', '));
+  eq('English is marked reviewed', slEn.reviewed, true);
+  eq('Korean is marked NOT reviewed, and says so in the payload', slKo.reviewed, false);
+  eq('an unknown language falls back to the DEFAULT, not to English',
+    (await call('/api/i18n/signin?lang=zz')).body.lang, 'ko');
+
+  /* Every key the personas point at must exist, or the screen renders a role
+     name in English inside an otherwise Korean panel. */
+  const slUsers = (await call('/api/demo-users')).body;
+  for (const u of slUsers) {
+    if (!u.primaryRole) continue;
+    ok(`role.${u.primaryRole} is translated`, !!slKo.strings[`role.${u.primaryRole}`]);
+    ok(`sum.${u.primaryRole} is translated`, !!slKo.strings[`sum.${u.primaryRole}`]);
+    ok(`${u.username}: the landing key resolves`, !!slKo.strings[u.primaryRoleLandsInKey],
+      u.primaryRoleLandsInKey);
+    for (const m of [...u.primaryRoleMenus, ...u.primaryRoleChatMenus]) {
+      ok(`${m.key} is translated`, !!slKo.strings[m.key], `${m.key} (${m.label})`);
+    }
+  }
   // Keep-alive sockets from fetch() would otherwise hold the server open (and on
   // Windows can trip a libuv assertion during teardown).
   server.closeAllConnections?.();

@@ -776,6 +776,16 @@ tr.grouprow > td {
    ========================================================================== */
 .personas{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;}
 
+/* The sign-in language switch. Top-right of the panel, above everything: it
+   changes what every other string on the screen says, so it has to be findable
+   before you have read any of them. */
+.signinlang{display:flex;justify-content:flex-end;gap:5px;margin-bottom:2px;}
+.slbtn{font:inherit;font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;
+  cursor:pointer;padding:3px 9px;border-radius:var(--r-pill,3px);
+  background:var(--surface);border:1px solid var(--line);color:var(--ink-mute);}
+.slbtn:hover{border-color:var(--brass);color:var(--brass-dark);}
+.slbtn.on{background:var(--brass-soft);border-color:var(--brass-line);color:var(--brass-dark);font-weight:600;}
+
 .rolegrp{--role:var(--role-none);--role-soft:var(--role-none-soft);--role-line:var(--role-none-line);}
 .rolegrp[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}
 .rolegrp[data-role="AUDITOR"]{--role:var(--role-auditor);--role-soft:var(--role-auditor-soft);--role-line:var(--role-auditor-line);}

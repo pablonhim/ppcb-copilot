@@ -82,7 +82,12 @@ export const ADMIN_KEYS = [
 // §8.0(5) default landing page per role, most-privileged first.
 export const LANDING = [
   ['SUPER_ADMIN', 'admin'], ['AUDITOR', 'audit'], ['APPROVAL_MANAGER', 'approvals'],
-  ['DOC_MANAGER', 'library'], ['STAFF', 'ask'],
+  ['DOC_MANAGER', 'library'],
+  /* Staff land in the CHAT, not on a workspace screen. This said 'ask', which
+     was true until asking left the workspace; it then named a screen the menu
+     no longer offers. Harmless while the redirect holds, and a trap the day it
+     does not. */
+  ['STAFF', 'chat'],
 ];
 
 /**

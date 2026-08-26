@@ -21,7 +21,7 @@ import type {
   AuditResponse, Catalogue, Conversation, ConversationDetail, CreateRevisionResult, DashboardResponse,
   DecideResult, DemoUser, HistoryItem,
   DeptAssignment, DocumentDetail, DoctypesPane, DraftAccessRule, FileView, HistoryRow, JobRow,
-  EvalRunResult, LibraryRow, LlmPane, Principal, ScopeChips, SessionResponse, SetAccessResult,
+  EvalRunResult, LibraryRow, SigninCatalogue, LlmPane, Principal, ScopeChips, SessionResponse, SetAccessResult,
   SettingsSummary,
 } from './types';
 
@@ -166,6 +166,9 @@ export const Api = {
   // upload
   /* The limits and the sample corpus, served rather than copied into each
      client — the copies had already drifted from the server and from disk. */
+  /* The sign-in catalogue: Korean and English, Korean by default, and
+     unauthenticated because the sign-in screen renders before anyone is in. */
+  signinI18n: (lang: string) => api<SigninCatalogue>(`/i18n/signin?lang=${encodeURIComponent(lang)}`),
   uploadOptions: () => api<UploadOptions>('/upload/options'),
 
   // approvals

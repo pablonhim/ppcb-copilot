@@ -86,7 +86,9 @@ export function AdminApp() {
 
   // Land on the screen this role's landing page names.
   useEffect(() => {
-    if (s.user) setScreen(SCREEN_OF[s.user.landing] ?? 'ask');
+    /* Falls back to the library, not to Ask: Ask is no longer a workspace screen,
+       so it would have been an empty rail with a hidden screen behind it. */
+    if (s.user) setScreen(SCREEN_OF[s.user.landing] ?? 'lib');
   }, [s.user]);
 
   const loadCounts = useCallback(async (user: Principal) => {
@@ -221,7 +223,6 @@ export function AdminApp() {
           <nav className="nav">
             {dashItem}
             <div className="grp">WORKSPACE</div>
-            {item('ask', '🔍', 'Ask', { text: 'RAG' })}
             {item('lib', '📚', 'Document Library')}
             {adminItems.length ? <div className="grp" key="g2">ADMINISTRATION</div> : null}
             {adminItems}

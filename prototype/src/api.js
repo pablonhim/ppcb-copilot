@@ -19,6 +19,7 @@ import { verifyHash } from './hash.js';
 import * as admin from './admin.js';
 import * as session from './session.js';
 import { catalogue as i18nCatalogue } from './i18n.js';
+import { signinCatalogue } from './i18n-signin.js';
 
 // ---------------------------------------------------------------- auth
 // Hashing lives in ./hash.js so src/admin.js can use it too (api.js imports
@@ -63,11 +64,17 @@ function menuFor(p) {
       { label: 'Cache statistics / clear cache', visible: has('DASH.VIEW') },
     ].filter((c) => c.visible !== false) });
   }
-  m.push({ key: 'ask', icon: '🔍', label: 'Ask (Chat)', children: [
-    { label: 'New question / scope filters' },
-    { label: 'My History', visible: has('ASK.HISTORY.OWN') },
-    { label: 'Include old versions', visible: has('ASK.OLDVERSIONS') },
-  ].filter((c) => c.visible !== false) });
+  /* Asking is the CHAT client's job, not the workspace's.
+   *
+   * Both surfaces had an Ask screen, which meant two places to ask the same
+   * question, two histories to look through and two sets of scope chips to keep
+   * in step — the chat rail links here and the workspace rail links there. The
+   * workspace keeps what only it can do: documents, approvals, audit, settings.
+   *
+   * Hidden from the menu, not deleted: the screen and its route still work, so
+   * a bookmark keeps functioning and nothing about the permission model changes
+   * (ASK.QUERY is still what /ask checks).
+   */
   if (has('DOC.VIEW')) {
     m.push({ key: 'library', icon: '📚', label: 'Document Library', children: [
       { label: 'Browse / filter documents' },
@@ -129,6 +136,10 @@ function roleSurface(roleKey) {
    * unconditionally — so an administrator gets BOTH surfaces, not one. Only the
    * landing differs: no administration key means the workspace would be an
    * empty shell, so sign-in goes straight to the chat instead. */
+  /* Each entry carries the KEY as well as the English label. The sign-in screen
+   * is bilingual (see i18n-signin.js) and looks these up; an entry with no
+   * translation falls back to the label, so a screen added later appears in
+   * English rather than as a raw key. */
   return {
     /* Both named for an administrator, because one sign-in reaches both: the
        workspace is where they land and the rail links straight to the chat.
@@ -137,14 +148,17 @@ function roleSurface(roleKey) {
     landsIn: canAdmin
       ? 'Admin workspace + Policy Assistant (chat)'
       : 'Policy Assistant (chat)',
-    workspace: canAdmin ? menuFor({ perms }).map((m) => m.label) : [],
+    landsInKey: canAdmin ? 'where.both' : 'where.chat',
+    workspace: canAdmin
+      ? menuFor({ perms }).map((m) => ({ key: `screen.${m.key}`, label: m.label }))
+      : [],
     chat: [
-      'Ask',
-      ...(has('ASK.HISTORY.OWN') ? ['My conversations'] : []),
-      ...(has('DOC.VIEW') ? ['Cited sources'] : []),
-      ...(has('DOC.DOWNLOAD') ? ['Original files'] : []),
-      'Change password',
-      'My profile',
+      { key: 'chat.ask', label: 'Ask' },
+      ...(has('ASK.HISTORY.OWN') ? [{ key: 'chat.history', label: 'My conversations' }] : []),
+      ...(has('DOC.VIEW') ? [{ key: 'chat.sources', label: 'Cited sources' }] : []),
+      ...(has('DOC.DOWNLOAD') ? [{ key: 'chat.files', label: 'Original files' }] : []),
+      { key: 'chat.password', label: 'Change password' },
+      { key: 'chat.profile', label: 'My profile' },
     ],
   };
 }
@@ -441,6 +455,11 @@ export async function handleApi(req, res, url, body) {
    * sign-in card is itself translated, so the catalogue has to be readable
    * before anyone has signed in — and a 401 here would trip the clients' own
    * "401 means the session died" rule while drawing the login screen. */
+  if (seg[0] === 'i18n' && seg[1] === 'signin' && method === 'GET') {
+    /* Unauthenticated, like /i18n and /demo-users: the sign-in screen has to
+     * render before anybody is signed in. Korean by default. */
+    return json(res, 200, signinCatalogue(qp.get('lang')));
+  }
   if (seg[0] === 'i18n' && method === 'GET') {
     return json(res, 200, i18nCatalogue(qp.get('lang')));
   }
@@ -483,6 +502,7 @@ export async function handleApi(req, res, url, body) {
            * Computed from the same keys the app itself checks, so the sign-in
            * screen cannot promise a screen the role is redirected away from. */
           primaryRoleLandsIn: roleKeys.length ? roleSurface(roleKeys[0]).landsIn : '',
+          primaryRoleLandsInKey: roleKeys.length ? roleSurface(roleKeys[0]).landsInKey : '',
           /* The workspace menu, empty for a role that never reaches it, and the
            * chat surface, which every role gets. */
           primaryRoleMenus: roleKeys.length ? roleSurface(roleKeys[0]).workspace : [],

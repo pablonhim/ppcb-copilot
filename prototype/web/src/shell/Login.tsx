@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Api } from '../api';
-import type { DemoUser } from '../types';
+import type { DemoUser, SigninCatalogue } from '../types';
 
 interface Props {
   variant: 'admin' | 'chat';
@@ -13,15 +13,32 @@ interface Props {
   onSignedIn: () => void;
 }
 
-function MenuRow({ where, menus }: { where: string; menus?: string[] | undefined }) {
+function MenuRow({ where, menus, t }: {
+  where: string;
+  menus?: { key: string; label: string }[] | undefined;
+  t: (key: string, fallback?: string) => string;
+}) {
   if (!menus?.length) return null;
   return (
     <span className="rolemenus">
       <span className="rmw">{where}</span>
-      {menus.map((m) => <span className="rm" key={m}>{m}</span>)}
+      {menus.map((m) => <span className="rm" key={m.key}>{t(m.key, m.label)}</span>)}
     </span>
   );
 }
+
+/* ---------------------------------------------------- sign-in language
+ * Korean and English, Korean by default — PPCBank is Korean-owned, so the
+ * sign-in leads in Korean. Separate from the chat client's three-language
+ * catalogue: see src/i18n-signin.js for why.
+ *
+ * t(key, fallback) falls back to the ENGLISH the server already sent with the
+ * personas, so a role or screen added later renders in English rather than as
+ * a raw key. */
+const SIGNIN_LANG_KEY = 'ps-signin-lang';
+const readSigninLang = () => {
+  try { return localStorage.getItem(SIGNIN_LANG_KEY) || 'ko'; } catch { return 'ko'; }
+};
 
 const initials = (name: string) => String(name || '?')
   .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -54,6 +71,24 @@ export function Login({ variant, message, onSignedIn }: Props) {
   const [password, setPassword] = useState('demo1234');
   const [error, setError] = useState<string | null>(message ?? null);
   const [busy, setBusy] = useState(false);
+  const [cat, setCat] = useState<SigninCatalogue | null>(null);
+  const [lang, setLang] = useState(readSigninLang());
+
+  useEffect(() => {
+    let live = true;
+    Api.signinI18n(lang)
+      .then((c) => { if (live) setCat(c); })
+      /* The screen still renders: every lookup falls through to the English the
+         server sent with the personas. */
+      .catch(() => { if (live) setCat(null); });
+    return () => { live = false; };
+  }, [lang]);
+
+  const t = (key: string, fallback?: string) => cat?.strings?.[key] ?? fallback ?? '';
+  const pickLang = (code: string) => {
+    try { localStorage.setItem(SIGNIN_LANG_KEY, code); } catch { /* private window */ }
+    setLang(code);
+  };
 
   useEffect(() => {
     Api.demoUsers()
@@ -102,9 +137,9 @@ export function Login({ variant, message, onSignedIn }: Props) {
           </div>
         ) : null}
         <div className="lgf">
-          <label htmlFor="u">USERNAME</label>
+          <label htmlFor="u">{t('form.username', 'USERNAME')}</label>
           <input id="u" value={username} autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
-          <label htmlFor="p">PASSWORD</label>
+          <label htmlFor="p">{t('form.password', 'PASSWORD')}</label>
           <input id="p" type="password" value={password} autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
@@ -118,10 +153,21 @@ export function Login({ variant, message, onSignedIn }: Props) {
     <div className="loginwrap"><div className="loginbox">
       <img className="brandlogo wide" src="/brand/ppcbank-logo.svg"
         alt="PPCBank" width={170} height={34} />
-      <h1>Policy Search</h1>
-      <div className="tag">PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE</div>
+      {/* The switch sits above everything: it changes what every other string
+          on the screen says, so it has to be findable before you read any. */}
+      {cat?.langs?.length ? (
+        <div className="signinlang">
+          {cat.langs.map((l) => (
+            <button key={l.code} type="button" title={l.name}
+              className={`slbtn${l.code === cat.lang ? ' on' : ''}`}
+              onClick={() => pickLang(l.code)}>{l.label}</button>
+          ))}
+        </div>
+      ) : null}
+      <h1>{t('app.title', 'Policy Search')}</h1>
+      <div className="tag">{t('app.tag', 'PHNOM PENH COMMERCIAL BANK PLC · PROTOTYPE')}</div>
       <div className="lead">
-        Sign in as one of the seeded roles. Each one sees a different menu, a different
+        {t('app.lead', 'Sign in as one of the seeded roles. Each one sees a different menu, a different')}
         library and different answers — the permission model is the demo.
       </div>
       {error ? <div className="alert">{error}</div> : null}
@@ -133,7 +179,7 @@ export function Login({ variant, message, onSignedIn }: Props) {
           <div className="rolegrp" key={g.key ?? 'none'} data-role={g.key}>
             <div className="rolehd">
               <span className="sw" />
-              {g.label}
+              {t(`role.${g.key}`, g.label)}
               <span className="ct">{g.users.length}</span>
               <span className="ln" />
             </div>
@@ -165,19 +211,22 @@ export function Login({ variant, message, onSignedIn }: Props) {
                 unreachable — and on four groups out of five it was an empty
                 rectangle. Hover also hid it outright on a touch screen. */}
             <div className="rolewhat">
-              <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
+              <span className="sum">{t(`sum.${g.key}`, g.users[0]?.primaryRoleSummary)}</span>
               {/* Where they land. Staff hold no administration key, so sign-in
                   sends them to the chat client and the admin menu below would
                   be a promise about screens they never reach. */}
-              <span className="lands">Signs in to <b>{g.users[0]?.primaryRoleLandsIn}</b></span>
+              <span className="lands">{t('panel.landsIn', 'Signs in to')} <b>{
+                t(g.users[0]?.primaryRoleLandsInKey ?? '', g.users[0]?.primaryRoleLandsIn)}</b></span>
               {/* Where they do it. Served by menuFor(), the same function that
                   builds the real menu, so it cannot drift from what they see
                   a second after signing in. */}
               {/* One labelled row per surface. An administrator gets the
                   workspace AND the chat; a single unlabelled list would read as
                   one menu with two halves. */}
-              <MenuRow where="WORKSPACE" menus={g.users[0]?.primaryRoleMenus} />
-              <MenuRow where="CHAT" menus={g.users[0]?.primaryRoleChatMenus} />
+              <MenuRow where={t('panel.workspace', 'WORKSPACE')}
+                menus={g.users[0]?.primaryRoleMenus} t={t} />
+              <MenuRow where={t('panel.chat', 'CHAT')}
+                menus={g.users[0]?.primaryRoleChatMenus} t={t} />
               {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
             </div>
           </div>
@@ -185,13 +234,13 @@ export function Login({ variant, message, onSignedIn }: Props) {
       </div>
       <div className="loginform">
         <div className="ffield">
-          <label htmlFor="u">USERNAME</label>
+          <label htmlFor="u">{t('form.username', 'USERNAME')}</label>
           <input id="u" value={username} autoComplete="username"
             onChange={(e) => setUsername(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
         </div>
         <div className="ffield">
-          <label htmlFor="p">PASSWORD</label>
+          <label htmlFor="p">{t('form.password', 'PASSWORD')}</label>
           <input id="p" type="password" value={password} autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
