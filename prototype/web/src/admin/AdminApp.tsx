@@ -226,18 +226,29 @@ export function AdminApp() {
             {item('lib', '📚', 'Document Library')}
             {adminItems.length ? <div className="grp" key="g2">ADMINISTRATION</div> : null}
             {adminItems}
-            <div className="grp">ACCOUNT</div>
-            {item('prof', '👤', 'My Profile')}
-            <a id="toChat" tabIndex={0} role="link"
+          </nav>
+          {/* The footer is the ACCOUNT group now.
+              My Profile and Sign out were rail items AND items in the avatar
+              menu below them — the same two actions offered twice, a hand-span
+              apart, which is a question about which one is the real one. The
+              avatar menu keeps them: it is the control that already carries
+              your name, your roles and your department, it is the one the chat
+              client has too, and it is where a password change lives. So the
+              rail is screens only.
+
+              My Profile is hidden, not gone: it stays in the menu the SERVER
+              declares, so ⌘K still finds it and the avatar menu still opens it.
+
+              The chat link comes down here to sit with the account, because it
+              is the same kind of thing as the rest of the footer — it leaves
+              this workspace rather than moving inside it. */}
+          <div className="userbox">
+            <a className="chatlink" id="toChat" tabIndex={0} role="link"
               title="The staff-facing chat client — ask and read sources, no administration."
               onClick={() => { window.location.href = '/chat'; }}>
-              <span className="ic">💬</span> Policy Assistant (chat)
+              <span className="ic">💬</span>
+              <span className="lb">Policy Assistant (chat)</span>
             </a>
-            <a id="signout" tabIndex={0} role="link" onClick={() => { void s.signOut(); }}>
-              <span className="ic">⏏</span> Sign out
-            </a>
-          </nav>
-          <div className="userbox">
             <AccountMenu
               user={s.user}
               onProfile={() => setScreen('prof')}

@@ -722,12 +722,25 @@ function renderShell() {
         <div class="grp">WORKSPACE</div>
         ${item('lib', '📚', 'Document Library')}
         ${adminItems ? `<div class="grp">ADMINISTRATION</div>${adminItems}` : ''}
-        <div class="grp">ACCOUNT</div>
-        ${item('prof', '👤', 'My Profile')}
-        <a id="toChat" title="The staff-facing chat client — ask and read sources, no administration."><span class="ic">💬</span> Policy Assistant (chat)</a>
-        <a id="signout"><span class="ic">⏏</span> Sign out</a>
       </nav>
+      <!-- The footer is the ACCOUNT group now.
+           My Profile and Sign out were rail items AND items in the avatar menu
+           below them — the same two actions offered twice, a hand-span apart,
+           which is a question about which one is the real one. The avatar menu
+           keeps them: it is the control that already carries your name, your
+           roles and your department, it is the one the chat client has too, and
+           it is where a password change lives. So the rail is screens only.
+
+           My Profile is hidden, not gone: it stays in the menu the SERVER
+           declares, so ⌘K still finds it and the avatar menu still opens it.
+
+           The chat link comes down here to sit with the account, because it is
+           the same kind of thing as the rest of the footer — it leaves this
+           workspace rather than moving inside it. -->
       <div class="userbox">
+        <a class="chatlink" id="toChat"
+          title="The staff-facing chat client — ask and read sources, no administration.">
+          <span class="ic">💬</span><span class="lb">Policy Assistant (chat)</span></a>
         <div class="acct" id="acctBox">
           <button class="acctbtn" id="acctBtn" aria-haspopup="menu" aria-expanded="false"
             title="Your account — profile, password, sign out">
@@ -766,7 +779,6 @@ function renderShell() {
   $$('.nav a[data-s]').forEach((a) => {
     a.onclick = () => { S.screen = a.dataset.s; S.docId = null; S.revId = null; S.alert = null; renderShell(); };
   });
-  $('#signout').onclick = async () => { await api('/logout', { method: 'POST' }); S.me = null; renderLogin(); };
   if ($('#toChat')) $('#toChat').onclick = () => { window.location.href = '/chat'; };
   wireAcct();
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;

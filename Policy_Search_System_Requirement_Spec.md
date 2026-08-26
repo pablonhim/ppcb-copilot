@@ -334,7 +334,7 @@ LEFT MENU                                    STAFF   DOC MGR   AUDITOR   S.ADMIN
    ├─ Cache & retention policies               —        —          —         ●
    └─ Evaluation set management                —        —          —         ●
 
-👤 My Profile (bottom of menu)                 ●        ●         ●         ●
+👤 My Profile (rail footer, avatar menu)        ●        ●         ●         ●
    ├─ My departments & roles (read-only)       ●        ●         ●         ●
    └─ Language preference (UI)                 ●        ●         ●         ●
 ```
