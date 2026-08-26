@@ -148,23 +148,25 @@ export function Login({ variant, message, onSignedIn }: Props) {
                   </span>
                 </button>
               ))}
-              {/* Reserved on the right and revealed on hover, so the row does
-                  not move when it appears — a panel that pushes the cards
-                  sideways as the pointer arrives is worse than no panel. */}
-              <div className="rolewhat">
-                <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
-                {/* Where they do it. Served by menuFor(), the same function that
-                    builds the real menu, so it cannot drift from what they see
-                    a second after signing in. */}
-                {g.users[0]?.primaryRoleMenus?.length ? (
-                  <span className="rolemenus">
-                    {g.users[0].primaryRoleMenus.map((m) => (
-                      <span className="rm" key={m}>{m}</span>
-                    ))}
-                  </span>
-                ) : null}
-                {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
-              </div>
+            </div>
+            {/* Below the cards, not beside them, and always shown. As a reserved
+                column it stretched every row to the height of its tallest panel —
+                the box grew past the viewport and the sign-in form became
+                unreachable — and on four groups out of five it was an empty
+                rectangle. Hover also hid it outright on a touch screen. */}
+            <div className="rolewhat">
+              <span className="sum">{g.users[0]?.primaryRoleSummary}</span>
+              {/* Where they do it. Served by menuFor(), the same function that
+                  builds the real menu, so it cannot drift from what they see
+                  a second after signing in. */}
+              {g.users[0]?.primaryRoleMenus?.length ? (
+                <span className="rolemenus">
+                  {g.users[0].primaryRoleMenus.map((m) => (
+                    <span className="rm" key={m}>{m}</span>
+                  ))}
+                </span>
+              ) : null}
+              {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
             </div>
           </div>
         ))}

@@ -469,14 +469,19 @@ const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
   return `
       <div class="rolegrp" data-role="${esc(g.key || '')}">
         <div class="rolehd"><span class="sw"></span>${esc(g.label)}<span class="ct">${g.users.length}</span><span class="ln"></span></div>
-        <div class="rolerow">${g.users.map(personaHtml).join('')}
-          <!-- Reserved on the right and revealed on hover, so the row does not
-               move when it appears — a panel that pushes the cards sideways as
-               the pointer arrives is worse than no panel. -->
-          <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
-            ${menuListHtml(lead.primaryRoleMenus)}${
+        <div class="rolerow">${g.users.map(personaHtml).join('')}</div>
+        <!-- Below the cards, not beside them, and always shown.
+
+             It used to be a reserved column revealed on hover. That column
+             stretched every row to the height of its tallest panel — the sign-in
+             box grew past the viewport and the form at the bottom became
+             unreachable — and on four rows out of five it was simply an empty
+             rectangle. Hover also hides it outright on a touch screen. It says
+             what the role does and which screens it gets; that is worth its
+             own line. -->
+        <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
+          ${menuListHtml(lead.primaryRoleMenus)}${
   also ? `<span class="also">${esc(also)}</span>` : ''}</div>
-        </div>
       </div>`;
 }).join('');
 

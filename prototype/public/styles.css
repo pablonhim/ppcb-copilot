@@ -254,8 +254,20 @@ td .dm{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-
    ========================================================================== */
 
 /* ---- login ---- */
-.loginwrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;background:var(--bg);}
-.loginbox{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);max-width:820px;width:100%;padding:30px 34px;}
+/* Its own scroller. html/body carry `overflow: hidden` for the app shell,
+   which manages its own scrolling — but the sign-in screen has no inner
+   scroller, so anything past the viewport was unreachable rather than merely
+   below the fold. At 1440x900 the box measured 1148px and the username,
+   password and Sign in button were all past the edge with no way to scroll to
+   them. `margin: auto` on the box centres it when there is room and stops
+   clipping the top when there is not. */
+.loginwrap{position:fixed;inset:0;overflow-y:auto;display:flex;justify-content:center;
+  padding:24px;background:var(--bg);}
+/* Wider than it was: the role groups sit in a responsive grid now, and the
+   extra width buys a third column, which is what takes the page from five
+   stacked rows to two. */
+.loginbox{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);
+  max-width:1120px;width:100%;padding:26px 28px;margin:auto;}
 .loginbox h1{font-family:var(--font-serif);font-weight:600;font-size:22px;line-height:1.2;}
 .loginbox .tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--ink-mute);margin-top:6px;}
 .loginbox .lead{font-size:12.5px;color:var(--ink-soft);margin:18px 0 12px;}
@@ -766,7 +778,12 @@ tr.grouprow > td {
 .rolehd .ct{color:var(--ink-mute);letter-spacing:.06em;}
 .rolehd .ln{flex:1;height:1px;background:var(--role-line);}
 
-.rolerow{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:8px;}
+/* The groups themselves tile. Five stacked full-width rows is what made the
+   screen taller than any laptop; at three across it is two rows. */
+.personas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;}
+.rolegrp{min-width:0;}
+/* Cards inside a group sit side by side while they fit, then stack. */
+.rolerow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
 
 /* The card takes the group's accent: a left edge that identifies the role at a
    glance, and an avatar in the same colour so the two read as one unit. */
@@ -884,12 +901,13 @@ tr.grouprow > td {
    one. opacity:0 keeps it in the accessibility tree, which is what we want.
    ========================================================================== */
 .rolewhat .sum{display:block;}
-.rolewhat{grid-column-end:-1;display:flex;flex-direction:column;justify-content:center;gap:5px;
-  padding:9px 4px 9px 14px;border-left:1px solid var(--role-line);
-  font-size:11.5px;line-height:1.5;color:var(--ink-mute);
-  opacity:0;transition:opacity var(--dur) var(--ease);pointer-events:none;}
-.rolegrp:hover .rolewhat,
-.rolegrp:focus-within .rolewhat{opacity:1;}
+/* Under the cards and always shown. It used to be a reserved column revealed
+   on hover, which cost more than it bought: the column stretched every row to
+   the height of its tallest panel, and hover puts the only explanation of a
+   role out of reach of a touch screen entirely. */
+.rolewhat{display:flex;flex-direction:column;gap:5px;
+  margin-top:8px;padding:8px 2px 0;border-top:1px solid var(--role-line);
+  font-size:11.5px;line-height:1.5;color:var(--ink-mute);}
 /* The screens the role gets, as chips. Mono and small so they read as a list
    of names rather than as more prose, and tinted with the role colour the
    group header already uses. */
@@ -900,19 +918,9 @@ tr.grouprow > td {
 .rolewhat .also{font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;
   color:var(--role);}
 
-@media(max-width:680px){
-  /* One card per row down here, so a reserved column would be a permanent blank
-     line under every group. Below the cards, and only while the group is
-     touched or focused. */
-  .rolewhat{border-left:none;border-top:1px solid var(--role-line);
-    padding:8px 4px 2px;}
-}
-
-/* A pointer that cannot hover — a touch screen — never triggers :hover, so the
-   sentence would be unreachable. Show it there instead of hiding it. */
-@media(hover:none){
-  .rolewhat{opacity:1;}
-}
+/* Both of these are gone with the hover. The panel sits below the cards at
+   every width now, and it is always visible — so there is nothing left for a
+   narrow breakpoint or a touch device to put right. */
 
 /* ==========================================================================
    DEPARTMENT PICKER — one department, searchable
