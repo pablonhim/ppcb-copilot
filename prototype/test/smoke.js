@@ -2386,9 +2386,12 @@ section('HTTP layer — the API is the security boundary, not the menu');
    * This walks every persona: what the sign-in advertised, against what /me
    * actually returns once that persona is signed in. */
   const advertised = (await call('/api/demo-users')).body;
-  ok('the sign-in screen lists menus for every persona',
-    advertised.every((u) => Array.isArray(u.primaryRoleMenus) && u.primaryRoleMenus.length),
-    advertised.filter((u) => !u.primaryRoleMenus?.length).map((u) => u.username).join(','));
+  /* Every role can ask questions, so every persona has a chat surface. Only the
+     WORKSPACE list is conditional — it is empty for a role that never gets
+     there. */
+  ok('every persona is shown the chat surface',
+    advertised.every((u) => u.primaryRoleChatMenus?.length),
+    advertised.filter((u) => !u.primaryRoleChatMenus?.length).map((u) => u.username).join(','));
 
   /* Compared through loadPrincipal + menuFor rather than by signing in: several
      personas here were created BY this suite with their own passwords, and
@@ -2411,15 +2414,18 @@ section('HTTP layer — the API is the security boundary, not the menu');
     if (!principal.canAdmin) {
       eq(`${u.username}: lands in the chat, not the workspace`,
         u.primaryRoleLandsIn, 'Policy Assistant (chat)');
-      const ADMIN_ONLY = ['Dashboard', 'Document Library', 'Approvals', 'Audit Logs', 'Settings'];
-      ok(`${u.username}: and is promised no admin screen it cannot reach`,
-        !u.primaryRoleMenus.some((m) => ADMIN_ONLY.includes(m)),
-        u.primaryRoleMenus.join(','));
+      /* Not "contains no admin name" but "has no workspace list at all" — the
+         crisper invariant, and the one that cannot be satisfied by renaming a
+         screen. */
+      eq(`${u.username}: is offered no workspace menu at all`,
+        u.primaryRoleMenus.length, 0);
       ok(`${u.username}: but is promised the thing it can do`,
-        u.primaryRoleMenus.includes('Ask'), u.primaryRoleMenus.join(','));
+        u.primaryRoleChatMenus.includes('Ask'), u.primaryRoleChatMenus.join(','));
     } else if (u.roleKeys.length === 1) {
-      eq(`${u.username}: the screens promised at sign-in are the screens they get`,
+      eq(`${u.username}: the workspace screens promised are the screens they get`,
         u.primaryRoleMenus.join(' · '), real.join(' · '));
+      ok(`${u.username}: and the chat is offered too, because every role has it`,
+        u.primaryRoleChatMenus.includes('Ask'), u.primaryRoleChatMenus.join(','));
     } else {
       /* Two roles means the MENU is the union (§8.0(2)) while the group summary
          describes the primary role alone — so this person sees at least what was

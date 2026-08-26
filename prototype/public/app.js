@@ -459,8 +459,12 @@ const personaHtml = (u) => `<button class="persona" data-u="${esc(u.username)}">
    sign-in screen full of unfamiliar roles is actually asking. The list comes
    from the server, computed by the same menuFor() that builds the real menu,
    so it cannot drift from what they will see a second later. */
-const menuListHtml = (menus) => (Array.isArray(menus) && menus.length
-  ? `<span class="rolemenus">${menus.map((m) => `<span class="rm">${esc(m)}</span>`).join('')}</span>`
+/* One labelled row of chips per surface. The label matters: an administrator
+   gets the workspace AND the chat, and a single unlabelled list would read as
+   one menu with two halves. */
+const menuListHtml = (where, menus) => (Array.isArray(menus) && menus.length
+  ? `<span class="rolemenus"><span class="rmw">${esc(where)}</span>${
+    menus.map((m) => `<span class="rm">${esc(m)}</span>`).join('')}</span>`
   : '');
 
 const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
@@ -481,7 +485,8 @@ const roleGroupsHtml = (users) => groupByRole(users).map((g) => {
              own line. -->
         <div class="rolewhat"><span class="sum">${esc(lead.primaryRoleSummary || '')}</span>
           <span class="lands">Signs in to <b>${esc(lead.primaryRoleLandsIn || '')}</b></span>
-          ${menuListHtml(lead.primaryRoleMenus)}${
+          ${menuListHtml('WORKSPACE', lead.primaryRoleMenus)}
+          ${menuListHtml('CHAT', lead.primaryRoleChatMenus)}${
   also ? `<span class="also">${esc(also)}</span>` : ''}</div>
       </div>`;
 }).join('');

@@ -82,8 +82,10 @@ export interface DemoUser {
   primaryRoleSummary: string;
   /** Where this role lands: the admin workspace, or the chat client. */
   primaryRoleLandsIn: string;
-  /** What it actually gets THERE — admin menu, or the chat surface. */
+  /** The admin workspace menu — empty for a role that never reaches it. */
   primaryRoleMenus: string[];
+  /** The chat surface, which every role gets. */
+  primaryRoleChatMenus: string[];
   departments: string | null;
 }
 

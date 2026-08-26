@@ -267,7 +267,19 @@ td .dm{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-
    extra width buys a third column, which is what takes the page from five
    stacked rows to two. */
 .loginbox{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);
-  max-width:1120px;width:100%;padding:26px 28px;margin:auto;}
+  max-width:1120px;width:100%;padding:26px 28px;margin:auto;
+  /* +10%, applied to the PANEL rather than to forty px values.
+
+     The type scale is the shared one (theme.css) and its rungs are sparse above
+     17px: 22 -> 28 is +27%, not +10%, so bumping each size to the next rung
+     would have overshot and pulled the login screen off the scale everything
+     else sits on. `zoom` scales the whole panel uniformly and keeps every
+     relationship — type, padding, borders, the grid — exactly as designed.
+
+     `zoom` and not `transform: scale()`: transform does not affect layout, so
+     the box would overflow its scroller and clip instead of scrolling. Where
+     zoom is unsupported the panel simply renders at 100%. */
+  zoom:1.1;}
 .loginbox h1{font-family:var(--font-serif);font-weight:600;font-size:22px;line-height:1.2;}
 .loginbox .tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--ink-mute);margin-top:6px;}
 .loginbox .lead{font-size:12.5px;color:var(--ink-soft);margin:18px 0 12px;}
@@ -916,7 +928,11 @@ tr.grouprow > td {
    reads as though everybody sees the same app. */
 .rolewhat .lands{font-size:11px;color:var(--ink-mute);}
 .rolewhat .lands b{color:var(--role);font-weight:600;}
-.rolemenus{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
+.rolemenus{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px;}
+/* Which surface the row belongs to. Muted and narrow so it labels the row
+   without competing with the screen names after it. */
+.rolemenus .rmw{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;
+  color:var(--ink-mute);min-width:66px;flex:none;}
 .rolemenus .rm{font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;
   padding:2px 7px;border-radius:var(--r-pill,3px);white-space:nowrap;
   background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}

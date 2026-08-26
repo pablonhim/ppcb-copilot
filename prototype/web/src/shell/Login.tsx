@@ -13,6 +13,16 @@ interface Props {
   onSignedIn: () => void;
 }
 
+function MenuRow({ where, menus }: { where: string; menus?: string[] | undefined }) {
+  if (!menus?.length) return null;
+  return (
+    <span className="rolemenus">
+      <span className="rmw">{where}</span>
+      {menus.map((m) => <span className="rm" key={m}>{m}</span>)}
+    </span>
+  );
+}
+
 const initials = (name: string) => String(name || '?')
   .split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -163,13 +173,11 @@ export function Login({ variant, message, onSignedIn }: Props) {
               {/* Where they do it. Served by menuFor(), the same function that
                   builds the real menu, so it cannot drift from what they see
                   a second after signing in. */}
-              {g.users[0]?.primaryRoleMenus?.length ? (
-                <span className="rolemenus">
-                  {g.users[0].primaryRoleMenus.map((m) => (
-                    <span className="rm" key={m}>{m}</span>
-                  ))}
-                </span>
-              ) : null}
+              {/* One labelled row per surface. An administrator gets the
+                  workspace AND the chat; a single unlabelled list would read as
+                  one menu with two halves. */}
+              <MenuRow where="WORKSPACE" menus={g.users[0]?.primaryRoleMenus} />
+              <MenuRow where="CHAT" menus={g.users[0]?.primaryRoleChatMenus} />
               {alsoHolds(g.users[0]!) ? <span className="also">{alsoHolds(g.users[0]!)}</span> : null}
             </div>
           </div>

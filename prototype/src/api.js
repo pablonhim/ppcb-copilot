@@ -124,16 +124,20 @@ function menuFor(p) {
 function roleSurface(roleKey) {
   const perms = permsForRole(roleKey);
   const has = (k) => perms.includes(k);
-  if (ADMIN_KEYS.some(has)) {
-    return { landsIn: 'Admin workspace', menus: menuFor({ perms }).map((m) => m.label) };
-  }
+  const canAdmin = ADMIN_KEYS.some(has);
+  /* Every role can ask questions, and the workspace rail links to the chat
+   * unconditionally — so an administrator gets BOTH surfaces, not one. Only the
+   * landing differs: no administration key means the workspace would be an
+   * empty shell, so sign-in goes straight to the chat instead. */
   return {
-    landsIn: 'Policy Assistant (chat)',
-    menus: [
+    landsIn: canAdmin ? 'Admin workspace' : 'Policy Assistant (chat)',
+    workspace: canAdmin ? menuFor({ perms }).map((m) => m.label) : [],
+    chat: [
       'Ask',
       ...(has('ASK.HISTORY.OWN') ? ['My conversations'] : []),
       ...(has('DOC.VIEW') ? ['Cited sources'] : []),
       ...(has('DOC.DOWNLOAD') ? ['Original files'] : []),
+      'Change password',
       'My profile',
     ],
   };
@@ -465,7 +469,10 @@ export async function handleApi(req, res, url, body) {
            * Computed from the same keys the app itself checks, so the sign-in
            * screen cannot promise a screen the role is redirected away from. */
           primaryRoleLandsIn: roleKeys.length ? roleSurface(roleKeys[0]).landsIn : '',
-          primaryRoleMenus: roleKeys.length ? roleSurface(roleKeys[0]).menus : [],
+          /* The workspace menu, empty for a role that never reaches it, and the
+           * chat surface, which every role gets. */
+          primaryRoleMenus: roleKeys.length ? roleSurface(roleKeys[0]).workspace : [],
+          primaryRoleChatMenus: roleKeys.length ? roleSurface(roleKeys[0]).chat : [],
           password: 'demo1234',
         };
       })
