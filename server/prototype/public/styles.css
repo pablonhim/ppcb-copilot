@@ -1,0 +1,1202 @@
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font-sans);background:var(--bg);color:var(--ink);font-size:14px;}
+.mono{font-family:var(--font-mono);}
+
+.app{display:flex;max-width:1280px;min-height:100vh;margin:0 auto;background:var(--paper);border-left:1px solid var(--line);border-right:1px solid var(--line);}
+
+/* ============ SIDEBAR ============ */
+.sidebar{width:224px;flex:none;background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;}
+.logo{padding:22px 20px 18px;border-bottom:1px solid var(--rail-line);}
+.logo .sys{font-family:var(--font-serif);font-weight:600;font-size:17px;color:var(--on-dark);line-height:1.25;}
+.logo .tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--rail-mute);margin-top:5px;}
+.nav{padding:14px 10px;flex:1;}
+.nav .grp{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;color:var(--rail-grp);padding:12px 10px 6px;}
+.nav a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:6px;color:var(--rail-ink);text-decoration:none;font-size:13px;cursor:pointer;border-left:2px solid transparent;}
+.nav a:hover{background:var(--rail-hover);}
+.nav a.active{background:var(--rail-active);color:var(--on-dark);border-left:2px solid var(--brass);}
+.nav a .ic{width:16px;text-align:center;flex:none;font-size:13px;}
+.nav a .pill{margin-left:auto;font-family:var(--font-mono);font-size:9px;background:var(--teal);color:var(--on-dark);border-radius:8px;padding:1px 6px;}
+/* A container now, not a layout. The footer holds the shared .acct control
+   (theme.css), which brings its own avatar, name, role line and hover — and
+   this file loads AFTER theme.css, so leaving the old .userbox .av / .nm / .rl
+   rules here would silently outrank the component on equal specificity. */
+.userbox{padding:10px;border-top:1px solid var(--rail-line);}
+/* The chat link lives here rather than in the nav: it LEAVES this workspace
+   instead of moving inside it, so it must not look like a screen you could be
+   on. Same metrics as a nav item so the rail still reads as one column, but
+   muted and never carrying the active treatment. */
+.userbox .chatlink{display:flex;align-items:center;gap:9px;padding:9px 10px;
+  margin-bottom:4px;border-radius:6px;color:var(--rail-mute);text-decoration:none;
+  font-size:13px;cursor:pointer;}
+.userbox .chatlink:hover{background:var(--rail-hover);color:var(--on-dark);}
+.userbox .chatlink .ic{width:16px;text-align:center;flex:none;font-size:13px;}
+
+/* ============ MAIN ============ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.topbar{background:var(--card);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;gap:14px;}
+.topbar h2{font-family:var(--font-serif);font-weight:500;font-size:20px;}
+.topbar .crumb{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);letter-spacing:.08em;}
+.topbar .right{margin-left:auto;display:flex;gap:8px;align-items:center;}
+.badge{font-family:var(--font-mono);font-size:10px;padding:3px 8px;border-radius:3px;letter-spacing:.05em;}
+.badge.ok{background:var(--teal-soft);color:var(--teal);}
+.badge.conf{background:var(--brass-soft);color:var(--brass-dark);}
+.content{padding:22px 28px 40px;flex:1;}
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* ============ ASK / CHAT ============ */
+.scopebar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;}
+.scopebar .lbl{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);letter-spacing:.08em;}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:4px 12px;font-size:12px;line-height:16px;color:var(--ink-soft);cursor:pointer;white-space:nowrap;}
+.chip.sel{background:var(--ink-surface);color:var(--on-dark);border-color:var(--ink-surface);}
+.thread{display:flex;flex-direction:column;gap:16px;max-width:760px;}
+.q{align-self:flex-end;background:var(--ink-surface);color:var(--on-ink);padding:11px 16px;border-radius:12px 12px 2px 12px;max-width:80%;font-size:13.5px;line-height:1.55;}
+.a{background:var(--card);border:1px solid var(--line);border-radius:2px 12px 12px 12px;max-width:95%;overflow:hidden;}
+.a .ahead{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--line-soft);background:var(--surface-2);}
+.a .ahead .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);}
+.a .ahead .t{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--teal);}
+.a .ahead .time{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);}
+.a .body{padding:15px 18px;font-size:13.5px;line-height:1.7;color:var(--ink-soft);}
+.a .body b{color:var(--ink);}
+.cite{display:inline-flex;align-items:center;gap:5px;background:var(--brass-soft);border:1px solid var(--brass-line);color:var(--brass-dark);border-radius:4px;padding:1px 8px;font-family:var(--font-mono);font-size:10.5px;cursor:pointer;white-space:nowrap;vertical-align:1px;}
+.cite:hover{background:var(--brass-hover);}
+.srcs{padding:0 18px 14px;display:flex;flex-direction:column;gap:8px;}
+.src{border:1px solid var(--line-soft);border-left:3px solid var(--brass);background:var(--paper);padding:10px 13px;cursor:pointer;}
+.src .st{font-size:12px;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;}
+.src .st .cl{font-family:var(--font-mono);font-size:10px;color:var(--brass-dark);font-weight:400;}
+.src .sx{font-size:11.5px;color:var(--ink-mute);margin-top:3px;line-height:1.5;font-family:var(--font-serif);font-style:italic;}
+/* Signature: retrieval trace */
+.trace{border-top:1px dashed var(--line);background:var(--surface-2);padding:10px 18px;display:flex;align-items:center;gap:0;flex-wrap:wrap;}
+.trace .tl{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--ink-mute);margin-right:14px;}
+.trace .step{display:flex;align-items:center;gap:7px;}
+.trace .bx{border:1px solid var(--line);background:var(--surface);padding:4px 9px;font-family:var(--font-mono);font-size:10px;color:var(--ink-soft);}
+.trace .bx b{color:var(--teal);font-weight:500;}
+.trace .bx .lv{background:var(--ink-soft);color:var(--on-dark);font-size:9px;padding:0 4px;border-radius:2px;margin-right:5px;}
+.trace .arw{color:var(--ink-mute);padding:0 7px;font-size:11px;}
+.trace .cost{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--teal);}
+.afoot{display:flex;gap:10px;padding:9px 18px;border-top:1px solid var(--line-soft);align-items:center;}
+.fb{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:3px 10px;font-size:11.5px;cursor:pointer;color:var(--ink-soft);}
+.fb:hover{border-color:var(--teal);color:var(--teal);}
+.afoot .cached{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:auto;}
+.norel{background:var(--red-soft);border:1px solid var(--red-line);border-radius:2px 12px 12px 12px;padding:13px 17px;max-width:95%;font-size:13px;color:var(--red-ink);line-height:1.6;}
+.norel b{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;margin-bottom:4px;}
+/* The scope a question was actually asked under. On its own line, in mono, so
+   it reads as a fact about the search rather than as more of the apology. */
+.scopewas{display:inline-block;margin-top:9px;font-family:var(--font-mono);font-size:10px;
+  letter-spacing:.08em;padding:3px 9px;border-radius:var(--r-pill,3px);cursor:help;
+  background:var(--card);border:1px solid var(--red-line);color:var(--red-ink);}
+.askbar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--paper) 30%);padding:22px 0 0;max-width:760px;}
+.askrow{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(28,43,69,.08);}
+.askrow input{flex:1;border:none;outline:none;padding:14px 18px;font-size:14px;font-family:var(--font-sans);color:var(--ink);background:transparent;}
+.askrow button{border:none;background:var(--teal);color:var(--on-dark);padding:0 22px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:var(--font-sans);}
+.askrow button:hover{background:var(--teal-strong);}
+.askhint{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-top:7px;padding-left:4px;}
+
+/* ============ LIBRARY ============ */
+.toolrow{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap;}
+.search{flex:1;min-width:220px;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 13px;gap:9px;color:var(--ink-mute);}
+.search input{border:none;outline:none;flex:1;font-size:13px;font-family:var(--font-sans);background:transparent;color:var(--ink);}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);}
+th{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--ink-mute);text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface-2);font-weight:500;}
+td{padding:12px 14px;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:var(--ink-soft);vertical-align:middle;}
+tr:hover td{background:var(--surface-4);}
+td .dt{font-weight:600;color:var(--ink);font-size:13px;}
+td .dm{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-top:2px;}
+.stat{font-family:var(--font-mono);font-size:10px;padding:3px 8px;border-radius:3px;white-space:nowrap;}
+.stat.idx{background:var(--teal-soft);color:var(--teal);}
+.stat.proc{background:var(--brass-soft);color:var(--brass-dark);}
+.stat.fail{background:var(--red-soft);color:var(--red);}
+.stat.ret{background:var(--fill-2);color:var(--ink-mute);}
+.rev{font-family:var(--font-mono);font-size:11px;}
+
+/* ============ ADMIN ============ */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);padding:14px 16px;}
+.kpi .kl{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--ink-mute);}
+.kpi .kv{font-family:var(--font-serif);font-size:28px;font-weight:600;margin-top:6px;}
+.kpi .kd{font-size:11px;margin-top:3px;}
+.kpi .up{color:var(--teal);} .kpi .dn{color:var(--red);}
+.panel{background:var(--card);border:1px solid var(--line);margin-bottom:16px;}
+.panel .ph{padding:11px 16px;border-bottom:1px solid var(--line-soft);font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--brass-dark);display:flex;align-items:center;}
+.panel .ph .r{margin-left:auto;color:var(--ink-mute);}
+.bars{padding:16px;display:flex;align-items:flex-end;gap:10px;height:150px;}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;}
+/* A stacked bar: teal for the questions a MODEL answered, brass for the ones the
+   cache served free. The colours are the ones already carrying that meaning in
+   this app — the chat tile is teal for a model call and brass for a cache hit —
+   so the dashboard and the transcript say the same thing the same way. */
+.bar .col{width:100%;max-width:44px;display:flex;flex-direction:column;overflow:hidden;border-radius:2px;}
+.bar .col .seg{width:100%;}
+.bar .col .seg.ai{background:var(--teal);opacity:.85;}
+.bar .col .seg.cache{background:var(--brass);opacity:.85;}
+/* The key, under the bars: a two-colour chart nobody can decode is one colour. */
+.barleg{display:flex;gap:15px;padding:0 16px 12px;font-family:var(--font-mono);
+  font-size:9px;letter-spacing:.06em;color:var(--ink-mute);}
+.barleg span{display:flex;align-items:center;gap:5px;}
+.barleg i{width:9px;height:9px;border-radius:2px;display:block;flex:none;}
+.barleg i.ai{background:var(--teal);}
+.barleg i.cache{background:var(--brass);}
+.bar .bl{font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;}
+.qrow{display:flex;padding:10px 16px;border-bottom:1px solid var(--line-soft);gap:12px;align-items:center;font-size:12.5px;}
+.qrow:last-child{border-bottom:none;}
+.qrow .qn{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);width:60px;flex:none;}
+/* A metric whose meaning is carried on the hover, not only in a document
+   nobody opens while looking at the number. */
+.qrow.help{cursor:help;}
+.qrow.help .qn{border-bottom:1px dotted var(--line);}
+
+.oldwrap{margin:0 18px 14px;border:1px dashed var(--line);background:var(--fill-3);}
+.oldhead{display:flex;align-items:center;gap:9px;padding:8px 13px;cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-mute);}
+.oldhead .car{transition:transform .15s;font-size:9px;}
+.oldwrap.open .oldhead .car{transform:rotate(90deg);}
+.oldbody{display:none;padding:0 13px 11px;}
+.oldwrap.open .oldbody{display:block;}
+.oldsrc{border:1px solid var(--line-soft);border-left:3px solid var(--old-line);background:var(--surface);padding:9px 12px;opacity:.8;}
+.oldsrc .st{font-size:12px;font-weight:600;color:var(--ink-soft);display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.oldtag{font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;background:var(--old-tag);color:var(--on-dark);padding:2px 6px;border-radius:2px;}
+.oldsrc .sx{font-size:11px;color:var(--ink-mute);margin-top:3px;line-height:1.5;font-family:var(--font-serif);font-style:italic;text-decoration:line-through;text-decoration-color:rgba(92,101,119,.35);}
+.oldsrc .repl{font-size:10.5px;color:var(--teal);margin-top:5px;font-family:var(--font-mono);}
+/* ============ ASK HISTORY PANEL ============ */
+.askwrap{display:flex;gap:20px;align-items:flex-start;}
+.askmain{flex:1;min-width:0;}
+.hist{width:264px;flex:none;position:sticky;top:16px;}
+.hist .newq{width:100%;border:none;background:var(--ink-surface);color:var(--on-dark);border-radius:8px;padding:11px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font-sans);display:flex;align-items:center;gap:8px;justify-content:center;}
+.hist .newq:hover{background:var(--ink-hover);}
+.hist .hsearch{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:10px 0 12px;color:var(--ink-mute);}
+.hist .hsearch input{border:none;outline:none;flex:1;font-size:12px;background:transparent;font-family:var(--font-sans);color:var(--ink);min-width:0;}
+.hist .hgrp{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--ink-mute);margin:12px 2px 6px;}
+.hitem{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin-bottom:7px;cursor:pointer;}
+.hitem:hover{border-color:var(--brass);}
+.hitem.cur{border-color:var(--brass);border-left:3px solid var(--brass);}
+.hitem .hq{font-size:12px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.hitem .hm{display:flex;gap:6px;align-items:center;margin-top:6px;font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);flex-wrap:wrap;}
+.hs{padding:1px 6px;border-radius:3px;font-size:9px;letter-spacing:.04em;}
+.hs.ok{background:var(--teal-soft);color:var(--teal);}
+.hs.no{background:var(--red-soft);color:var(--red);}
+.hs.cash{background:var(--fill);color:var(--ink-soft);}
+.hs.rev{background:var(--brass-soft);color:var(--brass-dark);}
+@media(max-width:1100px){.hist{display:none;}}
+
+/* ============ UPLOAD & DETAIL ============ */
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;}
+.ffield{display:flex;flex-direction:column;gap:5px;}
+.ffield label{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-mute);}
+.ffield input,.ffield select{border:1px solid var(--line);border-radius:5px;padding:8px 11px;font-size:13px;font-family:var(--font-sans);color:var(--ink);background:var(--surface);outline:none;}
+.dropzone{border:2px dashed var(--line);border-radius:8px;background:var(--surface);padding:26px;text-align:center;color:var(--ink-mute);font-size:13px;margin-bottom:16px;}
+.dropzone b{color:var(--teal);}
+/* The dropzone is a real drop target and a real button, so it has to LOOK like
+   one: a pointer, a focus ring for the keyboard, and an unmistakable state
+   while a file is over it. Without the hover/over states a dashed rectangle
+   reads as decoration, which is exactly what it used to be. */
+.dropzone{cursor:pointer;transition:border-color 140ms var(--ease,ease),background 140ms var(--ease,ease);}
+.dropzone:hover{border-color:var(--teal);color:var(--ink-soft);}
+.dropzone:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
+.dropzone.over{border-color:var(--teal);border-style:solid;background:var(--teal-soft);color:var(--teal);}
+/* A file IS attached: the zone stops advertising and starts reporting. */
+.dropzone.has{border-style:solid;border-color:var(--teal);background:var(--card);text-align:left;
+  display:flex;align-items:center;gap:13px;padding:16px 18px;}
+.dropzone.has .fic{font-size:22px;flex:none;}
+.dropzone.has .fnm{flex:1;min-width:0;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dropzone.has .fsz{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);letter-spacing:.06em;}
+.dropzone .drop-x{flex:none;background:none;border:1px solid var(--line);color:var(--ink-mute);
+  border-radius:var(--r-pill,3px);font-size:11px;padding:4px 10px;cursor:pointer;font-family:inherit;}
+.dropzone .drop-x:hover{border-color:var(--red);color:var(--red);}
+/* A refusal in the zone itself, next to the file that caused it. */
+.dropzone .drop-err{color:var(--red);font-size:12px;}
+.togglerow{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--line);padding:12px 14px;margin-top:14px;}
+.togglerow .sw2{width:34px;height:18px;border-radius:10px;background:var(--brass);position:relative;flex:none;margin-top:2px;}
+.togglerow .sw2::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);}
+.togglerow .sw2.off{background:var(--line);}
+.togglerow .sw2.off::after{right:auto;left:2px;}
+.dstat{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.dstat .db{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--line);padding:10px 13px;}
+.dstat .db .l{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;color:var(--ink-mute);}
+.dstat .db .v{font-size:14px;font-weight:600;color:var(--ink);margin-top:3px;}
+.pbar{height:8px;background:var(--bar-track);border-radius:4px;overflow:hidden;margin:8px 0 4px;}
+.pbar .fillp{height:100%;background:var(--brass);width:62%;}
+.stagerow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.stg{font-family:var(--font-mono);font-size:9px;padding:3px 8px;border-radius:3px;}
+.stg.done{background:var(--teal-soft);color:var(--teal);}
+.stg.now{background:var(--brass-soft);color:var(--brass-dark);}
+.stg.todo{background:var(--fill);color:var(--ink-mute);}
+/* ============ ACCESS CONTROL ============ */
+.accwrap{max-width:820px;}
+.dochead{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brass);padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.dochead h3{font-family:var(--font-serif);font-weight:600;font-size:17.5px;}
+.dochead .dm2{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-mute);margin-top:3px;}
+.dochead .sum{margin-left:auto;text-align:right;font-size:11.5px;color:var(--ink-soft);}
+.dochead .sum b{color:var(--teal);}
+.rule{background:var(--card);border:1px solid var(--line);margin-bottom:12px;}
+.rule .rh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line-soft);}
+.rule .rh .sw{width:34px;height:18px;border-radius:10px;background:var(--teal);position:relative;flex:none;cursor:pointer;}
+.rule .rh .sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--surface);}
+.rule .rh .sw.off{background:var(--line);}
+.rule .rh .sw.off::after{right:auto;left:2px;}
+.rule .rh .rt{font-weight:600;font-size:13.5px;}
+.rule .rh .rd{font-size:11.5px;color:var(--ink-mute);}
+.rule .rb{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.tagx{display:inline-flex;align-items:center;gap:7px;background:var(--teal-soft);border:1px solid var(--teal-line);color:var(--teal);border-radius:4px;padding:4px 10px;font-size:12px;font-weight:500;}
+.tagx.gold{background:var(--brass-soft);border-color:var(--brass-line);color:var(--brass-dark);}
+.tagx.usr{background:var(--fill);border-color:var(--usr-line);color:var(--ink-soft);}
+.tagx .x{cursor:pointer;color:inherit;opacity:.55;font-size:13px;}
+.addt{border:1px dashed var(--line);background:transparent;border-radius:4px;padding:4px 12px;font-size:12px;color:var(--ink-mute);cursor:pointer;font-family:var(--font-sans);}
+.addt:hover{border-color:var(--teal);color:var(--teal);}
+.rule.dis .rb{opacity:.45;}
+.savebar{display:flex;gap:10px;align-items:center;margin-top:16px;}
+.savebar .note{font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);}
+.acclog{margin-top:22px;}
+.acclog .qrow{background:var(--card);border:1px solid var(--line);border-bottom:none;}
+.acclog .qrow:last-child{border-bottom:1px solid var(--line);}
+.accpill{font-family:var(--font-mono);font-size:9px;padding:2px 7px;border-radius:3px;background:var(--fill);color:var(--ink-soft);white-space:nowrap;}
+@media(max-width:900px){
+  .sidebar{display:none;}
+  .cards{grid-template-columns:repeat(2,1fr);}
+  .two{grid-template-columns:1fr;}
+}
+
+/* ==========================================================================
+   ADDITIONS FOR THE LIVE PROTOTYPE
+   Everything above this line is the approved mockup stylesheet, verbatim.
+   Below: only what a real, interactive app needs and the mockup had no need
+   for — a login screen, error surfaces, and data-driven variants.
+   ========================================================================== */
+
+/* ---- login ---- */
+/* Its own scroller. html/body carry `overflow: hidden` for the app shell,
+   which manages its own scrolling — but the sign-in screen has no inner
+   scroller, so anything past the viewport was unreachable rather than merely
+   below the fold. At 1440x900 the box measured 1148px and the username,
+   password and Sign in button were all past the edge with no way to scroll to
+   them. `margin: auto` on the box centres it when there is room and stops
+   clipping the top when there is not. */
+.loginwrap{position:fixed;inset:0;overflow-y:auto;display:flex;justify-content:center;
+  padding:24px;background:var(--bg);}
+/* Wider than it was: the role groups sit in a responsive grid now, and the
+   extra width buys a third column, which is what takes the page from five
+   stacked rows to two. */
+.loginbox{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--brass);
+  max-width:1120px;width:100%;padding:22px 26px;margin:auto;
+  /* +10%, applied to the PANEL rather than to forty px values.
+
+     The type scale is the shared one (theme.css) and its rungs are sparse above
+     17px: 22 -> 28 is +27%, not +10%, so bumping each size to the next rung
+     would have overshot and pulled the login screen off the scale everything
+     else sits on. `zoom` scales the whole panel uniformly and keeps every
+     relationship — type, padding, borders, the grid — exactly as designed.
+
+     `zoom` and not `transform: scale()`: transform does not affect layout, so
+     the box would overflow its scroller and clip instead of scrolling. Where
+     zoom is unsupported the panel simply renders at 100%. */
+  zoom:1.1;}
+.loginbox h1{font-family:var(--font-serif);font-weight:600;font-size:22px;line-height:1.2;}
+.loginbox .tag{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--ink-mute);margin-top:6px;}
+.loginbox .lead{font-size:12.5px;color:var(--ink-soft);margin:18px 0 12px;}
+.personas{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:8px;margin-bottom:18px;}
+.persona{display:flex;gap:10px;align-items:center;text-align:left;background:var(--paper);border:1px solid var(--line);padding:9px 11px;cursor:pointer;font-family:var(--font-sans);}
+.persona:hover{border-color:var(--brass);background:var(--brass-soft);}
+.persona .av{width:28px;height:28px;border-radius:50%;background:var(--ink-surface);color:var(--on-dark);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none;}
+.persona .nm{font-size:12.5px;font-weight:600;color:var(--ink);}
+.persona .rl{font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);letter-spacing:.04em;}
+.loginform{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+.loginform .ffield{flex:1;min-width:170px;}
+
+/* ---- error / notice surfaces ---- */
+.alert{border:1px solid var(--red-line);background:var(--red-soft);color:var(--red-ink);padding:10px 14px;font-size:12.5px;margin-bottom:14px;}
+.alert .k{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;}
+.notice{border:1px solid var(--brass-line);background:var(--brass-soft);color:var(--brass-dark);padding:10px 14px;font-size:12.5px;margin-bottom:14px;}
+.empty{color:var(--ink-mute);font-size:12.5px;padding:14px 16px;background:var(--card);border:1px solid var(--line);}
+.loading{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-mute);padding:16px;}
+
+/* ---- data-driven variants the mockup hard-coded ---- */
+.pbar .fillp{width:0;}                         /* width set inline from job progress */
+.bar .col{min-height:2px;}
+.stat.sched{background:var(--fill);color:var(--ink-soft);}
+.stat.queued{background:var(--fill);color:var(--ink-mute);}
+.diffblk{border:1px solid var(--line-soft);background:var(--paper);padding:10px 13px;font-size:11.5px;margin-bottom:10px;}
+.diffblk .dh{font-family:var(--font-mono);font-size:9px;color:var(--brass-dark);letter-spacing:.08em;margin-bottom:6px;}
+.diffblk .old{color:var(--red-ink);}
+.diffblk .new{color:var(--teal);}
+.clausetbl td{font-size:12px;}
+.acclog .qrow b{font-weight:600;}
+.qrow .grow{flex:1;}
+.tagx.role{background:var(--brass-soft);border-color:var(--brass-line);color:var(--brass-dark);}
+.rule .rh .sw.ro{cursor:default;opacity:.75;}
+.cmt{border:1px solid var(--line);border-radius:5px;padding:8px 11px;font-size:12.5px;width:100%;font-family:var(--font-sans);color:var(--ink);}
+.ffield textarea{border:1px solid var(--line);border-radius:5px;padding:8px 11px;font-size:13px;font-family:var(--font-sans);}
+.revlist .qrow{background:var(--card);border:1px solid var(--line);border-bottom:none;}
+.revlist .qrow:last-child{border-bottom:1px solid var(--line);}
+.flagbox{border:1px solid var(--brass-line);background:var(--brass-tint);padding:10px 13px;margin-bottom:8px;}
+.flagbox .fh{font-family:var(--font-mono);font-size:10px;color:var(--brass-dark);letter-spacing:.06em;}
+.flagbox .fx{font-family:var(--font-serif);font-style:italic;font-size:12px;color:var(--ink-soft);margin-top:4px;}
+.oldwrap.open .oldbody{display:block;}
+.linkish{font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);cursor:pointer;}
+.linkish:hover{color:var(--teal);}
+
+/* ==========================================================================
+   VIEWPORT-LOCKED APP SHELL
+   The mockup is a static page, so it let the whole document scroll — which
+   scrolls the sidebar and the history panel away with the content. A live app
+   needs its chrome to stay put: sidebar, topbar and the Ask history panel are
+   fixed, and only the content region scrolls. On the Ask screen the chat
+   transcript is the single scrolling area, with the scope bar above and the ask
+   input below both pinned.
+   ========================================================================== */
+/* Lock the viewport on BOTH html and body: the root element's overflow is what
+   propagates to the viewport, so hiding it only on body is not enough if
+   anything ever makes the root taller. */
+html, body { height: 100%; max-height: 100%; overflow: hidden; }
+
+/* height AND max-height, so an overflowing child can never stretch the shell. */
+.app { height: 100vh; max-height: 100vh; overflow: hidden; }
+.sidebar { height: 100vh; overflow: hidden; }
+.sidebar .nav { overflow-y: auto; min-height: 0; }
+.sidebar .logo, .sidebar .userbox { flex: none; }
+
+.main { height: 100vh; min-height: 0; overflow: hidden; }
+.topbar { flex: none; }
+.content { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* ---- Ask screen: only the transcript scrolls ---- */
+.content.chat { overflow: hidden; padding-bottom: 0; }
+.content.chat > .screen { height: 100%; min-height: 0; }
+.askwrap { height: 100%; min-height: 0; }
+.askmain { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.askmain .scopebar { flex: none; }
+.askmain .thread { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 10px 2px; }
+/* .thread is a flex column, so its children default to flex-shrink:1 and would
+   COMPRESS to fit the container instead of overflowing it — the transcript would
+   never scroll and the answer cards (which are overflow:hidden) would be
+   clipped. Pin every turn to its natural height so the container scrolls. */
+.askmain .thread > * { flex: none; }
+/* Pinned below the transcript instead of sticky inside it. Same look, but the
+   input never drifts and never overlaps the last answer. */
+.askmain .askbar { flex: none; position: static; padding: 12px 0 6px; background: var(--paper); }
+
+/* ---- history panel: header pinned, list scrolls ---- */
+.hist { height: 100%; min-height: 0; display: flex; flex-direction: column; position: static; top: auto; }
+.hist .newq, .hist .hsearch { flex: none; }
+.hist .histlist { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+/* Re-assert the mockup's own breakpoint: it hides the history panel below
+   1100px, and the `display:flex` above would otherwise override that rule
+   simply by coming later in the file. */
+@media (max-width: 1100px) { .hist { display: none; } }
+
+/* Restrained scrollbars so three scroll regions do not shout. */
+.content, .askmain .thread, .hist .histlist, .sidebar .nav { scrollbar-width: thin; }
+.content::-webkit-scrollbar, .askmain .thread::-webkit-scrollbar,
+.hist .histlist::-webkit-scrollbar, .sidebar .nav::-webkit-scrollbar { width: 8px; }
+.content::-webkit-scrollbar-thumb, .askmain .thread::-webkit-scrollbar-thumb,
+.hist .histlist::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 4px; }
+.sidebar .nav::-webkit-scrollbar-thumb { background: var(--rail-hover); border-radius: 4px; }
+.content::-webkit-scrollbar-track, .askmain .thread::-webkit-scrollbar-track,
+.hist .histlist::-webkit-scrollbar-track, .sidebar .nav::-webkit-scrollbar-track { background: transparent; }
+
+/* Only genuinely small screens fall back to normal page scrolling — 900px is the
+   mockup's own breakpoint for hiding the sidebar. Deliberately NOT 1100px: the
+   mockup hides the history panel there, but the transcript should still scroll
+   inside its own region on a mid-width window rather than scrolling the page. */
+@media (max-width: 900px) {
+  html, body { overflow: auto; max-height: none; height: auto; }
+  .app, .sidebar, .main { height: auto; max-height: none; min-height: 100vh; overflow: visible; }
+  .content, .content.chat { overflow: visible; }
+  .askmain, .askwrap { height: auto; }
+  .askmain .thread { overflow: visible; }
+  .askmain .askbar { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--paper) 30%); }
+}
+
+/* ==========================================================================
+   QUERY-TERM HIGHLIGHTING + CLICKABLE SOURCES
+   ========================================================================== */
+
+/* Words from the question, marked in the answer and in the cited clause text.
+   Kept close to the brass accent so it reads as emphasis, not as a warning. */
+mark.hl {
+  background: var(--brass-hi);
+  color: inherit;
+  padding: 0 1.5px;
+  border-radius: 2px;
+  box-shadow: inset 0 -1px 0 rgba(169,130,47,.45);
+}
+.sx mark.hl { background: var(--brass-hi-2); font-style: inherit; }
+.norel mark.hl { background: var(--red-hi); box-shadow: inset 0 -1px 0 rgba(168,64,47,.4); }
+
+/* .src already carries cursor:pointer in the mockup — make the affordance visible
+   and reveal the OPEN cue on hover. */
+.src { transition: border-color .12s, background .12s; }
+.src:hover { border-left-color: var(--brass-dark); background: var(--surface-3); }
+.src:hover .opensrc { opacity: 1; }
+.opensrc {
+  margin-left: auto; font-family: var(--font-mono); font-size: 9px;
+  letter-spacing: .08em; color: var(--brass-dark); opacity: 0; transition: opacity .12s;
+  white-space: nowrap;
+}
+.oldsrc { cursor: pointer; }
+.oldsrc:hover { border-left-color: var(--old-line-2); background: var(--surface-2); }
+
+/* The clause the answer cited, when a document is opened from a citation. */
+.clausetbl tr.citedrow > td { background: var(--brass-wash); box-shadow: inset 3px 0 0 var(--brass); }
+.clausetbl tr.citedrow:hover > td { background: var(--brass-wash-2); }
+.citedtag {
+  display: inline-block; margin-left: 6px; font-family: var(--font-mono);
+  font-size: 9px; letter-spacing: .06em; background: var(--brass); color: var(--on-dark);
+  padding: 1px 5px; border-radius: 2px; vertical-align: 1px;
+}
+
+/* Back control above the document header. STICKY, because opening a citation
+   scrolls the cited clause into view — a merely top-of-page button would be
+   scrolled off exactly when it is needed. */
+.backbar {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  position: sticky; top: 0; z-index: 5;
+  padding: 4px 0 8px; background: var(--paper);
+  box-shadow: 0 6px 8px -6px rgba(28,43,69,.18);
+}
+.backbar .btn { padding: 6px 12px; font-size: 12px; }
+.backnote {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em;
+  color: var(--brass-dark); background: var(--brass-soft);
+  border: 1px solid var(--brass-line); padding: 3px 8px; border-radius: 3px;
+}
+
+/* Whole library rows are clickable — give them the hand cursor and a clearer
+   hover than the mockup's static table had, plus keep nested targets distinct. */
+tr.clickrow { cursor: pointer; }
+tr.clickrow:hover > td { background: var(--surface-3); }
+tr.clickrow:hover .dt { color: var(--brass-dark); }
+tr.clickrow:active > td { background: var(--sunken); }
+.accpill[data-acc] { cursor: pointer; }
+.accpill[data-acc]:hover { background: var(--brass-soft); color: var(--brass-dark); }
+tr.clickrow .btn.ghost:hover { border-color: var(--brass); color: var(--brass-dark); }
+
+/* Audit log: the asked question is the primary content of a Q&A row. */
+.qasked {
+  font-family: var(--font-serif); font-size: 13px; color: var(--ink);
+  line-height: 1.45; margin-bottom: 3px;
+}
+.qmeta { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); line-height: 1.5; }
+.noclause { color: var(--red); }
+.cachedtag { color: var(--ink-soft); }
+
+/* Top-bar toggle for historical scope, sitting beside the DOCS INDEXED badge.
+   Styled as a badge so it belongs to that row, but clickable and clearly stateful:
+   dashed + muted when off, solid ink when on. */
+.badge.tog {
+  cursor: pointer; border: 1px dashed var(--line); background: var(--fill);
+  color: var(--ink-mute); user-select: none; white-space: nowrap;
+}
+.badge.tog:hover { border-color: var(--brass); color: var(--brass-dark); background: var(--brass-soft); }
+.badge.tog.on {
+  background: var(--ink-surface); color: var(--on-dark); border: 1px solid var(--ink-surface);
+}
+.badge.tog.on:hover { background: var(--ink-hover); color: var(--on-dark); border-color: var(--ink-hover); }
+
+/* Upload form: approver routing and search-access choices. */
+.routeopt { display: flex; flex-direction: column; gap: 6px; }
+.radiorow { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; font-size: 12.5px; }
+.radiorow input { margin-top: 3px; flex: none; }
+.radiorow .rd { display: block; font-size: 11.5px; color: var(--ink-mute); margin-top: 1px; }
+.approverlist {
+  margin-top: 10px; border: 1px solid var(--line); background: var(--paper);
+  padding: 8px 10px; max-height: 190px; overflow-y: auto;
+}
+.approver {
+  display: flex; gap: 9px; align-items: flex-start; cursor: pointer;
+  font-size: 12.5px; padding: 5px 4px; border-bottom: 1px solid var(--line-soft);
+}
+.approver:last-child { border-bottom: none; }
+.approver:hover { background: var(--surface); }
+.approver input { margin-top: 3px; flex: none; }
+.approver .rd { display: block; font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); margin-top: 1px; }
+.approver.self { opacity: .55; cursor: not-allowed; }
+
+/* Reference documents behind an answer (B2) — a bibliography with real files. */
+.refwrap { margin: 0 18px 14px; border: 1px solid var(--line-soft); background: var(--surface-4); }
+.refhead {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em;
+  color: var(--brass-dark); background: var(--brass-soft);
+  padding: 6px 12px; border-bottom: 1px solid var(--brass-edge);
+}
+.refhead.sub { background: var(--paper); color: var(--ink-mute); border-top: 1px solid var(--line-soft); }
+.ref { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px;
+  padding: 9px 12px; border-bottom: 1px solid var(--line-soft); align-items: center; }
+.ref:last-child { border-bottom: none; }
+.ref.related { background: var(--surface-2); }
+.rf1 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rfdoc { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.rfcode, .rffile { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); }
+.rffile { background: var(--fill); border: 1px solid var(--line); padding: 1px 6px; border-radius: 3px; color: var(--ink-soft); }
+.rf2 { grid-column: 1; font-size: 11px; color: var(--ink-mute); }
+.rf3 { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.rf3 .btn { padding: 4px 9px; font-size: 11px; font-weight: 500; text-decoration: none; }
+.rfno { font-family: var(--font-mono); font-size: 9px; color: var(--red); max-width: 190px; white-space: normal; text-align: right; }
+@media (max-width: 900px) { .ref { grid-template-columns: 1fr; } .rf3 { grid-column: 1; grid-row: auto; } }
+
+/* ==========================================================================
+   MODERN LAYER — visual only
+   Structure, class names and wording stay exactly as the approved mockup; this
+   layer supplies what a static mockup never needed: a consistent radius and
+   elevation scale, hover/press feedback, and real transitions.
+   ========================================================================== */
+
+.app { box-shadow: var(--sh-4); }
+.topbar { box-shadow: var(--sh-1); position: relative; z-index: 2; }
+
+/* cards & panels */
+.panel, table, .kpi, .rule, .dochead, .dropzone, .flagbox, .diffblk, .refwrap, .approverlist {
+  border-radius: var(--r-md);
+  box-shadow: var(--sh-1);
+}
+.panel, table { overflow: hidden; }
+.kpi { border-top-left-radius: var(--r-xs); border-top-right-radius: var(--r-xs); transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.kpi:hover { box-shadow: var(--sh-2); transform: translateY(-1px); }
+.rule { transition: box-shadow var(--dur) var(--ease); }
+.rule:hover { box-shadow: var(--sh-2); }
+
+/* controls */
+.chip { transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.chip:hover:not(.sel) { border-color: var(--brass); color: var(--brass-dark); background: var(--brass-soft); }
+.search, .ffield input, .ffield select, .cmt { border-radius: var(--r-sm); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.search:focus-within { border-color: var(--brass); box-shadow: var(--ring); }
+.askrow { border-radius: var(--r-lg); box-shadow: var(--sh-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.askrow:focus-within { border-color: var(--brass); box-shadow: var(--sh-2), var(--ring); }
+.fb, .srcbtn { border-radius: var(--r-pill); transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background var(--dur) var(--ease); }
+
+/* nav */
+.nav a { transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.nav a .pill { border-radius: var(--r-pill); }
+
+/* thread */
+.a { border-radius: var(--r-xs) var(--r-lg) var(--r-lg) var(--r-lg); box-shadow: var(--sh-1); }
+.q { border-radius: var(--r-lg) var(--r-lg) var(--r-xs) var(--r-lg); box-shadow: var(--sh-1); }
+.norel { border-radius: var(--r-xs) var(--r-lg) var(--r-lg) var(--r-lg); }
+.src, .ref { transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.src { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.src:hover { box-shadow: var(--sh-1); }
+.cite { border-radius: var(--r-sm); transition: background var(--dur) var(--ease); }
+.hitem { transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.hitem:hover { box-shadow: var(--sh-1); transform: translateX(1px); }
+
+/* badges & pills */
+.badge, .stat, .accpill, .tagx, .stg, .pill { border-radius: var(--r-pill); }
+.stat, .accpill { padding-left: 9px; padding-right: 9px; }
+.tagx { border-radius: var(--r-sm); }
+
+/* tables */
+th { position: sticky; top: 0; z-index: 1; backdrop-filter: blur(4px); }
+tr.clickrow { transition: background var(--dur) var(--ease); }
+
+/* screen transition */
+.screen.on { animation: fadein 180ms var(--ease); }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* progress */
+.pbar { border-radius: var(--r-pill); background: var(--bar-track); }
+.pbar .fillp { border-radius: var(--r-pill); transition: width 300ms var(--ease); }
+
+/* login */
+.loginbox { border-radius: var(--r-lg); box-shadow: var(--sh-3); }
+.persona { border-radius: var(--r-md); transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.persona:hover { transform: translateY(-1px); }
+
+/* drawer-ish overlays already carry their own radius */
+.backbar { backdrop-filter: blur(6px); }
+
+/* ==========================================================================
+   FILE VIEWER POPUP — a source file opens here, not in a new browser tab
+   ========================================================================== */
+.fv { position: fixed; inset: 0; z-index: 140; display: none; padding: 30px;
+  background: rgba(10, 14, 20, .5); backdrop-filter: blur(2px);
+  align-items: center; justify-content: center; }
+.fv.open { display: flex; }
+.fvbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg);
+  box-shadow: var(--sh-4); width: min(1000px, 100%); height: min(88vh, 100%);
+  display: flex; flex-direction: column; overflow: hidden; animation: fvin 180ms var(--ease); }
+@keyframes fvin { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+.fvhead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.fvhead .t { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38%; }
+.fvhead .sp { flex: 1; }
+.fvhead .x { background: none; border: 1px solid var(--line); border-radius: var(--r-sm);
+  width: 26px; height: 26px; font-size: 12px; line-height: 1; cursor: pointer; color: var(--ink-soft);
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.fvhead .x:hover { border-color: var(--red); color: var(--red); }
+.fvacts { display: flex; align-items: center; gap: 8px; }
+.fvacts .dl, .fvacts .inapp { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 5px 11px;
+  color: var(--ink-soft); text-decoration: none; cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.fvacts .dl:hover, .fvacts .inapp:hover { border-color: var(--teal); color: var(--teal); }
+.fvtabs { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.fvtabs button { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em;
+  background: var(--card); border: none; padding: 5px 12px; color: var(--ink-mute); cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.fvtabs button + button { border-left: 1px solid var(--line); }
+.fvtabs button:hover { color: var(--ink); }
+.fvtabs button.on { background: var(--ink-surface); color: var(--on-ink); }
+.fvmeta { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute);
+  padding: 8px 16px; border-bottom: 1px solid var(--line-soft); background: var(--bg); line-height: 1.7; }
+.fvbody { flex: 1; overflow: auto; background: var(--bg); }
+.fvframe { width: 100%; height: 100%; border: none; display: block; background: var(--card); }
+.fvnote { font-family: var(--font-mono); font-size: 9px; letter-spacing: .05em;
+  color: var(--brass-dark); background: var(--brass-soft); border-bottom: 1px solid var(--brass-line);
+  padding: 7px 16px; position: sticky; top: 0; z-index: 1; }
+.ftxt { font-family: var(--font-serif); font-size: 14.5px; line-height: 1.75; color: var(--ink);
+  white-space: pre-wrap; word-wrap: break-word; margin: 0; padding: 20px 26px 40px;
+  background: var(--card); min-height: 100%; }
+.ftxt mark.hl { background: var(--brass-hi); }
+.fvload { font-family: var(--font-mono); font-size: 10px; color: var(--ink-mute); padding: 22px 16px; }
+.fverr { background: var(--red-soft); border: 1px solid var(--red-line); border-radius: var(--r-md);
+  padding: 13px 16px; margin: 16px; font-size: 13.5px; color: var(--red-ink); line-height: 1.6; }
+.fverr b { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; margin-bottom: 5px; }
+
+@media (max-width: 900px) {
+  .fv { padding: 0; }
+  .fvbox { height: 100%; border-radius: 0; border: none; }
+  .fvhead .t { max-width: 30%; }
+  .fvacts .inapp { display: none; }
+}
+
+/* extracted-text structure — markers kept, only dimmed */
+.ftxt .fh { font-weight: 600; display: inline; }
+.ftxt .fh.h1 { font-size: 17.5px; }
+.ftxt .fh.h2 { font-size: 15.5px; }
+.ftxt .fm { font-family: var(--font-mono); font-size: .72em; color: var(--ink-mute); opacity: .55; font-weight: 400; }
+.ftxt .fa { font-weight: 600; }
+.dochead .sum { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+
+/* The demo corpus uses real PPCBank product names, so generated text says so
+   wherever it is shown. A document PPCBank uploads never carries this. */
+.specimen {
+  display: inline-block; margin-left: 8px; padding: 2px 7px;
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .09em;
+  background: var(--red-soft); color: var(--red-ink);
+  border: 1px solid var(--red-line); border-radius: var(--r-sm); white-space: nowrap;
+}
+
+/* ==========================================================================
+   MANAGEABLE SETTINGS CARDS — the four that open a detail table
+   ========================================================================== */
+.rule.manageable { cursor: pointer; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.rule.manageable:hover { border-color: var(--teal); box-shadow: var(--sh-2); }
+.rule.manageable:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--teal); }
+.rule.manageable:hover .rt { color: var(--teal); }
+.rule.manageable .rh { align-items: flex-start; }
+
+/* The gear sits at the top-right of the card header and slides its arrow on
+   hover, so the card reads as an entry point rather than a static summary. */
+.managebtn {
+  margin-left: auto; flex: none; align-self: center;
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 5px 10px; color: var(--ink-soft); cursor: pointer; white-space: nowrap;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.managebtn .ar { display: inline-block; transition: transform var(--dur) var(--ease); }
+.rule.manageable:hover .managebtn { border-color: var(--teal); color: var(--teal); background: var(--teal-soft, var(--paper)); }
+.rule.manageable:hover .managebtn .ar { transform: translateX(3px); }
+
+/* Detail-pane tables are wider than the reading column; let them scroll on
+   their own rather than pushing the page sideways. */
+.panel { overflow-x: auto; }
+.panel table { min-width: 720px; }
+/* Opt out of that floor. It exists so a wide settings table is not crushed, but
+   a five-column summary inside a HALF-width panel does not need 720px — it just
+   pushed its last column off the edge behind a scrollbar, which is how the COST
+   column went missing the moment this table was added. */
+.panel table.fit { min-width: 0; }
+.panel table.fit th, .panel table.fit td { padding-left: 10px; padding-right: 10px; }
+.panel td .accpill { margin: 1px 2px 1px 0; }
+.mono { font-family: var(--font-mono); }
+
+/* ==========================================================================
+   ADMINISTRATION — row actions, add buttons
+   (the form modal and the button base moved to theme.css: both clients use them)
+   ========================================================================== */
+
+/* Row actions and the add control in a panel header */
+td.acts { white-space: nowrap; }
+td.acts button {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: .04em;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 3px 7px; margin: 1px 2px 1px 0; color: var(--ink-soft); cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+td.acts button:hover { border-color: var(--teal); color: var(--teal); }
+td.acts button.warn:hover { border-color: var(--red); color: var(--red); }
+.addbtn {
+  margin-left: 12px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .05em;
+  background: var(--ink-surface); color: var(--on-ink); border: 1px solid var(--ink-surface);
+  border-radius: var(--r-sm); padding: 4px 10px; cursor: pointer;
+  transition: filter var(--dur) var(--ease); }
+.addbtn:hover { filter: brightness(1.25); }
+tr.dim > td { opacity: .55; }
+
+/* The small brass label that titles a sub-section inside a wrapper (version
+   history, approval history, access change log). The mockup styles it inline in
+   five places; naming it keeps the two front ends from drifting apart. */
+.sectionlbl {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+  color: var(--brass-dark); margin: 0 0 8px; }
+
+/* A branch header inside the departments table. The org chart is a tree
+   (BRANCH > DEPARTMENT > EMPLOYEE) and a flat table cannot show that, so the
+   parent gets its own spanning row and its children are indented under it. */
+tr.grouprow > td {
+  background: var(--ink-surface); color: var(--on-ink);
+  font-size: 10px; letter-spacing: .1em; padding: 7px 12px;
+  border-top: 1px solid var(--line); }
+
+/* ---------------------------------------------------------------- brand mark
+   PPCBank's own logo, taken from the bank's website (see prototype/README.md
+   §3c for provenance). Three slots, three variants:
+
+     .brandlogo       the WHITE lockup, for the navy sidebar
+     .brandlogo.wide  the COLOUR lockup, for the light login card
+     .brandmark       the square mark on its own, for a rail or a favicon
+
+   Sized by height so the 240x48 artwork keeps its ratio at any scale, and
+   never stretched: width is always auto. */
+.brandlogo { display: block; height: 26px; width: auto; }
+.brandlogo.wide { height: 34px; margin: 0 0 15px; }
+.brandmark { display: block; height: 26px; width: 26px; }
+
+/* The sidebar: the lockup carries the bank, so the line under it names the
+   SYSTEM rather than repeating "PPCBank". */
+.logo .brandlogo { margin-bottom: 11px; }
+
+/* ==========================================================================
+   SIGN-IN ROLE GROUPS
+
+   The seeded personas used to be one flat grid, which made the screen a list of
+   names when the point of it is the ROLES — the whole demo is that each role
+   sees a different product. They are grouped by role now, most-privileged first
+   (the order the API sends, §8.0(5)), with one accent colour per role.
+
+   Colour never carries the meaning on its own: the group is titled with the
+   role in words and every card repeats it as a badge, so the screen still reads
+   correctly for someone who cannot separate the hues, or in print. The colour
+   is the fast path to "where are the approvers", not the only path.
+
+   A person holding two roles is filed under the higher one and badged with THAT
+   one — one card per human, one badge on it. They do still hold both keys
+   (§8.0(2): multiple roles = the union of their menus); the card's tooltip
+   lists them. A sign-in shortcut is not the place to teach the permission
+   model, and a second badge turned the card into a legend.
+   ========================================================================== */
+.personas{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;}
+
+/* The sign-in language switch. Top-right of the panel, above everything: it
+   changes what every other string on the screen says, so it has to be findable
+   before you have read any of them. */
+.signinlang{display:flex;justify-content:flex-end;gap:5px;margin-bottom:2px;}
+.slbtn{font:inherit;font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;
+  cursor:pointer;padding:3px 9px;border-radius:var(--r-pill,3px);
+  background:var(--surface);border:1px solid var(--line);color:var(--ink-mute);}
+.slbtn:hover{border-color:var(--brass);color:var(--brass-dark);}
+.slbtn.on{background:var(--brass-soft);border-color:var(--brass-line);color:var(--brass-dark);font-weight:600;}
+/* The same control in the topbar. It keeps the .slbtn look on purpose — the
+   language you pick at sign-in IS the language of the workspace, one setting on
+   two surfaces, so it should not look like a second unrelated switch. Only the
+   layout differs: inline with the badges rather than right-aligned above a form. */
+.topbarlang{justify-content:flex-start;margin-bottom:0;flex:none;}
+
+.rolegrp{--role:var(--role-none);--role-soft:var(--role-none-soft);--role-line:var(--role-none-line);}
+.rolegrp[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}
+.rolegrp[data-role="AUDITOR"]{--role:var(--role-auditor);--role-soft:var(--role-auditor-soft);--role-line:var(--role-auditor-line);}
+.rolegrp[data-role="APPROVAL_MANAGER"]{--role:var(--role-approval);--role-soft:var(--role-approval-soft);--role-line:var(--role-approval-line);}
+.rolegrp[data-role="DOC_MANAGER"]{--role:var(--role-doc);--role-soft:var(--role-doc-soft);--role-line:var(--role-doc-line);}
+.rolegrp[data-role="STAFF"]{--role:var(--role-staff);--role-soft:var(--role-staff-soft);--role-line:var(--role-staff-line);}
+
+.rolehd{display:flex;align-items:center;gap:8px;padding:0 2px 7px;
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.13em;
+  color:var(--role);text-transform:uppercase;}
+.rolehd .sw{width:9px;height:9px;border-radius:2px;background:var(--role);flex:none;}
+.rolehd .ct{color:var(--ink-mute);letter-spacing:.06em;}
+.rolehd .ln{flex:1;height:1px;background:var(--role-line);}
+
+/* The groups themselves tile. Five stacked full-width rows is what made the
+   screen taller than any laptop; at three across it is two rows. */
+.personas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:13px 16px;}
+.rolegrp{min-width:0;}
+/* Cards inside a group sit side by side while they fit, then stack. */
+.rolerow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
+
+/* The card takes the group's accent: a left edge that identifies the role at a
+   glance, and an avatar in the same colour so the two read as one unit. */
+.rolegrp .persona{border-left:3px solid var(--role);}
+.rolegrp .persona:hover{border-color:var(--role);background:var(--role-soft);}
+.rolegrp .persona .av{background:var(--role);}
+
+/* ------------------------------------------------- the card IS the sign-in
+ * A clickable panel that reads like a description is a panel nobody clicks, so
+ * on hover the card says what will happen in words.
+ *
+ * ABSOLUTE, and the card clips it: this is the one thing that must not take
+ * layout space. The role summary was once a hover-revealed COLUMN, and it
+ * stretched every row to the height of its tallest panel — the box grew past
+ * the viewport and the form at the bottom became unreachable. Same trap.
+ *
+ * pointer-events:none so the strip can never eat the click it is advertising.
+ */
+.rolegrp .persona{position:relative;overflow:hidden;}
+.persona .pgo{position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+  /* NOT background:var(--role). A solid role fill under 9px white text measured
+     3.55:1 for the gold in light mode and 2.4-2.9:1 for EVERY role in dark,
+     where --role is a light pastel. --ink-surface is the token for a dark
+     surface in both themes (13.0:1 / 12.1:1 against --on-ink); the role keeps
+     its identity on the top edge instead of under the words. */
+  background:var(--ink-surface);color:var(--on-ink);border-top:2px solid var(--role);
+  font-family:var(--font-mono);
+  font-size:9px;letter-spacing:.07em;text-transform:uppercase;padding:4px 8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  /* +1px, not a flat 100%: translateY(100%) of a fractional height rounds to
+     one visible pixel of gold at the card's bottom edge, which reads as a
+     rendering artifact rather than a hidden element. */
+  transform:translateY(calc(100% + 1px));transition:transform var(--dur) var(--ease);}
+/* :focus-visible too — the cards are buttons, and tabbing through them is how
+   this screen is used without a mouse. */
+.persona:hover .pgo,.persona:focus-visible .pgo{transform:translateY(0);}
+
+/* The escape hatch, not the main road: a text link, not a button that competes
+   with eight gold-edged cards above it. */
+.revealform{display:block;margin:0 auto;background:none;border:0;padding:6px 8px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;
+  /* --ink-soft, not --ink-mute: mute measured 3.61:1 behind 10px uppercase mono,
+     which is not large text by any definition. */
+  text-transform:uppercase;color:var(--ink-soft);cursor:pointer;
+  border-bottom:1px dotted var(--line);}
+.revealform:hover{color:var(--brass-dark);border-bottom-color:var(--brass);}
+
+/* The role this card is filed under, in words — so the group's colour is never
+   the only thing carrying the meaning. */
+.rolechips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.rolechip{font-family:var(--font-mono);font-size:9px;letter-spacing:.07em;
+  padding:1px 5px;border-radius:var(--r-sm);white-space:nowrap;
+  background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
+
+
+/* ==========================================================================
+   ONE ROW PER USER — Settings → Users & Roles
+
+   Two separate things were breaking the line, and both had to go:
+
+   1. The label wrapped INSIDE the badge, so "◆ SUPER ADMIN" came out as two
+      lines with "ADMIN" alone underneath. A badge is one token and must never
+      break mid-label — that is true everywhere .tagx is used, not just here.
+   2. A second badge wrapped BELOW the first, so a two-role person was twice the
+      height of everyone else and the table read as ragged.
+
+   The panel already scrolls horizontally (.panel has overflow-x: auto), so a
+   person with an unusual number of roles widens the column and the table
+   scrolls, rather than silently going back to stacking.
+   ========================================================================== */
+.tagx{white-space:nowrap;}
+.roleset{white-space:nowrap;}
+.roleset .tagx+.tagx{margin-left:6px;}
+
+/* ==========================================================================
+   DATE RANGE — Audit Logs and Document Library
+
+   Sits in the same .toolrow as the chips, so a date is visibly one more filter
+   rather than a separate mode. Two inputs and nothing else: either side may be
+   left empty, because "everything since Monday" and "everything up to the audit
+   date" are both real questions and a mandatory pair would refuse them.
+
+   The clear button only exists while a bound is set — an always-present ✕ next
+   to two empty fields reads as an error state.
+   ========================================================================== */
+.daterange{display:inline-flex;align-items:center;gap:6px;flex:none;}
+.daterange .lbl{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;
+  color:var(--ink-mute);}
+.daterange input{font-family:var(--font-mono);font-size:11px;color:var(--ink);
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:4px 7px;line-height:1.2;}
+.daterange input:focus{outline:none;border-color:var(--brass);box-shadow:var(--ring);}
+.daterange .sep{color:var(--ink-mute);font-size:11px;}
+.daterange .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
+  font-size:12px;line-height:1;padding:3px 5px;border-radius:var(--r-sm);}
+.daterange .clr:hover{color:var(--red);background:var(--red-soft);}
+
+/* The browser's own calendar glyph is near-black and ignores the theme, so it
+   disappears against a dark field. Dimming it is the one thing that can be done
+   to it from CSS. */
+.daterange input::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer;}
+.daterange input::-webkit-calendar-picker-indicator:hover{opacity:.9;}
+
+/* ==========================================================================
+   SIGN-IN, NARROW SCREENS
+
+   The box is 820px wide with 34px of padding and a grid of 238px cards. That is
+   comfortable on a laptop and wrong on a phone: the padding alone eats a fifth
+   of a 360px screen, and a 238px minimum forces one card per row anyway — but
+   only after the grid has already reserved the width.
+
+   Three steps rather than one, because the page fails in three different ways
+   as it narrows: first the cards stop fitting two-across, then the padding
+   starts to matter, then the sign-in row cannot hold two fields and a button.
+   ========================================================================== */
+@media(max-width:680px){
+  .loginwrap{padding:12px;align-items:flex-start;}
+  .loginbox{padding:22px 18px;}
+  .rolerow{grid-template-columns:1fr;}
+  /* A name long enough to wrap must not push the card wider than its column. */
+  .persona{min-width:0;}
+  .persona .nm,.persona .rl{overflow-wrap:anywhere;}
+}
+
+@media(max-width:460px){
+  .loginwrap{padding:0;}
+  /* Edge to edge: a border and a page margin at this width is two frames around
+     the same thing, and the outer one costs 24px of usable width. */
+  .loginbox{padding:18px 14px;border-left:none;border-right:none;min-height:100vh;}
+  .loginbox h1{font-size:20px;}
+  .loginform{gap:10px;}
+  .loginform .ffield{flex:1 1 100%;min-width:0;}
+  .loginform .btn{width:100%;}
+  /* The group heading is a mono caption; at this size the tracking is what
+     makes it wrap, not the words. */
+  .rolehd{letter-spacing:.08em;}
+}
+
+/* ==========================================================================
+   WHAT THE ROLE CAN DO — right of its cards, on hover
+
+   Reserved, not inserted. The panel always occupies its space and only changes
+   opacity, so the cards never move as the pointer arrives — a row that shifts
+   under the cursor on the way to a button is worse than no explanation at all.
+
+   `grid-column-end: -1` rather than a fixed span: the panel lands in whatever
+   track follows the last card and stretches to the end of the row, so a group
+   with one card and a group with three both fill the space to the right
+   without either being told how many cards it has.
+
+   Revealed on :hover AND :focus-within — a keyboard tabbing through the cards
+   gets the same sentence a mouse does. It is NOT aria-hidden: with the title
+   tooltip gone this panel is the only place the sentence exists, so hiding it
+   from a screen reader would remove the explanation entirely for anyone using
+   one. opacity:0 keeps it in the accessibility tree, which is what we want.
+   ========================================================================== */
+.rolewhat .sum{display:block;}
+/* Under the cards and always shown. It used to be a reserved column revealed
+   on hover, which cost more than it bought: the column stretched every row to
+   the height of its tallest panel, and hover puts the only explanation of a
+   role out of reach of a touch screen entirely. */
+.rolewhat{display:flex;flex-direction:column;gap:4px;
+  margin-top:7px;padding:7px 2px 0;border-top:1px solid var(--role-line);
+  font-size:11.5px;line-height:1.5;color:var(--ink-mute);}
+/* The screens the role gets, as chips. Mono and small so they read as a list
+   of names rather than as more prose, and tinted with the role colour the
+   group header already uses. */
+/* Where the role lands. Named because two of these groups never reach the
+   admin workspace at all, and a list of screens with no destination on it
+   reads as though everybody sees the same app. */
+.rolewhat .lands{font-size:11px;color:var(--ink-mute);}
+.rolewhat .lands b{color:var(--role);font-weight:600;}
+.rolemenus{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px;}
+/* Which surface the row belongs to. Muted and narrow so it labels the row
+   without competing with the screen names after it. */
+.rolemenus .rmw{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;
+  color:var(--ink-mute);min-width:66px;flex:none;}
+.rolemenus .rm{font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;
+  padding:2px 7px;border-radius:var(--r-pill,3px);white-space:nowrap;
+  background:var(--role-soft);color:var(--role);border:1px solid var(--role-line);}
+/* THE screen this role is for — one chip per panel, derived server-side from
+   the rarest permission the role holds (see markSignature in src/api.js).
+
+   Filled in the role colour rather than tinted by it, so the eye finds one chip
+   per panel before it reads any of them: five panels of six chips read as five
+   similar lists, and the whole point of the screen is that they are not.
+
+   Bold AND filled AND ringed — three signals, because bold alone at 9px mono is
+   almost invisible, and colour alone is not a signal at all for the ~8% of men
+   who cannot separate these hues.
+
+   NOT background:var(--role) with white on it. That is the pair I had just
+   measured at 3.55:1 for the gold in light mode and 2.4-2.9:1 for every role in
+   dark, where --role is a pale tint. --ink-surface / --on-ink is the token pair
+   for a dark fill in both themes; the role identity rides on the ring and the
+   panel around it, which is where it was already coming from. */
+.rolemenus .rm.sig{background:var(--ink-surface);color:var(--on-ink);
+  border-color:var(--ink-surface);font-weight:700;letter-spacing:.06em;
+  box-shadow:0 0 0 2px var(--role);}
+
+.rolewhat .also{font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;
+  color:var(--role);}
+
+/* Both of these are gone with the hover. The panel sits below the cards at
+   every width now, and it is always visible — so there is nothing left for a
+   narrow breakpoint or a touch device to put right. */
+
+/* ==========================================================================
+   DEPARTMENT PICKER — one department, searchable
+
+   Replaces a checkbox list nineteen departments long. That list made creating a
+   single teller a scroll through the whole bank, and its two columns of
+   checkboxes made "which one did I tick" a question you had to re-read to
+   answer.
+
+   The list is absolutely positioned so opening it does not push the fields
+   below it down the dialog — a form that grows as you type is a form where the
+   Create button moves out from under the cursor.
+   ========================================================================== */
+.deptpick{position:relative;}
+.deptsearch{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:8px 11px;font-size:13px;font-family:var(--font-sans);
+  color:var(--ink);background:var(--surface);outline:none;}
+.deptsearch:focus{border-color:var(--brass);box-shadow:var(--ring);}
+
+/* FIXED, not absolute, and placed by script. The dialog body scrolls
+   (.edbody has overflow-y:auto), and an absolutely positioned list is clipped
+   by the nearest scrolling ancestor — which is exactly what cut this list off
+   at the dialog footer, showing two departments out of nineteen. Fixed takes it
+   out of that box; left/top/width are written inline from the input rect, and
+   it flips above the field when there is no room below. */
+.deptopts{position:fixed;z-index:60;max-height:210px;overflow-y:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);
+  box-shadow:var(--sh-3);padding:4px;}
+.deptopt{display:block;width:100%;text-align:left;background:none;border:none;
+  font:inherit;font-size:12.5px;color:var(--ink);padding:7px 9px;border-radius:var(--r-sm);
+  cursor:pointer;transition:background var(--dur) var(--ease);}
+.deptopt:hover{background:var(--paper);}
+.deptopt.on{background:var(--brass-soft);color:var(--brass-dark);}
+.deptnone{font-size:12px;color:var(--ink-mute);padding:8px 9px;}
+
+/* What you picked, kept in sight — the search box empties after a choice, so
+   without this the field would look untouched the moment you made it. */
+.deptchosen{display:flex;align-items:center;gap:9px;margin-top:7px;
+  padding:7px 9px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r-sm);}
+.deptchosen .pickd{font-size:12.5px;color:var(--ink);flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.deptchosen .mgr{font-family:var(--font-mono);font-size:10px;
+  color:var(--ink-mute);display:flex;align-items:center;gap:5px;flex:none;}
+.deptchosen .clr{background:none;border:none;color:var(--ink-mute);cursor:pointer;
+  font-size:12px;padding:2px 5px;border-radius:var(--r-sm);flex:none;}
+.deptchosen .clr:hover{color:var(--red);background:var(--red-soft);}
+
+/* ==========================================================================
+   DEPARTMENT · BRANCH — one cell, two lines
+
+   They were two columns, and that invited the reading that they are two
+   independent choices. They are not: BRANCH > DEPARTMENT > EMPLOYEE means the
+   branch is DERIVED from the department and never set on a person.
+
+   Stacked rather than run together on one line, because the two are different
+   in kind — a code you scan for, and a place name you read. Stacking also gives
+   "0100 Head Quarters" a line to itself; in an 11% column it was wrapping into
+   three.
+   ========================================================================== */
+.deptcell{white-space:nowrap;}
+.deptcell .d{display:block;font-size:11px;color:var(--ink);letter-spacing:.02em;}
+.deptcell .b{display:block;font-size:9px;color:var(--ink-mute);margin-top:2px;}
+
+/* ==========================================================================
+   ANSWERS — the usage stat on a document
+
+   The votes sit under the count rather than beside it, because they answer a
+   different question: the count says how much this document is used, the votes
+   say whether staff found those answers any good. A document can be cited
+   constantly and rated badly, and that is the pair worth seeing together.
+   ========================================================================== */
+.dstat .votes{display:flex;gap:10px;margin-top:4px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;}
+/* Muted until there is something to see. The counts are always present —
+   a card that shows votes on some documents and not others cannot be read —
+   but a zero should not draw the eye the way a real vote does. */
+.dstat .votes .up,.dstat .votes .down{color:var(--ink-mute);}
+.dstat .votes .up.on{color:var(--teal);}
+.dstat .votes .down.on{color:var(--red);}
+
+/* ==========================================================================
+   SMALL SCREENS — the admin workspace
+   ==========================================================================
+   Two different problems, fixed two different ways.
+
+   1. WIDTH-DEPENDENT, not viewport-dependent. A panel header sits inside a
+      grid column, so how much room it has depends on the column and not on
+      the window. `.ph` was a nowrap flex row, so a long right-hand note
+      squeezed the title until it broke mid-phrase ("MONTHLY TOKEN / COST")
+      while the note sat beside it with room to spare. No media query can see
+      that, because nothing about the viewport changed. Wrapping is the fix,
+      and it degrades at every width rather than at one.
+
+   2. VIEWPORT-DEPENDENT. Below 900px the sidebar was simply switched off,
+      which left the workspace with no navigation at all — every screen
+      reachable only by going back to a wide window. It becomes a horizontal
+      strip instead.
+   ========================================================================== */
+
+/* --- 1. wraps that hold at any container width -------------------------- */
+
+/* The note keeps its right alignment when it fits and takes its own line when
+   it does not, instead of crushing the title it sits beside. */
+.panel .ph { flex-wrap: wrap; gap: 3px 12px; }
+.panel .ph .r { margin-left: auto; }
+
+/* A row of KPI cards, a filter bar and a legend all carry more than they can
+   hold on a phone. None of them needed to be nowrap. */
+.cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.barleg { flex-wrap: wrap; }
+.dochead { flex-wrap: wrap; gap: 10px; }
+
+/* The topbar's right-hand badges were the first thing to overflow. */
+.topbar { flex-wrap: wrap; }
+.topbar .right { flex-wrap: wrap; }
+
+/* A bar thinner than its own label is not a bar. Below that width the chart
+   scrolls sideways inside the panel rather than compressing twelve months into
+   a row of hairlines. */
+.bars { overflow-x: auto; }
+.bar { min-width: 42px; }
+
+@media (max-width: 900px) {
+  /* --- 2. the sidebar becomes a strip, rather than disappearing ---------- */
+  .app { flex-direction: column; border-left: none; border-right: none; }
+  .sidebar {
+    display: flex; flex-direction: row; align-items: center;
+    width: auto; height: auto; flex: none;
+    border-bottom: 1px solid var(--rail-line);
+  }
+  /* The wordmark goes; the topbar already names the screen you are on. */
+  .sidebar .logo { padding: 10px 14px; flex: none; }
+  .sidebar .logo .sys, .sidebar .logo .tag { display: none; }
+
+  .nav {
+    display: flex; flex-direction: row; align-items: center; gap: 4px;
+    padding: 8px 10px; flex: 1; min-width: 0; overflow-x: auto;
+  }
+  /* Group headings are a vertical-list idea; inline they read as dead labels. */
+  .nav .grp { display: none; }
+  .nav a {
+    white-space: nowrap; flex: none;
+    border-left: none; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
+  }
+  .nav a.active { border-left: none; border-bottom-color: var(--brass); }
+  /* The count pill sits after the label inline, not pushed to a far edge. */
+  .nav a .pill { margin-left: 6px; }
+
+  .userbox {
+    border-top: none; border-left: 1px solid var(--rail-line); flex: none;
+    padding: 10px 14px; display: flex; align-items: center; gap: 6px;
+  }
+  /* Side by side in the strip, so neither is stacked into a 2-line cell. */
+  .userbox .chatlink { margin-bottom: 0; flex: none; white-space: nowrap; }
+
+  .content { padding: 16px 16px 32px; }
+  .topbar { padding: 12px 16px; gap: 10px; }
+  .bars { height: 130px; }
+}
+
+@media (max-width: 620px) {
+  /* Who you are signed in as stays; the name does not fit beside the nav. */
+  .userbox .nm, .userbox .rl { display: none; }
+  /* The icon carries it: this is the only 💬 on the screen. */
+  .userbox .chatlink .lb { display: none; }
+  .userbox .chatlink { padding: 9px; }
+  .sidebar .logo { display: none; }
+  .topbar h2 { font-size: 17px; }
+  .kpi .kv { font-size: 22px; }
+  /* Panel tables carry their own horizontal scroll (.panel has overflow-x),
+     so they stay readable rather than being crushed into unreadable columns. */
+  .panel table.fit { min-width: 420px; }
+}

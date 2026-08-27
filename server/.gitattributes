@@ -1,0 +1,13 @@
+# Normalise text in the repository, so a clone on Linux CI and a clone on
+# Windows produce byte-identical source files. Without this the prototype's
+# build token (a hash over the UI files) differs per platform.
+* text=auto eol=lf
+
+# Deliverables and fixtures that must never be line-ending converted.
+*.pptx  binary
+*.png   binary
+*.docx  binary
+*.pdf   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary

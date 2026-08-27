@@ -1,0 +1,18 @@
+{
+  "name": "ppcb-policy-search",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deployment wrapper for the PPCBank Policy & Guideline Search System prototype. The application itself lives in prototype/.",
+  "engines": {
+    "node": "24.x"
+  },
+  "comment": "node:sqlite is used unflagged, which needs Node 24 (on Node 22 it is behind --experimental-sqlite). Vercel reads engines.node from this file, so this line is what selects the runtime.",
+  "scripts": {
+    "start": "npm --prefix prototype start",
+    "seed": "npm --prefix prototype run seed",
+    "test": "npm --prefix prototype test",
+    "build": "npm --prefix prototype/web ci && npm --prefix prototype/web run build",
+    "vercel:build": "npm run build && node prototype/src/seed.js --reset"
+  }
+}
