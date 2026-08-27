@@ -131,6 +131,92 @@ var patternLabel = (id) => {
 	const p = SENSITIVE_PATTERNS.find((x) => x.id === id);
 	return p ? p.label : id;
 };
+var ENV = typeof import.meta !== "undefined" && {
+	"BASE_URL": "/",
+	"DEV": false,
+	"MODE": "production",
+	"PROD": true,
+	"SSR": true
+} || {};
+var API_BASE = String(ENV.VITE_API_BASE || "").replace(/\/+$/, "");
+var API_ENABLED = String(ENV.VITE_API || "") !== "off";
+async function apiCall(path, { method = "GET", body, timeoutMs = 8e3 } = {}) {
+	if (!API_ENABLED || typeof fetch !== "function") return null;
+	const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+	const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+	try {
+		const res = await fetch(`${API_BASE}/api${path}`, {
+			method,
+			credentials: "include",
+			headers: body ? { "Content-Type": "application/json" } : void 0,
+			body: body ? JSON.stringify(body) : void 0,
+			signal: ctrl ? ctrl.signal : void 0
+		});
+		const text = await res.text();
+		let data = null;
+		try {
+			data = text ? JSON.parse(text) : null;
+		} catch {
+			data = null;
+		}
+		if (res.status === 400 && data && data.error === "SENSITIVE_DATA_BLOCKED") return data;
+		return res.ok ? data : null;
+	} catch {
+		return null;
+	} finally {
+		if (timer) clearTimeout(timer);
+	}
+}
+var api = {
+	ask: (question, opts = {}) => apiCall("/ask", {
+		method: "POST",
+		body: {
+			question,
+			...opts
+		},
+		timeoutMs: 3e4
+	}),
+	documents: () => apiCall("/documents"),
+	audit: (limit = 100) => apiCall(`/audit?limit=${limit}`),
+	decideApproval: (id, decision, comment) => apiCall(`/approvals/${encodeURIComponent(id)}/decide`, {
+		method: "POST",
+		body: {
+			decision,
+			comment
+		}
+	})
+};
+var adaptBackendAnswer = (payload) => {
+	if (!payload || typeof payload.answer !== "string" || !payload.answer.trim()) return null;
+	const cites = Array.isArray(payload.citations) ? payload.citations : [];
+	const paras = payload.answer.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+	const blocks = paras.map((para) => {
+		const lines = para.split("\n").map((l) => l.trim()).filter(Boolean);
+		const bullets = lines.filter((l) => /^[-*•]\s+/.test(l));
+		return bullets.length > 1 && bullets.length === lines.length ? {
+			type: "list",
+			items: bullets.map((l) => l.replace(/^[-*•]\s+/, ""))
+		} : {
+			type: "text",
+			text: para
+		};
+	});
+	return {
+		live: true,
+		evidence: {
+			status: payload.refused ? "insufficient" : cites.length ? "sufficient" : "partial",
+			note: payload.refused ? "No passage above the confidence threshold" : `${cites.length} retrieved passage${cites.length === 1 ? "" : "s"}`
+		},
+		summary: paras[0] || "",
+		blocks: blocks.length ? blocks : [{
+			type: "text",
+			text: payload.answer
+		}],
+		noMatch: !!payload.refused,
+		sources: [],
+		liveCitations: cites
+	};
+};
 var ACCESS_GROUPS = [
 	{
 		id: "branch",
@@ -12601,6 +12687,54 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 	const [dockOpen, setDockOpen] = useState(false);
 	const [convW, setConvW] = useState(null);
 	const [audit, setAudit] = useState([]);
+	const [liveData, setLiveData] = useState({
+		documents: false,
+		audit: false
+	});
+	useEffect(() => {
+		if (!API_ENABLED) return void 0;
+		let live = true;
+		api.documents().then((rows) => {
+			if (!live || !Array.isArray(rows) || !rows.length) return;
+			setIndexRows(rows.map((d, i) => ({
+				id: String(d.id ?? `srv-${i}`),
+				name: d.doc_code ? `${d.doc_code} ${d.title || ""}`.trim() : d.title || "Untitled",
+				format: String(d.doc_type_name || "doc").toLowerCase(),
+				category: d.dept_name || "Unassigned",
+				source: "PPCBank server",
+				date: (d.effective_from || d.created_at || "").slice(0, 10),
+				chunks: Number(d.chunk_count ?? 0),
+				status: "live",
+				version: d.revision ? `v${d.revision}` : "v1.0",
+				publish: d.status === "PUBLISHED" || d.status == null ? "published" : "pending",
+				tagged: true
+			})));
+			setLiveData((s) => ({
+				...s,
+				documents: true
+			}));
+		});
+		api.audit(40).then((payload) => {
+			const rows = payload && Array.isArray(payload.rows) ? payload.rows : null;
+			if (!live || !rows || !rows.length) return;
+			setAudit(rows.map((r, i) => ({
+				id: String(r.id ?? `A-${i}`),
+				at: String(r.created_at || "").slice(0, 19),
+				kind: String(r.category || "").toLowerCase(),
+				who: r.actor_name || "system",
+				branch: "—",
+				kinds: [],
+				detail: [r.action, r.target].filter(Boolean).join(" · ")
+			})));
+			setLiveData((s) => ({
+				...s,
+				audit: true
+			}));
+		});
+		return () => {
+			live = false;
+		};
+	}, []);
 	const auditUid = useRef(1);
 	const [demoRunning, setDemoRunning] = useState(false);
 	const [demoCopied, setDemoCopied] = useState(null);
@@ -12935,6 +13069,9 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 			...r,
 			publish: "published"
 		} : r));
+		if (API_ENABLED) ids.forEach((id) => {
+			api.decideApproval(id, "APPROVE");
+		});
 	}, []);
 	const retagRows = useCallback((ids, category) => {
 		const hit = new Set(ids);
@@ -13170,6 +13307,19 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 			q: text
 		}, ...prev].slice(0, 12));
 		setActiveMsg(aid);
+		if (API_ENABLED) api.ask(text).then((payload) => {
+			if (!payload) return;
+			if (payload.error === "SENSITIVE_DATA_BLOCKED") {
+				patch(aid, {
+					status: "security",
+					kinds: (payload.classes || []).map((c) => c.id)
+				});
+				setBusy(false);
+				return;
+			}
+			const adapted = adaptBackendAnswer(payload);
+			if (adapted) patch(aid, { answer: adapted });
+		});
 		chips.forEach((_, i) => later(() => patch(aid, { chipsShown: i + 1 }), 280 + i * 150));
 		const searchEnd = 280 + chips.length * 150 + 260;
 		const composeAt = reasons ? searchEnd + 950 : searchEnd;

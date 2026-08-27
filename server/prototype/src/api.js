@@ -7,6 +7,7 @@ import { all, one, run } from './db.js';
 import { config, resolveRef, asDay } from './config.js';
 import { loadPrincipal, require_, can, managesDept, PermissionError, PERMS, ROLE_PERMS, ROLE_NAMES, ROLE_SUMMARY, LANDING, rankRoles, permsForRole, ADMIN_KEYS } from './rbac.js';
 import { audit, listAudit, exportCsv, auditCount, REFUSAL_ACTIONS } from './audit.js';
+import { inspectPrompt } from './guardrail.js';
 import * as lifecycle from './lifecycle.js';
 import * as pipeline from './pipeline.js';
 import * as cache from './cache.js';
@@ -628,6 +629,18 @@ export async function handleApi(req, res, url, body) {
   // ---- ask / history ----------------------------------------------------
   if (seg[0] === 'ask' && method === 'POST') {
     require_(p, 'ASK.QUERY');
+    /* Credential interception runs BEFORE retrieval, before conversation
+       history and before any model call — the same ordering the React client
+       uses, enforced here because the client is not a control. The prompt is
+       never persisted: only the masked form and the classes it tripped. */
+    const intercepted = inspectPrompt(body.question);
+    if (intercepted) {
+      audit(p, 'QA', 'CREDENTIAL_INTERCEPTED', null, {
+        classes: intercepted.classes.map((c) => c.id),
+        masked: intercepted.masked,
+      });
+      return json(res, 400, intercepted);
+    }
     if (body.includeOld) require_(p, 'ASK.OLDVERSIONS');
     const out = await answerSvc.ask(p, body.question, {
       includeOld: !!body.includeOld,

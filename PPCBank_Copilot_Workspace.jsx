@@ -94,6 +94,89 @@ const patternLabel = (id) => {
   return p ? p.label : id;
 };
 
+/* --------------------------------------------------- backend integration -- */
+/* This workspace stays the primary UI layer and stays authoritative: every
+   call below degrades to the built-in demo data when the Node backend under
+   server/ is not reachable, so a seeded SQLite file is never a prerequisite
+   for the demo. Point it at a running server with VITE_API_BASE; VITE_API=off
+   forces the mock path even when one is up. */
+const ENV = (typeof import.meta !== "undefined" && import.meta.env) || {};
+const API_BASE = String(ENV.VITE_API_BASE || "").replace(/\/+$/, "");
+const API_ENABLED = String(ENV.VITE_API || "") !== "off";
+
+/* Resolves to the parsed body, or null on any failure — an unreachable server,
+   a non-2xx, a timeout or malformed JSON all mean "fall back to the mock".
+   The ONE exception is the 400 the credential guardrail returns: that is a
+   real, deliberate answer from the server and must never be swallowed into a
+   fallback, or a modified client would appear to succeed. */
+async function apiCall(path, { method = "GET", body, timeoutMs = 8000 } = {}) {
+  if (!API_ENABLED || typeof fetch !== "function") return null;
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(`${API_BASE}/api${path}`, {
+      method,
+      credentials: "include",
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (res.status === 400 && data && data.error === "SENSITIVE_DATA_BLOCKED") return data;
+    return res.ok ? data : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const api = {
+  /* generation is the slow one, so it gets its own budget */
+  ask: (question, opts = {}) =>
+    apiCall("/ask", { method: "POST", body: { question, ...opts }, timeoutMs: 30000 }),
+  documents: () => apiCall("/documents"),
+  audit: (limit = 100) => apiCall(`/audit?limit=${limit}`),
+  decideApproval: (id, decision, comment) =>
+    apiCall(`/approvals/${encodeURIComponent(id)}/decide`,
+      { method: "POST", body: { decision, comment } }),
+};
+
+/* The backend answers in PROSE with structured citations. The nine-part card
+   is a UI contract the model is not currently asked to satisfy — see
+   server/prototype/src/answer.js, which composes free text. Rather than invent
+   nine sections the evidence does not support, this adapter renders what the
+   server actually returned through the same primitives, and flags the result
+   `live` so a real answer is distinguishable from the scripted demo one. */
+const adaptBackendAnswer = (payload) => {
+  if (!payload || typeof payload.answer !== "string" || !payload.answer.trim()) return null;
+  const cites = Array.isArray(payload.citations) ? payload.citations : [];
+  const paras = payload.answer.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+  const blocks = paras.map((para) => {
+    const lines = para.split("\n").map((l) => l.trim()).filter(Boolean);
+    const bullets = lines.filter((l) => /^[-*•]\s+/.test(l));
+    return bullets.length > 1 && bullets.length === lines.length
+      ? { type: "list", items: bullets.map((l) => l.replace(/^[-*•]\s+/, "")) }
+      : { type: "text", text: para };
+  });
+  return {
+    live: true,
+    evidence: {
+      status: payload.refused ? "insufficient" : cites.length ? "sufficient" : "partial",
+      note: payload.refused
+        ? "No passage above the confidence threshold"
+        : `${cites.length} retrieved passage${cites.length === 1 ? "" : "s"}`,
+    },
+    summary: paras[0] || "",
+    blocks: blocks.length ? blocks : [{ type: "text", text: payload.answer }],
+    noMatch: !!payload.refused,
+    sources: [],
+    liveCitations: cites,
+  };
+};
+
 /* ------------------------------------------------ knowledge governance -- */
 /* Teams an uploaded document can be released to. */
 const ACCESS_GROUPS = [
@@ -9355,6 +9438,52 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
   /* One trail, two kinds of event: a credential the guardrail stopped, and a
      retrieval a clearance level refused. Both are what an auditor asks for. */
   const [audit, setAudit] = useState([]);
+  /* True once the backend has answered, so the UI can say which it is showing
+     rather than leaving the viewer to guess whether the data is real. */
+  const [liveData, setLiveData] = useState({ documents: false, audit: false });
+
+  /* GET /api/documents and GET /api/audit, once on mount. Both replace the
+     demo data only on success — a missing or unreachable backend leaves the
+     scripted rows exactly as they were, which is what keeps the demo safe. */
+  useEffect(() => {
+    if (!API_ENABLED) return undefined;
+    let live = true;
+
+    api.documents().then((rows) => {
+      if (!live || !Array.isArray(rows) || !rows.length) return;
+      setIndexRows(rows.map((d, i) => ({
+        id: String(d.id ?? `srv-${i}`),
+        name: d.doc_code ? `${d.doc_code} ${d.title || ""}`.trim() : (d.title || "Untitled"),
+        format: String(d.doc_type_name || "doc").toLowerCase(),
+        category: d.dept_name || "Unassigned",
+        source: "PPCBank server",
+        date: (d.effective_from || d.created_at || "").slice(0, 10),
+        chunks: Number(d.chunk_count ?? 0),
+        status: "live",
+        version: d.revision ? `v${d.revision}` : "v1.0",
+        publish: d.status === 'PUBLISHED' || d.status == null ? "published" : "pending",
+        tagged: true,
+      })));
+      setLiveData((s) => ({ ...s, documents: true }));
+    });
+
+    api.audit(40).then((payload) => {
+      const rows = payload && Array.isArray(payload.rows) ? payload.rows : null;
+      if (!live || !rows || !rows.length) return;
+      setAudit(rows.map((r, i) => ({
+        id: String(r.id ?? `A-${i}`),
+        at: String(r.created_at || "").slice(0, 19),
+        kind: String(r.category || "").toLowerCase(),
+        who: r.actor_name || "system",
+        branch: "—",
+        kinds: [],
+        detail: [r.action, r.target].filter(Boolean).join(" · "),
+      })));
+      setLiveData((s) => ({ ...s, audit: true }));
+    });
+
+    return () => { live = false; };
+  }, []);
   const auditUid = useRef(1);
   /* the demo controller: the bar, the celebration, the explanation */
   const [demoRunning, setDemoRunning] = useState(false);
@@ -9696,6 +9825,11 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
   const publishRows = useCallback((ids) => {
     const hit = new Set(ids);
     setIndexRows((prev) => prev.map((r) => (hit.has(r.id) && r.tagged ? { ...r, publish: "published" } : r)));
+    /* POST /api/approvals/:id/decide — the local state moves first so the
+       maker-checker demo stays instant; a live backend records the same
+       decision behind it. Maker-checker is enforced server-side too, so a
+       rejected decision leaves the row optimistic here and correct there. */
+    if (API_ENABLED) ids.forEach((id) => { api.decideApproval(id, "APPROVE"); });
   }, []);
 
   const retagRows = useCallback((ids, category) => {
@@ -9902,6 +10036,28 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
       ...prev,
     ].slice(0, 12));
     setActiveMsg(aid);
+
+    /* POST /api/ask, layered over the demo answer rather than replacing it.
+       The scripted answer renders immediately so the demo never waits on a
+       server, and a real response swaps in when — and only when — it arrives.
+       An unreachable backend is therefore invisible rather than fatal. */
+    if (API_ENABLED) {
+      api.ask(text).then((payload) => {
+        if (!payload) return;
+        /* The server caught something the client's scan did not. Trust the
+           server: it is the boundary that actually holds. */
+        if (payload.error === "SENSITIVE_DATA_BLOCKED") {
+          patch(aid, {
+            status: "security",
+            kinds: (payload.classes || []).map((c) => c.id),
+          });
+          setBusy(false);
+          return;
+        }
+        const adapted = adaptBackendAnswer(payload);
+        if (adapted) patch(aid, { answer: adapted });
+      });
+    }
 
     /* STEP 1 — search company knowledge; found documents land one by one */
     chips.forEach((_, i) => later(() => patch(aid, { chipsShown: i + 1 }), 280 + i * 150));

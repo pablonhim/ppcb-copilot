@@ -133,6 +133,77 @@ function pdfToText(buf) {
   return { text, ocr: false };
 }
 
+// ---------------------------------------------------------------- HTML
+/* PPCBank publishes its Groupware circulars as HTML, so this is the format the
+ * bank actually keeps its source of truth in. Headings are re-materialised as
+ * the same markdown-ish "#" markers docxToText emits, because chunk.js anchors
+ * clause citations ("Section III") to those markers — flattening headings into
+ * prose would parse without error and silently produce uncitable chunks. */
+const HTML_ENTITIES = {
+  '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"',
+  '&apos;': "'", '&#39;': "'", '&mdash;': '—', '&ndash;': '–', '&hellip;': '…',
+  '&laquo;': '«', '&raquo;': '»', '&bull;': '•', '&middot;': '·',
+  '&trade;': '™', '&copy;': '©', '&reg;': '®', '&deg;': '°',
+};
+const decodeHtml = (s) => s
+  .replace(/&(nbsp|amp|lt|gt|quot|apos|#39|mdash|ndash|hellip|laquo|raquo|bull|middot|trade|copy|reg|deg);/g,
+    (m) => HTML_ENTITIES[m] ?? m)
+  .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)));
+
+/* A heading that is itself a clause designation — Roman-numeral section as used
+   in PPCBank Groupware circulars, or an explicit Article/Section/Clause in any
+   of the four languages chunk.js reads. Kept deliberately in step with
+   ROMAN_SECTION_RE and CLAUSE_RE in chunk.js; widening one without the other
+   reintroduces the NO_CLAUSES ingestion failure. */
+const HTML_CLAUSE_HEADING_RE = new RegExp(
+  '^(?:'
+  + 'X{0,3}(?:IX|IV|V?I{0,3})\\.\\s+[A-Z]'      // I. Purpose
+  + '|(?:Article|Section|Clause)\\s+[0-9]'       // Article 12 / Section 3.1
+  + '|មាត្រា\\s*[0-9]'                            // Khmer
+  + '|제\\s*[0-9]+\\s*조'                         // Korean
+  + '|第\\s*[0-9]+\\s*条'                         // CJK
+  + ')', 'i');
+
+/* Block-level elements whose boundaries are line breaks in the rendered page. */
+const HTML_BLOCK = 'address|article|aside|blockquote|details|dd|div|dl|dt'
+  + '|fieldset|figcaption|figure|footer|form|header|hgroup|hr|main|nav|ol|p'
+  + '|pre|section|table|tbody|tfoot|thead|ul';
+
+function htmlToText(buf) {
+  let s = buf.toString('utf8');
+  /* Script, style and head carry no document text. Left in, their contents
+     would be indexed and retrieved as if a teller could read them. */
+  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+  s = s.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '');
+  s = s.replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/gi, '');
+  /* Headings first, while their nesting is still intact.
+
+     A heading that is ALREADY a clause designation is emitted bare, without a
+     "#" prefix. chunk.js's ROMAN_SECTION_RE and CLAUSE_RE both anchor at start
+     of line and do not tolerate a leading "#", while CHAPTER_RE does — so
+     prefixing every heading is what makes a Groupware circular published as
+     HTML fail ingestion with NO_CLAUSES. Ordinary headings keep the "#" so
+     they still register as chapters. */
+  s = s.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi, (_, lvl, inner) => {
+    const title = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return `\n\n${HTML_CLAUSE_HEADING_RE.test(title) ? '' : '#'.repeat(Number(lvl)) + ' '}${title}\n\n`;
+  });
+  /* Structure that must survive as whitespace. */
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+  s = s.replace(/<\/(?:td|th)\s*>/gi, '\t');
+  s = s.replace(/<\/tr\s*>/gi, '\n');
+  s = s.replace(/<li\b[^>]*>/gi, '\n- ');
+  s = s.replace(new RegExp(`</?(?:${HTML_BLOCK})\\b[^>]*>`, 'gi'), '\n');
+  s = s.replace(/<[^>]+>/g, '');
+  s = decodeHtml(s);
+  /* One trailing shape: no leading/trailing space per line, no run of blank
+     lines longer than one — the chunker treats a blank line as a boundary. */
+  s = s.split('\n').map((l) => l.replace(/ +/g, ' ').replace(/^[ \t]+|[ \t]+$/g, '')).join('\n');
+  return s.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // ---------------------------------------------------------------- entry point
 /**
  * @returns {{text:string, pages:number, ocr:boolean, meanConfidence:number|null,
@@ -151,6 +222,8 @@ export function parseFile(filePath) {
     text = buf.toString('utf8');
   } else if (ext === '.docx') {
     text = docxToText(buf);
+  } else if (ext === '.html' || ext === '.htm') {
+    text = htmlToText(buf);
   } else if (ext === '.pdf') {
     const r = pdfToText(buf);
     text = r.text; ocr = !!r.ocr;
@@ -174,4 +247,4 @@ export function parseFile(filePath) {
   return { text, pages, ocr, meanConfidence, ocrPages, contentHash, ext };
 }
 
-export const supportedExtensions = ['.txt', '.md', '.docx', '.pdf'];
+export const supportedExtensions = ['.txt', '.md', '.docx', '.html', '.htm', '.pdf'];
