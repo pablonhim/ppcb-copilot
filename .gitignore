@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+.vercel
+.vercel-token
+.env
+.env.local
+
+.vercel
+.env*

@@ -1,0 +1,2818 @@
+<title>PPCBank Enterprise AI Copilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* ---------- tokens: light is the complete set; dark redefines tokens only ---------- */
+:root{
+  --paper:#F6F7F4; --card:#FFFFFF; --sunk:#EFF2EC;
+  --ink:#15201B; --ink-2:#55635C; --ink-3:#7C8A82;
+  --rule:#DBE1D9; --rule-2:#E9EDE6;
+  --ledger:#1E5C44; --ledger-ink:#123A2B; --ledger-soft:#E3EDE7;
+  --stamp:#A0301E; --stamp-soft:#F7E5E1;
+  --pending:#7A5E14; --pending-soft:#F4EAD3;
+  --low:#4B5D6B; --low-soft:#E6EBEF;
+  --shadow:0 1px 2px rgba(21,32,27,.06), 0 8px 24px -16px rgba(21,32,27,.18);
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+  --serif:"Spectral",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0D1411; --card:#141D19; --sunk:#111A16;
+    --ink:#E7ECE7; --ink-2:#9DABA3; --ink-3:#77857C;
+    --rule:#25322B; --rule-2:#1A241F;
+    --ledger:#68CB9E; --ledger-ink:#9FE0C1; --ledger-soft:#132A20;
+    --stamp:#E8907B; --stamp-soft:#2E1916;
+    --pending:#DBBA62; --pending-soft:#2B2312;
+    --low:#9DB4C4; --low-soft:#1A242B;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -16px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0D1411; --card:#141D19; --sunk:#111A16;
+  --ink:#E7ECE7; --ink-2:#9DABA3; --ink-3:#77857C;
+  --rule:#25322B; --rule-2:#1A241F;
+  --ledger:#68CB9E; --ledger-ink:#9FE0C1; --ledger-soft:#132A20;
+  --stamp:#E8907B; --stamp-soft:#2E1916;
+  --pending:#DBBA62; --pending-soft:#2B2312;
+  --low:#9DB4C4; --low-soft:#1A242B;
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 24px -16px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:15px; line-height:1.65;
+  font-feature-settings:"kern" 1;
+}
+
+/* reading progress — a hairline, not a bar */
+#prog{position:fixed;top:0;left:0;height:2px;width:0;background:var(--ledger);z-index:60}
+
+/* ---------- shell ---------- */
+.wrap{max-width:1260px;margin:0 auto;padding:0 32px 96px}
+.band{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:14px 0;border-bottom:1px solid var(--rule);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);
+}
+.band b{color:var(--ledger);font-weight:500}
+.band .seal{display:inline-flex;align-items:center;gap:7px}
+.band .dot{width:6px;height:6px;border-radius:50%;background:var(--ledger);flex:none}
+
+/* ---------- masthead ---------- */
+.masthead{padding:52px 0 40px;border-bottom:2px solid var(--ink);max-width:none}
+.masthead h1{
+  font-family:var(--serif);font-weight:600;font-size:clamp(2.1rem,4.6vw,3.4rem);
+  line-height:1.06;letter-spacing:-.015em;margin:0 0 18px;text-wrap:balance;max-width:22ch;
+}
+.masthead > p{
+  font-family:var(--serif);font-size:clamp(1.02rem,1.7vw,1.22rem);font-style:italic;
+  color:var(--ink-2);line-height:1.5;margin:0 0 34px;max-width:56ch;
+}
+.masthead thead{display:none}
+.masthead .tw{overflow:visible;border:0;margin:0}
+.masthead table{
+  width:100%;border-collapse:collapse;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 40px;
+}
+.masthead tbody,.masthead tr{display:contents}
+.masthead td{
+  border:0;border-top:1px solid var(--rule-2);padding:9px 0;font-size:13.5px;line-height:1.5;
+}
+.masthead td:first-child{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);padding-top:11px;
+}
+.masthead td:first-child strong{font-weight:500;color:var(--ink-3)}
+.masthead td:last-child{color:var(--ink);padding-bottom:11px}
+.masthead td code{font-size:11.5px}
+.masthead blockquote{
+  margin:34px 0 0;padding:20px 24px;background:var(--sunk);
+  border:1px solid var(--rule);border-left:3px solid var(--pending);border-radius:2px;
+}
+.masthead blockquote p{margin:0;font-size:13.5px;line-height:1.62;color:var(--ink-2);max-width:none}
+.masthead blockquote strong{color:var(--ink)}
+
+/* ---------- two-column body ---------- */
+.cols{display:grid;grid-template-columns:236px minmax(0,1fr);gap:56px;align-items:start;padding-top:44px}
+
+/* ---------- contents rail ---------- */
+.rail{position:sticky;top:22px;max-height:calc(100vh - 44px);display:flex;flex-direction:column;min-width:0}
+.rail h2{
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--rule);font-weight:500;
+}
+.rail nav{overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding-right:6px;scrollbar-width:thin}
+.rail a{
+  display:flex;gap:9px;text-decoration:none;color:var(--ink-2);
+  padding:4px 8px 4px 9px;border-left:2px solid transparent;border-radius:0 2px 2px 0;line-height:1.35;
+}
+.rail a:hover{color:var(--ink);background:var(--sunk)}
+.rail a.t1{font-size:13px;font-weight:500;color:var(--ink);margin-top:9px}
+.rail a.t1:first-child{margin-top:0}
+.rail a.t2{font-size:12px;padding-left:19px}
+.rail .tnum{font-family:var(--mono);font-size:10px;color:var(--ink-3);flex:none;padding-top:2px;font-variant-numeric:tabular-nums}
+.rail a.active{border-left-color:var(--ledger);color:var(--ledger-ink);background:var(--ledger-soft)}
+.rail a.active .tnum{color:var(--ledger)}
+.rail a:focus-visible{outline:2px solid var(--ledger);outline-offset:1px}
+
+/* ---------- prose ---------- */
+.prose{min-width:0}
+.prose > *{max-width:74ch}
+.prose .tw,.prose .promptbox,.prose pre{max-width:none}
+.prose p,.prose li{font-size:15px;line-height:1.68}
+.prose p{margin:0 0 15px}
+.prose h1,.prose h2,.prose h3,.prose h4{text-wrap:balance;letter-spacing:-.01em}
+.prose .h1{
+  font-family:var(--serif);font-weight:600;font-size:clamp(1.55rem,2.9vw,2.1rem);line-height:1.14;
+  margin:76px 0 26px;padding-top:22px;border-top:2px solid var(--ink);
+  display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:baseline;
+}
+.prose .h1:first-child{margin-top:0}
+.prose .h2{
+  font-family:var(--serif);font-weight:600;font-size:1.24rem;line-height:1.28;
+  margin:46px 0 15px;display:grid;grid-template-columns:auto 1fr;gap:13px;align-items:baseline;
+}
+.prose .hnum{
+  font-family:var(--mono);font-weight:400;font-size:.62em;letter-spacing:.02em;
+  color:var(--ledger);font-variant-numeric:tabular-nums;
+}
+.prose .h1 .hnum{font-size:.5em}
+.prose h3{font-family:var(--sans);font-weight:600;font-size:1.02rem;margin:32px 0 11px;color:var(--ink)}
+.prose h4{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:28px 0 10px}
+.prose strong{font-weight:600}
+.prose em{font-style:italic}
+.prose a{color:var(--ledger-ink);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:2px}
+.prose a:hover{text-decoration-color:var(--ledger)}
+.prose ul,.prose ol{margin:0 0 16px;padding-left:22px}
+.prose li{margin:0 0 7px}
+.prose li::marker{color:var(--ink-3);font-family:var(--mono);font-size:.86em}
+.prose hr{border:0;border-top:1px solid var(--rule);margin:44px 0}
+
+.prose blockquote{
+  margin:22px 0;padding:16px 20px;background:var(--ledger-soft);
+  border:0;border-left:3px solid var(--ledger);border-radius:0 2px 2px 0;
+}
+.prose blockquote p{margin:0 0 9px;font-family:var(--serif);font-size:15.5px;line-height:1.58;color:var(--ink)}
+.prose blockquote p:last-child{margin:0}
+
+.prose code{
+  font-family:var(--mono);font-size:.845em;background:var(--sunk);
+  border:1px solid var(--rule-2);border-radius:2px;padding:.1em .34em;
+}
+.prose pre{
+  background:var(--sunk);border:1px solid var(--rule);border-radius:3px;
+  padding:16px 18px;overflow-x:auto;margin:20px 0;
+}
+.prose pre code{
+  background:none;border:0;padding:0;font-size:12px;line-height:1.6;color:var(--ink-2);
+  white-space:pre;display:block;
+}
+
+/* ---------- tables ---------- */
+.tw{overflow-x:auto;margin:22px 0;border:1px solid var(--rule);border-radius:3px;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+thead th{
+  background:var(--sunk);text-align:left;font-family:var(--mono);font-weight:500;
+  font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);
+  padding:10px 14px;border-bottom:1px solid var(--rule);white-space:nowrap;
+}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--rule-2);font-size:13.4px;line-height:1.55;vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--sunk)}
+td code{font-size:11.5px}
+td.c-code,td.c-pri,td.c-mag{white-space:nowrap}
+code.rid{
+  font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--ledger-ink);
+  background:var(--ledger-soft);border:1px solid transparent;border-radius:2px;padding:.14em .4em;
+}
+
+/* chips: state carried by form as well as label */
+.chip,.mag{
+  display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:500;
+  letter-spacing:.09em;text-transform:uppercase;padding:.28em .55em;border-radius:2px;white-space:nowrap;
+}
+.chip.must{background:var(--ledger);color:var(--card)}
+.chip.should{background:var(--ledger-soft);color:var(--ledger-ink);box-shadow:inset 0 0 0 1px var(--ledger)}
+.chip.could{background:transparent;color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--rule)}
+.mag.crit{background:var(--stamp);color:var(--card)}
+.mag.high{background:var(--stamp-soft);color:var(--stamp);box-shadow:inset 0 0 0 1px var(--stamp)}
+.mag.med{background:var(--pending-soft);color:var(--pending);box-shadow:inset 0 0 0 1px var(--pending)}
+.mag.low{background:var(--low-soft);color:var(--low);box-shadow:inset 0 0 0 1px var(--rule)}
+
+/* ---------- codegen prompt panel ---------- */
+.promptbox{margin:26px 0;border:1px solid var(--rule);border-radius:3px;background:var(--card);overflow:hidden}
+.promptbox figcaption{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:11px 16px;background:var(--sunk);border-bottom:1px solid var(--rule);
+}
+.pb-label{font-family:var(--mono);font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-3)}
+.pb-copy{
+  font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+  background:var(--card);color:var(--ledger-ink);border:1px solid var(--rule);
+  border-radius:2px;padding:5px 11px;cursor:pointer;
+}
+.pb-copy:hover{border-color:var(--ledger);background:var(--ledger-soft)}
+.pb-copy:focus-visible{outline:2px solid var(--ledger);outline-offset:1px}
+.promptbox pre{margin:0;border:0;border-radius:0;max-height:62vh;overflow:auto;background:var(--card)}
+.promptbox pre code{font-size:11.5px;line-height:1.62}
+
+/* ---------- responsive ---------- */
+@media (max-width:1020px){
+  .cols{grid-template-columns:1fr;gap:0}
+  .rail{position:static;max-height:none;margin-bottom:40px;padding-bottom:24px;border-bottom:1px solid var(--rule)}
+  .rail nav{max-height:280px}
+  .prose > *{max-width:none}
+}
+@media (max-width:640px){
+  .wrap{padding:0 18px 64px}
+  .masthead{padding:34px 0 28px}
+  .masthead table{grid-template-columns:1fr;gap:0}
+  .band{font-size:9.5px;letter-spacing:.1em;flex-wrap:wrap;gap:8px}
+  .prose .h1{margin-top:54px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:target{scroll-margin-top:26px}
+</style>
+
+<div id="prog"></div>
+<div class="wrap">
+  <div class="band">
+    <span class="seal"><span class="dot"></span>Controlled document &nbsp;·&nbsp; <b>PRD v1.0</b></span>
+    <span>KOSIGN &nbsp;·&nbsp; Enterprise Banking &nbsp;·&nbsp; Draft for CEO / client review</span>
+  </div>
+
+  <header class="masthead"><h1>PPCBank Enterprise AI Copilot — Product Requirement Document</h1>
+<p><strong>Replacing the Visa Card Operations Prototype (v1/v2) with a scalable, prompt-driven Enterprise AI Copilot Engine</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Document</strong></td>
+<td>PRD v1.1 — PPCBank Enterprise AI Copilot</td>
+</tr>
+<tr>
+<td><strong>Formerly</strong></td>
+<td>PPCBank Visa Card Operations Prototype v2 (KOSIGN)</td>
+</tr>
+<tr>
+<td><strong>Author</strong></td>
+<td>Principal AI Product Manager, Enterprise Banking — KOSIGN</td>
+</tr>
+<tr>
+<td><strong>Client</strong></td>
+<td>PPCBank (Phnom Penh Commercial Bank)</td>
+</tr>
+<tr>
+<td><strong>Business owner (bank side)</strong></td>
+<td>Payment Department (PAY), with RMD/COM for compliance, IAD for audit</td>
+</tr>
+<tr>
+<td><strong>Status</strong></td>
+<td>Draft for CEO / client review — supersedes the Prototype v2 direction</td>
+</tr>
+<tr>
+<td><strong>Date</strong></td>
+<td>2026-08-21</td>
+</tr>
+<tr>
+<td><strong>Related artifacts</strong></td>
+<td><code>PPCBank_Visa_Card_Guideline_v5_Requirements_Extraction.md</code> · <code>PPCBank_Card_Ops_Pain_Points.md</code> · <code>PPCBank_Card_Ops_Full_Story_v2.md</code> · <code>PPCBank_Card_Ops_Whole_Story_Spec.md</code> · <code>PPCBank_Visa_Card_Rules_Matrix_v5.xlsx</code> · <code>PPCBank_Card_Ops_Prototype_v2.jsx</code></td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p><strong>Provenance note.</strong> The functional, rule, and pain-point content in this PRD is traced to the KOSIGN analysis artifacts listed above, which derive from <em>Visa Card Guideline v5 (effective 19/12/2025, approved by Executive Committee)</em>. The rejection of Prototype v1/v2 is recorded here as <strong>stated stakeholder feedback</strong>; no written rejection memo exists in the artifact set. §1.3 is therefore a reconstructed root-cause analysis built from the prototype&#39;s own architecture plus that feedback, and should be confirmed in the project retrospective before being quoted externally.</p>
+</blockquote>
+<hr>
+</header>
+
+  <div class="cols">
+    <aside class="rail">
+      <h2>Contents</h2>
+      <nav id="toc"><a class="t1" href="#1-executive-summary-amp-historical-context" data-target="1-executive-summary-amp-historical-context"><span class="tnum">1</span><span class="tlabel">Executive Summary &amp; Historical Context</span></a>
+<a class="t2" href="#1-1-project-identity" data-target="1-1-project-identity"><span class="tnum">1.1</span><span class="tlabel">Project identity</span></a>
+<a class="t2" href="#1-2-what-we-built-and-what-the-stakeholders-actually-asked-for" data-target="1-2-what-we-built-and-what-the-stakeholders-actually-asked-for"><span class="tnum">1.2</span><span class="tlabel">What we built, and what the stakeholders actually asked for</span></a>
+<a class="t2" href="#1-3-root-cause-analysis" data-target="1-3-root-cause-analysis"><span class="tnum">1.3</span><span class="tlabel">Root cause analysis</span></a>
+<a class="t2" href="#1-4-what-we-salvage-this-is-a-pivot-not-a-write-off" data-target="1-4-what-we-salvage-this-is-a-pivot-not-a-write-off"><span class="tnum">1.4</span><span class="tlabel">What we salvage — this is a pivot, not a write-off</span></a>
+<a class="t2" href="#1-5-the-ask" data-target="1-5-the-ask"><span class="tnum">1.5</span><span class="tlabel">The ask</span></a>
+<a class="t1" href="#2-product-vision-amp-core-objectives" data-target="2-product-vision-amp-core-objectives"><span class="tnum">2</span><span class="tlabel">Product Vision &amp; Core Objectives</span></a>
+<a class="t2" href="#2-1-vision" data-target="2-1-vision"><span class="tnum">2.1</span><span class="tlabel">Vision</span></a>
+<a class="t2" href="#2-2-the-strategic-shift" data-target="2-2-the-strategic-shift"><span class="tnum">2.2</span><span class="tlabel">The strategic shift</span></a>
+<a class="t2" href="#2-3-objectives-amp-key-results" data-target="2-3-objectives-amp-key-results"><span class="tnum">2.3</span><span class="tlabel">Objectives &amp; Key Results</span></a>
+<a class="t2" href="#2-4-users-and-jobs-to-be-done" data-target="2-4-users-and-jobs-to-be-done"><span class="tnum">2.4</span><span class="tlabel">Users and jobs to be done</span></a>
+<a class="t2" href="#2-5-design-principles" data-target="2-5-design-principles"><span class="tnum">2.5</span><span class="tlabel">Design principles</span></a>
+<a class="t2" href="#2-6-non-goals-for-this-release" data-target="2-6-non-goals-for-this-release"><span class="tnum">2.6</span><span class="tlabel">Non-goals for this release</span></a>
+<a class="t1" href="#3-core-features-amp-functional-requirements" data-target="3-core-features-amp-functional-requirements"><span class="tnum">3</span><span class="tlabel">Core Features &amp; Functional Requirements</span></a>
+<a class="t2" href="#f-01-conversational-interface-center-workspace" data-target="f-01-conversational-interface-center-workspace"><span class="tnum">F-01</span><span class="tlabel">Conversational Interface (Center Workspace)</span></a>
+<a class="t2" href="#f-02-rag-amp-source-citation-engine" data-target="f-02-rag-amp-source-citation-engine"><span class="tnum">F-02</span><span class="tlabel">RAG &amp; Source Citation Engine</span></a>
+<a class="t2" href="#f-03-split-view-reference-panel" data-target="f-03-split-view-reference-panel"><span class="tnum">F-03</span><span class="tlabel">Split-View Reference Panel</span></a>
+<a class="t2" href="#f-04-inline-task-widgets-agentic-actions" data-target="f-04-inline-task-widgets-agentic-actions"><span class="tnum">F-04</span><span class="tlabel">Inline Task Widgets (Agentic Actions)</span></a>
+<a class="t2" href="#f-05-deterministic-tool-amp-rule-layer" data-target="f-05-deterministic-tool-amp-rule-layer"><span class="tnum">F-05</span><span class="tlabel">Deterministic Tool &amp; Rule Layer</span></a>
+<a class="t2" href="#f-06-enterprise-security-ad-integration-amp-rbac" data-target="f-06-enterprise-security-ad-integration-amp-rbac"><span class="tnum">F-06</span><span class="tlabel">Enterprise Security, AD Integration &amp; RBAC</span></a>
+<a class="t2" href="#f-07-corpus-ingestion-amp-lifecycle-management-1-000-manuals" data-target="f-07-corpus-ingestion-amp-lifecycle-management-1-000-manuals"><span class="tnum">F-07</span><span class="tlabel">Corpus Ingestion &amp; Lifecycle Management (1,000+ Manuals)</span></a>
+<a class="t2" href="#f-08-answer-quality-evaluation-amp-observability" data-target="f-08-answer-quality-evaluation-amp-observability"><span class="tnum">F-08</span><span class="tlabel">Answer Quality, Evaluation &amp; Observability</span></a>
+<a class="t2" href="#f-10-multi-role-rbac-amp-access-context" data-target="f-10-multi-role-rbac-amp-access-context"><span class="tnum">F-10</span><span class="tlabel">Multi-Role RBAC &amp; Access Context</span></a>
+<a class="t2" href="#f-11-credential-amp-sensitive-data-interception" data-target="f-11-credential-amp-sensitive-data-interception"><span class="tnum">F-11</span><span class="tlabel">Credential &amp; Sensitive Data Interception</span></a>
+<a class="t2" href="#f-12-standardised-9-part-operational-response" data-target="f-12-standardised-9-part-operational-response"><span class="tnum">F-12</span><span class="tlabel">Standardised 9-Part Operational Response</span></a>
+<a class="t2" href="#f-13-policy-conflict-supersession-amp-expiry-warnings" data-target="f-13-policy-conflict-supersession-amp-expiry-warnings"><span class="tnum">F-13</span><span class="tlabel">Policy Conflict, Supersession &amp; Expiry Warnings</span></a>
+<a class="t2" href="#f-14-action-driven-demo-controller" data-target="f-14-action-driven-demo-controller"><span class="tnum">F-14</span><span class="tlabel">Action-Driven Demo Controller</span></a>
+<a class="t2" href="#f-15-llm-deployment-posture-amp-provider-abstraction" data-target="f-15-llm-deployment-posture-amp-provider-abstraction"><span class="tnum">F-15</span><span class="tlabel">LLM Deployment Posture &amp; Provider Abstraction</span></a>
+<a class="t2" href="#f-09-non-functional-requirements" data-target="f-09-non-functional-requirements"><span class="tnum">F-09</span><span class="tlabel">Non-Functional Requirements</span></a>
+<a class="t1" href="#4-technical-amp-system-architecture" data-target="4-technical-amp-system-architecture"><span class="tnum">4</span><span class="tlabel">Technical &amp; System Architecture</span></a>
+<a class="t2" href="#4-1-architectural-principles" data-target="4-1-architectural-principles"><span class="tnum">4.1</span><span class="tlabel">Architectural principles</span></a>
+<a class="t2" href="#4-2-system-context" data-target="4-2-system-context"><span class="tnum">4.2</span><span class="tlabel">System context</span></a>
+<a class="t2" href="#4-3-frontend" data-target="4-3-frontend"><span class="tnum">4.3</span><span class="tlabel">Frontend</span></a>
+<a class="t2" href="#4-4-ingestion-pipeline" data-target="4-4-ingestion-pipeline"><span class="tnum">4.4</span><span class="tlabel">Ingestion pipeline</span></a>
+<a class="t2" href="#4-5-retrieval-strategy" data-target="4-5-retrieval-strategy"><span class="tnum">4.5</span><span class="tlabel">Retrieval strategy</span></a>
+<a class="t2" href="#4-6-llm-orchestration" data-target="4-6-llm-orchestration"><span class="tnum">4.6</span><span class="tlabel">LLM orchestration</span></a>
+<a class="t2" href="#4-7-data-model-additions-to-the-v2-schema" data-target="4-7-data-model-additions-to-the-v2-schema"><span class="tnum">4.7</span><span class="tlabel">Data model (additions to the v2 schema)</span></a>
+<a class="t2" href="#4-8-api-surface" data-target="4-8-api-surface"><span class="tnum">4.8</span><span class="tlabel">API surface</span></a>
+<a class="t2" href="#4-9-infrastructure-amp-deployment" data-target="4-9-infrastructure-amp-deployment"><span class="tnum">4.9</span><span class="tlabel">Infrastructure &amp; deployment</span></a>
+<a class="t1" href="#5-release-plan-amp-phasing" data-target="5-release-plan-amp-phasing"><span class="tnum">5</span><span class="tlabel">Release Plan &amp; Phasing</span></a>
+<a class="t2" href="#5-1-phase-0-discovery-amp-baselining-2-weeks" data-target="5-1-phase-0-discovery-amp-baselining-2-weeks"><span class="tnum">5.1</span><span class="tlabel">Phase 0 — Discovery &amp; Baselining (2 weeks)</span></a>
+<a class="t2" href="#5-2-phase-1-grounded-answer-pilot-6-weeks" data-target="5-2-phase-1-grounded-answer-pilot-6-weeks"><span class="tnum">5.2</span><span class="tlabel">Phase 1 — Grounded Answer Pilot (6 weeks)</span></a>
+<a class="t2" href="#5-3-phase-2-tools-amp-inline-actions-8-weeks" data-target="5-3-phase-2-tools-amp-inline-actions-8-weeks"><span class="tnum">5.3</span><span class="tlabel">Phase 2 — Tools &amp; Inline Actions (8 weeks)</span></a>
+<a class="t2" href="#5-4-phase-3-enterprise-scale-10-weeks" data-target="5-4-phase-3-enterprise-scale-10-weeks"><span class="tnum">5.4</span><span class="tlabel">Phase 3 — Enterprise Scale (10 weeks)</span></a>
+<a class="t2" href="#5-5-phase-4-backlog-post-ga" data-target="5-5-phase-4-backlog-post-ga"><span class="tnum">5.5</span><span class="tlabel">Phase 4 — Backlog (post-GA)</span></a>
+<a class="t1" href="#6-risks-assumptions-amp-open-decisions" data-target="6-risks-assumptions-amp-open-decisions"><span class="tnum">6</span><span class="tlabel">Risks, Assumptions &amp; Open Decisions</span></a>
+<a class="t2" href="#6-1-risks" data-target="6-1-risks"><span class="tnum">6.1</span><span class="tlabel">Risks</span></a>
+<a class="t2" href="#6-2-assumptions" data-target="6-2-assumptions"><span class="tnum">6.2</span><span class="tlabel">Assumptions</span></a>
+<a class="t2" href="#6-3-carried-forward-open-questions" data-target="6-3-carried-forward-open-questions"><span class="tnum">6.3</span><span class="tlabel">Carried-forward open questions</span></a>
+<a class="t2" href="#6-4-decisions-required-before-phase-2" data-target="6-4-decisions-required-before-phase-2"><span class="tnum">6.4</span><span class="tlabel">Decisions required before Phase 2</span></a>
+<a class="t1" href="#appendix-a-ui-design-amp-code-generation-prompt" data-target="appendix-a-ui-design-amp-code-generation-prompt"><span class="tnum">Appendix A</span><span class="tlabel">UI Design &amp; Code Generation Prompt</span></a>
+<a class="t2" href="#document-control" data-target="document-control"><span class="tlabel">Document control</span></a></nav>
+    </aside>
+    <main class="prose"><h1 id="1-executive-summary-amp-historical-context" class="h1 has-num"><span class="hnum">1</span><span class="htext">Executive Summary &amp; Historical Context</span></h1>
+<h2 id="1-1-project-identity" class="h2 has-num"><span class="hnum">1.1</span><span class="htext">Project identity</span></h2>
+<p><strong>PPCBank Enterprise AI Copilot</strong> is a single conversational workspace where any PPCBank staff member — starting with branch tellers — asks an operational question in natural language and receives a step-by-step answer, grounded in the bank&#39;s own manuals <strong>and its live Groupware announcements</strong>, with clickable citations to the exact governing passage and inline buttons that execute the next real action.</p>
+<p>The corpus is deliberately two-sided. <strong>Policy manuals</strong> state the standing rule; <strong>HTML Groupware announcements, notices and circulars</strong> state what changed this morning. An answer that quotes the manual but misses a notice marked <em>effective immediately</em> is wrong in practice even when it is correct on paper — so both are indexed in one retrieval space, and recency is part of the ranking.</p>
+<p>It replaces <strong>Prototype v1/v2</strong>, a role-based back-office dashboard for Visa card operations.</p>
+<h2 id="1-2-what-we-built-and-what-the-stakeholders-actually-asked-for" class="h2 has-num"><span class="hnum">1.2</span><span class="htext">What we built, and what the stakeholders actually asked for</span></h2>
+<p>Prototype v2 (<code>PPCBank_Card_Ops_Prototype_v2.jsx</code>, ~1,000 lines of React) delivered a competent traditional admin application:</p>
+<ul>
+<li>Top navigation tabs: <strong>Dashboard · Applications · Approvals · Card Registry · Collections · Settings</strong></li>
+<li>Static metric cards on the dashboard</li>
+<li>A modal application wizard (WF-01) with a live limit calculator</li>
+<li>A 10-permission × 8-role RBAC toggle matrix</li>
+<li>A cardholder mobile-app simulation and a PAY-owned settings surface</li>
+</ul>
+<p>Judged as a card-operations demo it worked: it proved the rule engine, the routing function, and un-bypassable hard gates. Judged against what the CEO and client wanted, it was <strong>the wrong product category</strong>. It was rejected on presentation.</p>
+<p>The gap in one line:</p>
+<blockquote>
+<p>We were asked for a <strong>librarian who answers questions about 1,000+ manuals</strong>. We delivered a <strong>data-entry screen for one of them.</strong></p>
+</blockquote>
+<h2 id="1-3-root-cause-analysis" class="h2 has-num"><span class="hnum">1.3</span><span class="htext">Root cause analysis</span></h2>
+<p>Five distinct failures, in causal order. RC-01 is the origin; the rest follow from it.</p>
+<h3>RC-01 — Corpus scale was misread: one sample was treated as the whole requirement</h3>
+<p><em>Visa Card Guideline v5</em> and the Groupware guides were handed over as <strong>representative samples of a corpus exceeding 1,000 internal operational manuals, guidelines, circulars, and SOPs</strong>. The team read them as the <em>complete and final specification</em> for a system.</p>
+<p>Every downstream decision inherited this error. The BRD extraction (<code>§4</code>–<code>§8</code>) is an excellent document — it is also the proof of the mistake: it converts one guideline into a closed set of forms, states, and matrices. That process is inherently <strong>O(n) in manuals</strong>. At n = 1, it ships. At n = 1,000+, it is roughly 1,000 hand-built modules and a permanent maintenance liability — every guideline revision becomes a code change and a redeploy.</p>
+<p><strong>The required architecture is O(1) in manuals:</strong> one ingestion pipeline, one retrieval layer, one conversational surface. Adding manual #1,001 must be an upload, not a sprint.</p>
+<h3>RC-02 — Hardcoded business logic instead of a retrieval layer</h3>
+<p>Guideline prose was transcribed directly into TypeScript/JSX control flow. From the prototype:</p>
+<pre><code class="language-js">// PPCBank_Card_Ops_Prototype_v2.jsx — Guideline v5 §6.2, frozen into source
+const limitVariable = (kScore, payroll) =&gt; {
+  if (payroll || !kScore) return 0.8;
+  if (kScore &lt; 750) return 0;
+  if (kScore &gt;= 1201) return 1.0;
+  // ... six more K-Score bands
+};
+</code></pre>
+<p>This pattern cannot generalise. It answers exactly the questions someone anticipated at build time and is silent on everything else — which is most of what a teller actually asks.</p>
+<blockquote>
+<p><strong>Important qualification, and the single most valuable asset carried forward.</strong> RC-02 is a criticism of <em>scope</em>, not of <em>correctness</em>. For the narrow class of questions where a wrong answer is a regulatory event — credit limit arithmetic, approval-tier routing, delinquency staging — deterministic code is <strong>mandatory</strong>, and an LLM reasoning over retrieved prose is <strong>not acceptable</strong> to NBC or IAD. See §2.5 and F-05: these functions survive as the copilot&#39;s <strong>typed tool layer</strong>, not as its user interface.</p>
+</blockquote>
+<h3>RC-03 — Navigation-first IA in place of intent-first interaction</h3>
+<p>The tab bar forced the user to translate their problem into the team&#39;s information architecture <em>before</em> they could ask anything. A teller facing a customer does not think &quot;this is a Card Registry task.&quot; They think:</p>
+<blockquote>
+<p><em>&quot;The customer&#39;s card was captured by our ATM yesterday — what do I do, and what do I have to make them sign?&quot;</em></p>
+</blockquote>
+<p>Answering that requires <strong>B17, B19.2, WF-04</strong>, the Card Capture Record, the 15-working-day return timer, and the replacement-fee conversation — four documents and one active timer. Prototype v2 offered a table of cards with action buttons. The user has to already know the answer to find it.</p>
+<h3>RC-04 — Static metric cards optimised for the wrong reader</h3>
+<p>The dashboard&#39;s counters (<code>Pending Approvals</code>, <code>Active Cards</code>, <code>Overdue</code>) are <strong>management reporting</strong>, useful to PAY monthly and to a branch teller never. Prime screen real estate was spent on the smallest audience. There is no measured evidence tellers ever used them; the design assumed a reader who was not the primary user.</p>
+<h3>RC-05 — Single-process scope in a multi-domain bank</h3>
+<p>The prototype covered exactly one product line: Visa cards. The corpus spans deposits, loans, remittance, trade finance, AML/KYC, HR, IT security, and branch operations. The chosen architecture had <strong>no extension path</strong> to a second domain other than building a second application. Nothing in v2 is reusable for a loan-operations question.</p>
+<h3>Root cause, consolidated</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Failure</th>
+<th>Consequence</th>
+<th>Fixed by</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">RC-01</code></td>
+<td>1 manual read as the whole corpus</td>
+<td>Architecture that cannot reach 1,000+</td>
+<td>RAG ingestion pipeline (F-07)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">RC-02</code></td>
+<td>Guideline prose hardcoded in JSX</td>
+<td>Only pre-anticipated questions answerable</td>
+<td>Retrieval + generation (F-02); rules demoted to tools (F-05)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">RC-03</code></td>
+<td>Navigation-first IA</td>
+<td>User must know the answer to find it</td>
+<td>Conversational center stage (F-01)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">RC-04</code></td>
+<td>Static metrics for the wrong reader</td>
+<td>Prime screen space wasted</td>
+<td>Reference panel + task widgets (F-03, F-04)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">RC-05</code></td>
+<td>Single-domain scope</td>
+<td>No path to domain #2</td>
+<td>Domain-agnostic corpus + tool registry (F-05, F-07)</td>
+</tr>
+</tbody></table></div>
+<h2 id="1-4-what-we-salvage-this-is-a-pivot-not-a-write-off" class="h2 has-num"><span class="hnum">1.4</span><span class="htext">What we salvage — this is a pivot, not a write-off</span></h2>
+<p>Roughly <strong>70% of the analysis investment carries forward</strong>. What is discarded is the presentation layer, not the thinking.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Asset from v1/v2</th>
+<th>Fate</th>
+<th>Role in the Copilot</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BRD extraction (roles, products, matrices, WF-01…WF-08)</td>
+<td><strong>Keep</strong></td>
+<td>Gold-standard eval set + seed corpus for ingestion</td>
+</tr>
+<tr>
+<td><code>calcLimit</code>, <code>limitVariable</code> (B6.2)</td>
+<td><strong>Keep, relocate</strong></td>
+<td>Deterministic tool <code>compute_credit_limit</code> (F-05)</td>
+</tr>
+<tr>
+<td><code>approverFor</code> (B5/B6 matrix)</td>
+<td><strong>Keep, relocate</strong></td>
+<td>Deterministic tool <code>route_approval</code> (F-05)</td>
+</tr>
+<tr>
+<td><code>stageOf</code> (B15 delinquency)</td>
+<td><strong>Keep, relocate</strong></td>
+<td>Deterministic tool <code>get_collection_stage</code> (F-05)</td>
+</tr>
+<tr>
+<td>10 × 8 RBAC permission matrix</td>
+<td><strong>Keep, extend</strong></td>
+<td>Drives permission-aware retrieval + action gating (F-06)</td>
+</tr>
+<tr>
+<td>Hard gates (B16.2.3 zero balance, B21 ACTIVE-only PIN)</td>
+<td><strong>Keep</strong></td>
+<td>Server-side guards on task widgets (F-04)</td>
+</tr>
+<tr>
+<td>Pain Points PP-01…PP-12</td>
+<td><strong>Keep</strong></td>
+<td>Objective baselines and success metrics (§2.3)</td>
+</tr>
+<tr>
+<td>Open Questions OQ-1…OQ-8</td>
+<td><strong>Keep</strong></td>
+<td>Retrieval ambiguity test cases (§6.3)</td>
+</tr>
+<tr>
+<td>Tab-based shell, static dashboard, modal wizards</td>
+<td><strong>Discard</strong></td>
+<td>Replaced by conversational workspace</td>
+</tr>
+</tbody></table></div>
+<h2 id="1-5-the-ask" class="h2 has-num"><span class="hnum">1.5</span><span class="htext">The ask</span></h2>
+<p>Approval to build the Enterprise AI Copilot per §3–§4, on the phasing in §5, with the decision gates in §6.4 resolved before Phase 2 commits. Phase 1 (Sections 5.1) is a 6-week grounded-answer pilot on ~50 manuals for one branch — deliberately sized to prove or kill the direction before the platform spend.</p>
+<hr>
+<h1 id="2-product-vision-amp-core-objectives" class="h1 has-num"><span class="hnum">2</span><span class="htext">Product Vision &amp; Core Objectives</span></h1>
+<h2 id="2-1-vision" class="h2 has-num"><span class="hnum">2.1</span><span class="htext">Vision</span></h2>
+<blockquote>
+<p><strong>Every PPCBank staff member has instant, cited, actionable access to every rule the bank operates by — by asking.</strong></p>
+</blockquote>
+<p>The bank&#39;s operational knowledge stops being a <strong>bookshelf</strong> that staff must know how to search, and becomes a <strong>colleague</strong> they can ask. The copilot answers in the user&#39;s language, shows exactly which regulation governs the answer, and offers the next action as a button rather than a set of directions to a different screen.</p>
+<h2 id="2-2-the-strategic-shift" class="h2 has-num"><span class="hnum">2.2</span><span class="htext">The strategic shift</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Prototype v1/v2 (rejected)</th>
+<th>Enterprise AI Copilot (this PRD)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Primary interaction</td>
+<td>Click through tabs</td>
+<td>Type a question</td>
+</tr>
+<tr>
+<td>Knowledge location</td>
+<td>Hardcoded in React source</td>
+<td>Indexed corpus + vector store</td>
+</tr>
+<tr>
+<td>Corpus capacity</td>
+<td>1 guideline</td>
+<td>1,000+ manuals <strong>plus internal HTML Groupware announcements</strong>, growing</td>
+</tr>
+<tr>
+<td>Content types</td>
+<td>PDF policy text only</td>
+<td>PDF/DOCX manuals, HTML notices, and linked .xlsx/.docx/.pdf/.jpg/.png attachments</td>
+</tr>
+<tr>
+<td>Adding a manual</td>
+<td>Development sprint + redeploy</td>
+<td>Upload → auto-index (&lt; 30 min)</td>
+</tr>
+<tr>
+<td>Guideline v6 supersedes v5</td>
+<td>Code change across modules</td>
+<td>Re-ingest; version-aware retrieval</td>
+</tr>
+<tr>
+<td>Domain coverage</td>
+<td>Visa cards only</td>
+<td>Any domain in the corpus</td>
+</tr>
+<tr>
+<td>Answer provenance</td>
+<td>None</td>
+<td>Mandatory citation, page-accurate</td>
+</tr>
+<tr>
+<td>Screen center</td>
+<td>Data table</td>
+<td>Conversation</td>
+</tr>
+<tr>
+<td>Unanswerable question</td>
+<td>Silent / not in any tab</td>
+<td>Explicit &quot;not in corpus&quot; + escalation</td>
+</tr>
+<tr>
+<td>Scaling cost</td>
+<td>Linear in manuals</td>
+<td>Flat in manuals</td>
+</tr>
+</tbody></table></div>
+<h2 id="2-3-objectives-amp-key-results" class="h2 has-num"><span class="hnum">2.3</span><span class="htext">Objectives &amp; Key Results</span></h2>
+<p>Baselines marked <strong>TBD</strong> must be measured during Phase 0 discovery (time-and-motion study at two pilot branches). Targets are directional until baselined — we do not ship invented numbers to the Executive Committee.</p>
+<h3>OBJ-1 — Collapse time-to-answer for frontline operational questions</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KR</th>
+<th>Metric</th>
+<th>Baseline</th>
+<th>Target (Phase 2 exit)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">KR-1.1</code></td>
+<td>Median time to a cited answer</td>
+<td>TBD (est. 8–20 min: search shelf, call PAY, ask supervisor)</td>
+<td><strong>&lt; 30 seconds</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-1.2</code></td>
+<td>Questions escalated to PAY by phone/email</td>
+<td>TBD</td>
+<td><strong>−50%</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-1.3</code></td>
+<td>Self-service resolution rate (no human escalation)</td>
+<td>0%</td>
+<td><strong>≥ 70%</strong></td>
+</tr>
+</tbody></table></div>
+<h3>OBJ-2 — Make the guideline impossible to apply incorrectly</h3>
+<p>Directly targets <strong>PP-02, PP-03, PP-04</strong> from the Pain Points analysis.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KR</th>
+<th>Metric</th>
+<th>Baseline</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">KR-2.1</code></td>
+<td>Credit-limit calculation errors (B6.2)</td>
+<td>TBD</td>
+<td><strong>0</strong> (deterministic tool, F-05)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-2.2</code></td>
+<td>Approval-routing errors / bounced requests (B5/B6)</td>
+<td>TBD</td>
+<td><strong>0</strong> (deterministic tool, F-05)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-2.3</code></td>
+<td>Answer groundedness — every factual claim traceable to a cited passage</td>
+<td>n/a</td>
+<td><strong>≥ 95%</strong> on the gold eval set</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-2.4</code></td>
+<td>Unsupported-claim (&quot;hallucination&quot;) rate on eval set</td>
+<td>n/a</td>
+<td><strong>&lt; 1%</strong>, and <strong>0</strong> in the rules/limits/approval class</td>
+</tr>
+</tbody></table></div>
+<h3>OBJ-3 — Prove flat scaling across the corpus</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KR</th>
+<th>Metric</th>
+<th>Baseline</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">KR-3.1</code></td>
+<td>Manuals indexed and queryable</td>
+<td>1 (hardcoded)</td>
+<td><strong>1,000+</strong></td>
+</tr>
+<tr>
+<td>KR-3.1b</td>
+<td>HTML Groupware announcements indexed, with effective dates</td>
+<td>0</td>
+<td><strong>100% of published notices, within 30 min of publication</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-3.2</code></td>
+<td>Time to onboard a new manual</td>
+<td>~1 sprint</td>
+<td><strong>&lt; 30 min, zero code</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-3.3</code></td>
+<td>Operational domains served</td>
+<td>1 (cards)</td>
+<td><strong>≥ 4</strong> (cards, deposits, loans, AML/KYC)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-3.4</code></td>
+<td>Retrieval precision@5 on gold eval set</td>
+<td>n/a</td>
+<td><strong>≥ 0.85</strong></td>
+</tr>
+</tbody></table></div>
+<h3>OBJ-4 — Enterprise-grade trust, security and auditability</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KR</th>
+<th>Metric</th>
+<th>Baseline</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">KR-4.1</code></td>
+<td>Authentication</td>
+<td>Role dropdown in prototype</td>
+<td><strong>100% Active Directory SSO</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-4.2</code></td>
+<td>Confidentiality breaches via retrieval (B1.7.3 / BR-RSK-08)</td>
+<td>n/a</td>
+<td><strong>0</strong> — permission-aware retrieval, enforced pre-generation</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-4.3</code></td>
+<td>Actions with a complete immutable audit event</td>
+<td>Partial</td>
+<td><strong>100%</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-4.4</code></td>
+<td>IAD able to reconstruct any answer (query → chunks → prompt → answer)</td>
+<td>Impossible</td>
+<td><strong>100% replayable</strong></td>
+</tr>
+</tbody></table></div>
+<h3>OBJ-5 — Adoption</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KR</th>
+<th>Metric</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">KR-5.1</code></td>
+<td>Weekly active tellers at pilot branches</td>
+<td><strong>≥ 80%</strong> of headcount</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-5.2</code></td>
+<td>Median sessions per user per week</td>
+<td><strong>≥ 5</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-5.3</code></td>
+<td>Thumbs-up rate on answers</td>
+<td><strong>≥ 85%</strong></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">KR-5.4</code></td>
+<td>CSAT with frontline staff</td>
+<td><strong>≥ 4.2 / 5</strong></td>
+</tr>
+</tbody></table></div>
+<h2 id="2-4-users-and-jobs-to-be-done" class="h2 has-num"><span class="hnum">2.4</span><span class="htext">Users and jobs to be done</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Persona</th>
+<th>Volume</th>
+<th>Primary job</th>
+<th>Copilot value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Branch Teller</strong> <em>(primary — design for this user)</em></td>
+<td class="c-mag"><span class="mag high">Highest</span></td>
+<td>&quot;Customer is at my counter with a situation I have not seen before.&quot;</td>
+<td>Cited step-by-step procedure + the forms to complete, in seconds</td>
+</tr>
+<tr>
+<td><strong>Chief Teller</strong></td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Verify application completeness before routing (WF-01 step 2)</td>
+<td>Document checklist widget; eligibility pre-check</td>
+</tr>
+<tr>
+<td><strong>Branch Manager</strong></td>
+<td class="c-mag"><span class="mag med">Medium</span></td>
+<td>Approve within authority (≤ $3,000)</td>
+<td>Routing confirmation + the exact rule authorising the decision</td>
+</tr>
+<tr>
+<td><strong>PAY Officer / Manager</strong></td>
+<td class="c-mag"><span class="mag med">Medium</span></td>
+<td>Central routing hub; issuance; fee waivers; settings ownership</td>
+<td>Cross-manual answers; corpus and rule-config ownership</td>
+</tr>
+<tr>
+<td><strong>CRS Manager / Senior Manager</strong></td>
+<td class="c-mag"><span class="mag low">Low</span></td>
+<td>Unsecured &amp; loan-secured tiers</td>
+<td>Limit-engine transparency: inputs, band, formula, result</td>
+</tr>
+<tr>
+<td><strong>CCD Agent</strong></td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Activation, suspend/un-suspend, lost/stolen hotline</td>
+<td>Script + policy at call speed (B12, B15, B23)</td>
+</tr>
+<tr>
+<td><strong>CMD Officer</strong></td>
+<td class="c-mag"><span class="mag low">Low</span></td>
+<td>Collections from Grace+30</td>
+<td>Stage rules and required actions (B15)</td>
+</tr>
+<tr>
+<td><strong>IAD Auditor</strong></td>
+<td class="c-mag"><span class="mag low">Low</span></td>
+<td>Independent opinion (B1.4.1)</td>
+<td>Replayable answer trail; usage and override reporting</td>
+</tr>
+<tr>
+<td><strong>RMD / COM</strong></td>
+<td class="c-mag"><span class="mag low">Low</span></td>
+<td>Risk &amp; compliance review</td>
+<td>Corpus currency; conflict and superseded-version reporting</td>
+</tr>
+</tbody></table></div>
+<p><strong>Language requirement (non-negotiable).</strong> The corpus and the user base are <strong>trilingual: English, Khmer (ខ្មែរ), and Korean (한국어)</strong>. A Khmer-speaking teller must be able to ask in Khmer and receive an answer in Khmer citing an English-language guideline. This is a first-class functional requirement (F-02.7, F-07.4), not a localisation afterthought.</p>
+<h2 id="2-5-design-principles" class="h2 has-num"><span class="hnum">2.5</span><span class="htext">Design principles</span></h2>
+<ol>
+<li><strong>RAG answers questions; deterministic tools make decisions.</strong> Never let the model compute a credit limit, choose an approver, or evaluate a hard gate by reasoning over retrieved prose. Those go to typed functions with test coverage (F-05). This is the direct lesson of RC-02 and the reason v2&#39;s rule engine survives.</li>
+<li><strong>No answer without a citation.</strong> An uncited factual claim is a defect, not a stylistic issue. If retrieval returns nothing above threshold, the correct output is <em>&quot;I cannot find this in the corpus&quot;</em> plus an escalation path — never a plausible guess.</li>
+<li><strong>Permissions gate retrieval, not just rendering.</strong> A document the user is not cleared to read must never enter the prompt. Enforced in the retrieval filter, before generation. (B1.7.3 / BR-RSK-08.)</li>
+<li><strong>The next action belongs in the conversation.</strong> If the answer is &quot;submit a Cardholder Request Form to PAY,&quot; the button to do that renders inline. No &quot;now navigate to…&quot;.</li>
+<li><strong>Version and effective date are part of every fact.</strong> v5 effective 19/12/2025 supersedes v4. Retrieval defaults to what is in force <strong>today</strong> and must be explicit when quoting superseded or not-yet-effective text.</li>
+<li><strong>The system never invents authority.</strong> Where the corpus is ambiguous (OQ-1…OQ-8), the copilot surfaces the ambiguity and names the owner who must resolve it. It does not pick an answer.</li>
+<li><strong>Every screen element survives the real-world test.</strong> Carried forward verbatim from v2&#39;s design principles: no control appears where it has no meaning.</li>
+</ol>
+<h2 id="2-6-non-goals-for-this-release" class="h2 has-num"><span class="hnum">2.6</span><span class="htext">Non-goals for this release</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Not in scope</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Replacing core banking or the card management system</td>
+<td>Copilot reads and orchestrates; it is not a system of record</td>
+</tr>
+<tr>
+<td>Autonomous credit decisions</td>
+<td>L3 autonomy is out of the question under NBC oversight; humans keep every decision the guideline assigns them</td>
+</tr>
+<tr>
+<td>Customer-facing chatbot</td>
+<td>Internal staff tool only. Customer channels are a separate roadmap item</td>
+</tr>
+<tr>
+<td>Editing manuals in-app</td>
+<td>Authoring stays in Groupware; the copilot consumes published documents</td>
+</tr>
+<tr>
+<td>Rewriting Guideline v5 into v6</td>
+<td>Policy work owned by PAY / Executive Committee (see PP-10, PP-11)</td>
+</tr>
+<tr>
+<td>The v2 back-office CRUD screens</td>
+<td>Superseded. Where transactional UI is still needed it arrives as an inline widget (F-04)</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h1 id="3-core-features-amp-functional-requirements" class="h1 has-num"><span class="hnum">3</span><span class="htext">Core Features &amp; Functional Requirements</span></h1>
+<p>Priority: <strong>M</strong> = Must (Phase 1–2) · <strong>S</strong> = Should (Phase 3) · <strong>C</strong> = Could (backlog).</p>
+<h2 id="f-01-conversational-interface-center-workspace" class="h2 has-num"><span class="hnum">F-01</span><span class="htext">Conversational Interface (Center Workspace)</span></h2>
+<p>The primary and permanent surface. There is no tab bar.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-01.1</code></td>
+<td>A persistent prompt composer anchored center/bottom of the viewport, present in every state of the app. Multi-line, auto-growing, <code>Enter</code> sends and <code>Shift+Enter</code> newlines.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.2</code></td>
+<td>Empty state shows a centered composer with a role-aware greeting and <strong>quick-action suggestion chips</strong>. Chips are configurable per role and reorder by that user&#39;s frequency of use.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.3</code></td>
+<td>Seed chip set for Branch Teller: <em>Check Card Activation Rules</em> · <em>Guide Credit Limit Increase</em> · <em>Card Captured at ATM</em> · <em>Report Lost or Stolen Card</em> · <em>Close a Card with Outstanding Balance</em> · <em>Calculate Unsecured Credit Limit</em>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.4</code></td>
+<td>Responses <strong>stream token-by-token</strong>, with a visible retrieval phase indicator (<em>Searching 1,047 manuals…</em> → <em>Reading 6 sources…</em> → <em>Composing</em>).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.5</code></td>
+<td>Multi-turn context retained within a session; follow-ups such as <em>&quot;and if the customer is a foreigner?&quot;</em> resolve against prior turns.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.6</code></td>
+<td>Named, persisted conversation threads with search over the user&#39;s own history.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.7</code></td>
+<td>Every assistant message carries: copy, thumbs up/down, <em>Show retrieved sources</em>, and <em>Regenerate</em>. Negative feedback opens a required free-text reason and writes to the eval backlog.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.8</code></td>
+<td>Response bodies render Markdown: ordered procedures, tables (for matrices such as B5/B6), and fenced formulas.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.9</code></td>
+<td>Voice input (Khmer + English STT) for hands-busy counter work.</td>
+<td class="c-pri"><span class="chip could">Could</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-01.10</code></td>
+<td>Answers ≥ 5 steps automatically render as a <strong>checklist widget</strong> (F-04) rather than prose.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-02-rag-amp-source-citation-engine" class="h2 has-num"><span class="hnum">F-02</span><span class="htext">RAG &amp; Source Citation Engine</span></h2>
+<p>The trust mechanism. Without this the product is unusable in a regulated bank.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-02.1</code></td>
+<td>Every factual claim carries ≥ 1 inline citation tag rendered at the sentence or step level.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.2</code></td>
+<td>Citation tag format: <code>[Doc short name vN, §Section]</code> — e.g. <code>[Visa Guidelines v5, §6.2]</code>, <code>[Visa Guidelines v5, B12.3]</code>. Tags are visually distinct, non-intrusive, keyboard-focusable.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.3</code></td>
+<td>Citation resolves to <code>{document_id, version, section_code, page_no, char_span, bbox}</code> — sufficient to highlight the exact passage, not merely open the document.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.4</code></td>
+<td>Clicking a citation opens the Reference Panel (F-03) at that page with the passage highlighted. Escape/back returns focus to the message.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.5</code></td>
+<td>Hovering a citation shows a preview tooltip with the first ~200 characters of the cited passage.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.6</code></td>
+<td>Retrieval is <strong>version-aware</strong>: only documents in force on the query date are returned by default. Superseded text is returned only on explicit request and is labelled <code>SUPERSEDED</code>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.7</code></td>
+<td>Cross-lingual retrieval: a Khmer or Korean query retrieves relevant English passages and vice versa; the answer is written in the query&#39;s language while citations retain the source language.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.8</code></td>
+<td>Below the confidence threshold the copilot returns an explicit no-answer with the nearest related sources and a <em>Escalate to PAY</em> action. Fabrication is a P1 defect.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.9</code></td>
+<td><strong>Conflict detection</strong>: when two in-force documents contradict, both are surfaced side by side, flagged <code>CONFLICT</code>, and routed to the owning department rather than silently resolved.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.10</code></td>
+<td><code>Show retrieved sources</code> exposes the full retrieved set with relevance scores, including chunks the model did not cite.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.11</code></td>
+<td>Answers state the effective date of governing text where it materially affects the answer.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-02.12</code></td>
+<td>Where a Groupware announcement modifies standing manual text, the answer leads with the announcement, labels it <code>EFFECTIVE IMMEDIATELY</code> where applicable, and cites both the notice and the manual clause it overrides.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-03-split-view-reference-panel" class="h2 has-num"><span class="hnum">F-03</span><span class="htext">Split-View Reference Panel</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-03.1</code></td>
+<td>Collapsible right-hand panel, ~38% width on desktop, resizable by drag, collapsed state persisted per user.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.2</code></td>
+<td>Collapsed to a rail showing source-count badges; expands on citation click or rail click.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.3</code></td>
+<td>Tabs: <strong>Sources</strong> (retrieved documents) · <strong>Preview</strong> (rendered page) · <strong>Checklist</strong> (step tracker) · <strong>Data</strong> (tool-call results).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.4</code></td>
+<td>Preview renders the true source page — PDF/DOCX fidelity, not a text reflow — with the cited passage highlighted and scrolled into view.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.5</code></td>
+<td>In-document navigation: page paging, jump-to-section by code (<code>B15</code>, <code>WF-04</code>), and in-document find.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.6</code></td>
+<td>Every source card shows title, version, effective date, owning department, page, and relevance score.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.7</code></td>
+<td>Multiple sources open as a stack with breadcrumb history; back/forward supported.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.8</code></td>
+<td><em>Open full document</em> launches the authoritative copy in Groupware in a new tab.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.9</code></td>
+<td>Panel content is <strong>query-scoped</strong>: it reflects the selected message, and reverts when the user selects a different message in the thread.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.10</code></td>
+<td>On tablet/mobile the panel becomes a full-screen sheet over the conversation.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.11</code></td>
+<td>Downloading or printing source documents is governed by document ACL and every attempt is audited (B1.7.3).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+</tbody></table></div>
+<h3>Multi-format attachment handling</h3>
+<p>Groupware notices circulate their substance as attachments — the fee table, the signed notice, the draft process, the form sample. A drawer that renders only the notice body leaves the teller to hunt for the file that actually answers the question.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-03.12</code></td>
+<td>The drawer carries a dedicated <strong>Attachments</strong> tab, listing every file linked from the active answer or notice as a preview card: filename, format badge, size, last-modified date, owning department, and a one-line note.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.13</code></td>
+<td><strong>In-drawer preview without download</strong>, per format — <strong>.xlsx</strong> rendered as a scrollable sheet with headers and cells intact (fee schedules, rate tables); <strong>.docx</strong> rendered as formatted document text (policy drafts); <strong>.pdf</strong> rendered page-accurate with highlight support (signed notices); <strong>.jpg/.png</strong> rendered as a zoomable image (form samples, workflow diagrams).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.14</code></td>
+<td>Each card exposes <strong>Preview</strong> (renders inline in the drawer) and <strong>Download</strong> (retrieves the original file). Both are ACL-checked server-side and both write an audit event (B1.7.3).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.15</code></td>
+<td>Preview is a <strong>server-side render</strong>: no attachment is executed or opened by a native client application, and macros in Office formats are never evaluated.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.16</code></td>
+<td>Attachment text is extracted, chunked and indexed like any other source, so the copilot can cite a cell in a fee schedule or a clause in a signed PDF directly.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-03.17</code></td>
+<td>Unsupported or oversized formats degrade to a metadata card with Download only, and never to a broken preview.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-04-inline-task-widgets-agentic-actions" class="h2 has-num"><span class="hnum">F-04</span><span class="htext">Inline Task Widgets (Agentic Actions)</span></h2>
+<p>Where the copilot stops being a search box and starts being a colleague.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-04.1</code></td>
+<td>The model may emit typed widget directives that render as interactive React components inside the message stream.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.2</code></td>
+<td><strong>Checklist widget</strong> — ordered steps with checkboxes, per-step citation, progress persisted to the thread. Renders WF-01…WF-08 procedures.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.3</code></td>
+<td><strong>Upload widget</strong> — <em>Upload Attachment</em> with document-type validation, attaching evidence to a request (directly addresses PP-01).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.4</code></td>
+<td><strong>Form widget</strong> — model-specified fields for structured capture (Cardholder Request Form, Card Capture Record) pre-filled from context where known.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.5</code></td>
+<td><strong>Submit widget</strong> — <em>Submit for Review</em> / <em>Route to PAY</em> / <em>Request CRS Approval</em>. Destination is computed by the <code>route_approval</code> tool (F-05), never chosen by the user or the model.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.6</code></td>
+<td><strong>Calculator widget</strong> — limit computation showing inputs, K-Score band, formula, and result, with <code>[Visa Guidelines v5, §6.2]</code> cited. Values come from the deterministic tool.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.7</code></td>
+<td><strong>Approval widget</strong> — for approver roles, approve/reject with mandatory reason, rendered only when the user&#39;s role matches the computed tier.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.8</code></td>
+<td>Every widget is <strong>server-side authorised at execution time</strong> against the RBAC matrix. Client-side gating is presentation only; a forged widget action must fail server-side.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.9</code></td>
+<td>Hard gates render as <strong>disabled controls with a cited reason</strong> — e.g. close disabled with <em>&quot;Card has $640 outstanding — cannot close [Visa Guidelines v5, B16.2.3]&quot;</em>. Carried forward from v2&#39;s proven pattern (PP-04).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.10</code></td>
+<td>Widget actions with side effects require explicit confirmation and write an immutable audit event (actor, role, action, inputs, before/after).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.11</code></td>
+<td>Widget state survives page reload and is visible to the next authorised actor in the workflow.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.12</code></td>
+<td>Widget catalogue is registry-driven, so a new widget is a registration plus a component — no changes to the orchestration layer.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+</tbody></table></div>
+<h3>Inline Groupware actions</h3>
+<p>The copilot must close the loop it opens. If the answer is &quot;raise CAF-02&quot;, the form opens from the answer — the teller never leaves the thread to go hunting through the Groupware menu tree.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-04.13</code></td>
+<td>Answers render <strong>inline Groupware action buttons</strong> bound to a specific internal workflow — e.g. <code>Open CAF-02 Form</code>, <code>Open Groupware Notice</code>, <code>View Policy Attachment</code> — emitted as typed directives, never as free-text links the model invented.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.14</code></td>
+<td>Triggering a form action opens a <strong>live HTML form preview inside the inspection drawer</strong>: real fields, values pre-filled from the card and customer record, the routing destination shown read-only, and the required-attachment list enforced before Submit enables.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.15</code></td>
+<td><strong>Operational links</strong> (Card Control Report, CBC PLUS Enquiry, Pickup Records, CCD queue) render as a labelled link group in the chat stream, resolving to real intranet URLs and opening in a new tab.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.16</code></td>
+<td>Submission posts to the Groupware workflow API and returns the <strong>reference number and routing destination</strong>, which the copilot restates in the thread so the teller can read it to the customer.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.17</code></td>
+<td>The <strong>form is chosen by the system, not the user</strong>: the copilot maps request type → form code → routing queue from the indexed procedure. A teller cannot select the wrong form from the answer.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-04.18</code></td>
+<td>Every form action is RBAC-checked at execution and audited with actor, role, form code, attachments and resulting reference (F-06.9).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-05-deterministic-tool-amp-rule-layer" class="h2 has-num"><span class="hnum">F-05</span><span class="htext">Deterministic Tool &amp; Rule Layer</span></h2>
+<p><strong>This is the requirement that makes the copilot auditable.</strong> The LLM decides <em>which</em> tool to call and how to explain the result; it never performs the calculation.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-05.1</code></td>
+<td>Tool registry exposing typed, individually unit-tested functions to the orchestrator via function calling.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.2</code></td>
+<td><code>compute_credit_limit(salary, installments, k_score, payroll_flag, product, security)</code> → <code>{limit_variable, computed_limit, cap, max_allowed, eligible, gate_failures[], citations[]}</code>. Ports v2 <code>calcLimit</code>/<code>limitVariable</code> verbatim.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.3</code></td>
+<td><code>route_approval(security, segment, amount)</code> → <code>{required_role, matrix_cell, citations[]}</code>. Ports v2 <code>approverFor</code>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.4</code></td>
+<td><code>get_collection_stage(grace_days)</code> → <code>{stage, responsible_actors[], required_actions[], citations[]}</code>. Ports v2 <code>stageOf</code>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.5</code></td>
+<td><code>check_eligibility_gates(applicant)</code> → per-gate pass/fail with citation, covering PRD-03 gates (income ≥ $500, K-Score ≥ 750, ≤ 3 micro-loans, ≤ 3 CBC inquiries/30d, clean 2-year history, ≥ 6 months employment).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.6</code></td>
+<td><code>lookup_card(pan_or_id)</code> / <code>lookup_customer(id)</code> → read-only core-banking and CMS reads, ACL-filtered, PII-masked in logs.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.7</code></td>
+<td><code>check_hard_gate(action, subject)</code> → authoritative allow/deny with cited reason. Backs F-04.9.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.8</code></td>
+<td>Every tool returns its own citations, so tool-derived numbers are cited exactly like retrieved prose.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.9</code></td>
+<td>Rule parameters (approval thresholds <code>t1</code>/<code>t2</code>/<code>t3</code>, billing anchors, auto-approve flags) are <strong>configuration owned by PAY</strong>, editable without deployment — carried forward from v2 Settings, including the L2 auto-approve flag defaulting to OFF pending Guideline v6.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.10</code></td>
+<td>Tool call and result are recorded in the audit trail and shown in the Reference Panel <strong>Data</strong> tab.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.11</code></td>
+<td>Regression suite pinned to the BRD worked examples (e.g. salary $1,500 / installments $300 / K-Score 980 → <strong>$1,440</strong>) runs in CI; a failure blocks release.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-05.12</code></td>
+<td>Write-capable tools (submit request, record decision) are separated from read tools and require both RBAC authorisation and maker–checker where the guideline demands it.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-06-enterprise-security-ad-integration-amp-rbac" class="h2 has-num"><span class="hnum">F-06</span><span class="htext">Enterprise Security, AD Integration &amp; RBAC</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-06.1</code></td>
+<td>Authentication via <strong>Active Directory</strong> — OIDC/SAML through ADFS or Microsoft Entra ID; LDAP bind as fallback. No local password store.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.2</code></td>
+<td>Single sign-on with silent re-auth; session timeout and absolute lifetime per PPCBank IT security policy.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.3</code></td>
+<td><strong>AD group → application role</strong> mapping, administered by PAY, covering the nine roles in the v2 matrix (Cardholder excluded — staff tool only).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.4</code></td>
+<td>RBAC permission matrix carried forward and extended: v2&#39;s 10 action permissions plus <strong>document-class read permissions</strong>. Permissions remain <strong>data, not code</strong>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.5</code></td>
+<td><strong>Permission-aware retrieval (critical).</strong> Each chunk carries an ACL derived from its document&#39;s classification and owning department. The retrieval filter applies the user&#39;s effective permissions <strong>before</strong> candidate selection. Unauthorised content never reaches the prompt.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.6</code></td>
+<td>Document classification scheme: <code>PUBLIC_INTERNAL</code> · <code>DEPARTMENT</code> · <code>RESTRICTED</code> · <code>CONFIDENTIAL</code>, with per-class role grants. Default for unclassified ingest is the most restrictive.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.7</code></td>
+<td>Approval flows respect authority tiers: Branch Teller (no approval), Chief Teller (form verification), Branch Manager (≤ $3,000), PAY Manager, CRS Manager, CRS Senior Manager, Credit Committee. No self-escalation: the approve permission only acts on items the amount matrix routes to that role.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.8</code></td>
+<td>Admin lockout guard carried forward — the last holder of <code>settings_manage</code> cannot be revoked.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.9</code></td>
+<td>Immutable, append-only audit log: authentication, every query, retrieved chunk IDs, tool calls, widget actions, document opens, permission changes. Exportable for IAD (B1.4.1).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.10</code></td>
+<td>PII and PAN masking in all logs, prompts, and telemetry. PAN never leaves the tool boundary unmasked.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.11</code></td>
+<td>Prompt-injection defence: retrieved document content is delimited and treated as untrusted data; tool authorisation is never derived from document text.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.12</code></td>
+<td>Data residency and model-hosting posture must satisfy NBC expectations and B1.7.3. <strong>D-01 is resolved: Phase 1 generates externally</strong> under zero-retention terms, with the corpus and index remaining inside the bank — see <strong>F-15</strong>. The residency case therefore rests on egress content, not on where the model sits.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-06.13</code></td>
+<td>Per-user and per-role rate limits and cost ceilings, with alerting on anomalous query volume.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-07-corpus-ingestion-amp-lifecycle-management-1-000-manuals" class="h2 has-num"><span class="hnum">F-07</span><span class="htext">Corpus Ingestion &amp; Lifecycle Management (1,000+ Manuals)</span></h2>
+<p>The feature that makes RC-01 structurally impossible to repeat.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-07.1</code></td>
+<td>Bulk ingestion of PDF, DOCX, XLSX, PPTX, HTML and scanned images at 1,000+ document scale.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.2</code></td>
+<td><strong>OCR</strong> for scanned documents, with Khmer script support and a manual-review queue below a confidence threshold.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.3</code></td>
+<td><strong>Structure-aware chunking</strong> that preserves the corpus&#39;s own hierarchy — section codes (<code>B6.2.5</code>), workflow IDs (<code>WF-04</code>), rule IDs (<code>BR-LIM-04</code>), table integrity, and page/bbox coordinates. Naive fixed-window chunking is explicitly rejected: it is what makes precise citation impossible.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.4</code></td>
+<td>Language detection per document and per chunk; trilingual embedding (en/km/ko) in one shared vector space.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.5</code></td>
+<td>Mandatory metadata per document: <code>title, short_name, version, effective_date, superseded_by, owning_department, classification, approval_body, language, source_uri</code>. Ingestion fails closed if <code>version</code>, <code>effective_date</code>, or <code>classification</code> is absent.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.6</code></td>
+<td><strong>Version chains</strong>: v6 supersedes v5 without deleting v5; retrieval defaults to in-force text, audit can still reach superseded text.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.7</code></td>
+<td>Table extraction into a queryable form — the B5/B6 approval matrix and the Rules Matrix XLSX must be retrievable as structured data, not flattened prose.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.8</code></td>
+<td>Groupware connector for scheduled sync, so newly published manuals are indexed automatically.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.9</code></td>
+<td>Corpus admin console (PAY/RMD): ingest status, coverage, per-document query analytics, stale-document flags, and re-index controls.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.10</code></td>
+<td>New-manual onboarding SLA: <strong>&lt; 30 minutes</strong> from upload to queryable, no code changes.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.11</code></td>
+<td>Coverage reporting: which queries found nothing — the corpus gap backlog.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.12</code></td>
+<td>Deduplication and near-duplicate detection across the corpus.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.13</code></td>
+<td><strong>Ingest internal HTML Groupware announcements, notices and circulars</strong> on the same pipeline as policy manuals — one retrieval space, one citation format, one ACL model.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.14</code></td>
+<td>Announcement metadata additionally captures <code>notice_ref</code>, <code>issuing_department</code>, <code>effective_from</code>, <code>supersedes[]</code> and an <code>effective_immediately</code> flag; retrieval boosts in-force announcements over standing manual text where they conflict.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.15</code></td>
+<td>Files attached to an announcement (.xlsx/.docx/.pdf/.jpg/.png) are ingested as <strong>child documents</strong> of that notice, inheriting its ACL and effective date, and are individually retrievable and citable.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-07.16</code></td>
+<td>Announcements are indexed within <strong>30 minutes of publication</strong> to Groupware — the operational value of a notice decays fastest on day one.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-08-answer-quality-evaluation-amp-observability" class="h2 has-num"><span class="hnum">F-08</span><span class="htext">Answer Quality, Evaluation &amp; Observability</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-08.1</code></td>
+<td><strong>Gold eval set</strong> of ≥ 300 question/answer/citation triples built from the BRD, Pain Points, and the eight workflows, curated with PAY.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.2</code></td>
+<td>Automated eval in CI measuring retrieval precision/recall@k, groundedness, citation accuracy, and refusal correctness. Release gate on KR-2.3, KR-2.4, KR-3.4.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.3</code></td>
+<td>Regression alerting when a corpus change or model/prompt update degrades eval scores.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.4</code></td>
+<td>Full request tracing: query → retrieved chunk IDs and scores → tool calls → prompt → response → feedback. Replayable for IAD (KR-4.4).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.5</code></td>
+<td>Product analytics: query volume by role/branch/domain, chip usage, citation click-through, widget completion, escalation rate.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.6</code></td>
+<td>Human-in-the-loop review queue: thumbs-down items triaged weekly into corpus fixes, prompt fixes, or tool defects.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-08.7</code></td>
+<td><strong>Adversarial eval suite</strong> covering prompt injection, ACL bypass attempts, superseded-version traps, and the OQ-1…OQ-8 ambiguity cases.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+</tr>
+</tbody></table></div>
+<h2 id="f-10-multi-role-rbac-amp-access-context" class="h2 has-num"><span class="hnum">F-10</span><span class="htext">Multi-Role RBAC &amp; Access Context</span></h2>
+<p>Extends F-06. Where F-06 defines the permission model, F-10 defines what the
+user <em>sees</em> of it. Status: <strong>Built</strong> = implemented in the prototype and covered
+by an automated check; <strong>Planned</strong> = specified, not yet built.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-10.1</code></td>
+<td>A segmented role control in the top navigation offering three personas: <strong>Staff / Branch Teller</strong>, <strong>Supervisor / Approver</strong>, <strong>Knowledge Administrator</strong>. Selecting a persona changes the view <em>and</em> the effective permissions in a single act — the two are never settable independently, so no session can show a Teller looking at the governance console.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.2</code></td>
+<td>Each role carries a numeric clearance mapped onto the F-06.6 classification scheme: Branch Teller 2, Chief Teller 2, Branch Supervisor 3, Knowledge Administrator 4. Clearance <em>n</em> may retrieve every tier of rank ≤ <em>n</em>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.3</code></td>
+<td>A persistent <strong>access-scope badge</strong> in the chat panel naming the current scope (e.g. <em>Branch Operations — Level 1</em>). Expanding it lists all four classification tiers, each marked Allowed or Blocked for this identity.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.4</code></td>
+<td><strong>Permission-aware refusal.</strong> When an answer&#39;s sources exceed the caller&#39;s clearance, the answer is replaced by a refusal that does not name the document, does not summarise it, and does not confirm that it exists — confirming existence is itself a disclosure. The refusal routes the user to the owning department.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.5</code></td>
+<td>Every refusal writes an <code>access</code> event to the security audit trail with time, identity, branch and the question asked.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.6</code></td>
+<td><strong>Supervisor interface state</strong>: an escalation queue in the sidebar, opened automatically on entering the role; a case view carrying the original question, the cited evidence, the reason for escalation, the staff member&#39;s note and an audit timeline. A decision cannot be recorded without a written rationale.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.7</code></td>
+<td><strong>Knowledge Administrator interface state</strong>: the console, with Overview, Knowledge Library, Branch Analytics and Governance sections.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.8</code></td>
+<td>Chief Teller is retained as a staff-tier variant with endorsement rights but no elevated read clearance, switchable from the profile menu.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-10.9</code></td>
+<td>Role assignment in production derives from AD group membership (F-06.3); the in-app switcher is a demonstration affordance and must be disabled by configuration before production.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+</tbody></table></div>
+<p><strong>As built:</strong> <code>RoleSwitcher</code>, <code>AccessScopeBadge</code>, <code>SupervisorReview</code>, <code>ROLES</code>,
+<code>SENSITIVITY_RANK</code>, and the clearance comparison in the shell&#39;s <code>send</code>.</p>
+<h2 id="f-11-credential-amp-sensitive-data-interception" class="h2 has-num"><span class="hnum">F-11</span><span class="htext">Credential &amp; Sensitive Data Interception</span></h2>
+<p>A staff member typing a customer&#39;s card number into the box is not a model
+problem. In production every question is written to the audit log (F-06.9), so
+a card number in the box becomes a card number in the log, permanently — and if
+inference is hosted externally, it has also left the bank. The guardrail exists
+to make that outcome unreachable.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-11.1</code></td>
+<td>Five detector classes, evaluated in the browser on every keystroke: <strong>card number</strong> (13–19 digits, separators tolerated), <strong>CVV/CVC</strong>, <strong>OTP / one-time code</strong>, <strong>card PIN</strong>, <strong>password</strong>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.2</code></td>
+<td>A warning strip appears inside the composer while the pattern is present, naming the class detected — before the user presses send.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.3</code></td>
+<td>On submit the query is stopped <strong>before routing, before conversation history, and before any retrieval or model call</strong>. The interception path returns ahead of every other branch in the send handler.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.4</code></td>
+<td>An interception card renders in the thread stating: what class was detected; that nothing reached the model or any server; that the digits were destroyed rather than stored; and that the attempt was logged. It offers a safe rewrite of the question in one click.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.5</code></td>
+<td><strong>Masking.</strong> Every digit is replaced before anything is retained. The user&#39;s own message bubble displays the masked text, labelled, so the destruction is visible rather than merely asserted.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.6</code></td>
+<td>A <code>credential</code> event is written to the security audit trail: time, identity, branch, detected classes, masked excerpt. Readable in Admin → Governance.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.7</code></td>
+<td><strong>False-positive guard.</strong> Legitimate procedure questions must pass unimpeded — <em>&quot;what is the password policy&quot;</em>, <em>&quot;비밀번호 재설정하는 방법&quot;</em>, <em>&quot;how do I reset a customer PIN at the counter&quot;</em>. The password rule therefore requires a digit inside the candidate value.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.8</code></td>
+<td>Detection is bilingual. <code>\b</code> is an ASCII word boundary and does nothing beside Hangul, so Korean alternatives are listed unanchored.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.9</code></td>
+<td><strong>Server-side re-validation.</strong> Client-side detection is a usability guardrail, not a security boundary — a modified client can bypass it. The production API must run the same classifier before persisting or forwarding any query, and reject on match.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.10</code></td>
+<td>Detector patterns are configuration, not code, and are tunable by PPCBank without a release.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-11.11</code></td>
+<td>Aggregate reporting on interception frequency by branch, to identify where retraining is needed.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+<td>Planned</td>
+</tr>
+</tbody></table></div>
+<p><strong>As built:</strong> <code>SENSITIVE_PATTERNS</code>, <code>scanSensitive</code>, <code>maskSensitive</code>,
+<code>SecurityIntercept</code>, <code>MaskedNote</code>, and the guardrail branch in <code>send</code>.</p>
+<h2 id="f-12-standardised-9-part-operational-response" class="h2 has-num"><span class="hnum">F-12</span><span class="htext">Standardised 9-Part Operational Response</span></h2>
+<p>The response format is mandated, not suggested. A teller must find the same
+information in the same place in every answer.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Section</th>
+<th>Contains</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><strong>Short Answer</strong></td>
+<td>The direct answer in two to four sentences.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Customer Eligibility</strong></td>
+<td>Eligible / Not eligible / Additional verification required, each cited.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Required Documents</strong></td>
+<td>Checklist form; a tick appears only against a confirmed requirement.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Additional KYC / Compliance Checks</strong></td>
+<td>Visually separated from the standard document list.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Operational Procedure</strong></td>
+<td>The recommended sequence, numbered.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Exceptions / Additional Approval</strong></td>
+<td>Exception conditions and the approval authority they route to.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Applicable Sources</strong></td>
+<td>Per source: title, clause, page, version, effective date, owning department, classification.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>Recommended Next Action</strong></td>
+<td>The immediate action, tagged Required by policy or AI suggestion.</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>Confidence / Evidence Status</strong></td>
+<td>The evidence verdict naming the document version the answer stands on.</td>
+<td>Built</td>
+</tr>
+</tbody></table></div>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-12.1</code></td>
+<td>Sections are numbered in the rendered answer so their order is legible as a contract rather than as prose that happens to be ordered.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.2</code></td>
+<td>A tick renders only against a confirmed requirement. Conditions needing verification and questions for the customer carry distinct glyphs.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.3</code></td>
+<td><strong>AI interpretation is rendered in its own labelled block</strong> and is never presented as a policy requirement.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.4</code></td>
+<td>Actions are tagged <strong>Required by policy</strong> or <strong>AI suggestion</strong>; the required tag carries the clause it derives from.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.5</code></td>
+<td>The evidence status is stated twice: as a badge at the head of the answer for the glance, and as section 9 naming the version relied on.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.6</code></td>
+<td>Answers that cannot fill all nine sections — refusals, clarifying questions, troubleshooting flows — render the applicable subset <strong>unnumbered</strong>, rather than emitting empty numbered sections.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.7</code></td>
+<td>The response layer is grayscale. Emphasis comes from weight and glyph, never from hue; approval and requirement states differ by fill weight. Enforced in CI by <code>preview/_hue.mjs</code>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-12.8</code></td>
+<td>Section 7 metadata is rendered from the citation registry, not authored per answer, so a document&#39;s version or effective date changes in one place.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+</tbody></table></div>
+<p><strong>As built:</strong> <code>Answer</code>, <code>SectionHead</code>, <code>Checks</code>, <code>Interpretation</code>,
+<code>SourcesSection</code>, <code>EvidenceFooter</code>, <code>ActionTag</code>, <code>Evidence</code>.</p>
+<h2 id="f-13-policy-conflict-supersession-amp-expiry-warnings" class="h2 has-num"><span class="hnum">F-13</span><span class="htext">Policy Conflict, Supersession &amp; Expiry Warnings</span></h2>
+<p>The Copilot must never silently resolve a disagreement between two documents
+that are both in force, and must never quote a version that has been replaced.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-13.1</code></td>
+<td>Superseded documents are retained in the index — they may be produced on request — and <strong>excluded from every answer</strong>.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.2</code></td>
+<td>The exclusion is <strong>declared, not silent</strong>: a banner on the answer names the superseded version, the version now in force, and the date it took effect.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.3</code></td>
+<td>Superseded material is visibly marked in the Knowledge Library with its own indexing status and is filterable.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.4</code></td>
+<td><strong>Conflict handling.</strong> Where two documents in force disagree, both are shown with their versions, effective dates and owning departments. The Copilot states that it will not choose between them, explains why the discrepancy is real, and routes the user to the document owner.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.5</code></td>
+<td>A conflict offers a <em>Report to Knowledge Admin</em> action which flags both documents for reconciliation.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.6</code></td>
+<td>The evidence status reflects the conflict rather than reporting confidence.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.7</code></td>
+<td><strong>Expiry.</strong> An expiration date is captured at ingest. Enforcement — automatic exclusion and a warning banner once the date passes — is specified but not yet wired; today expiry is metadata only.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-13.8</code></td>
+<td>Notification to the owning department ahead of an approaching expiry.</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+<td>Planned</td>
+</tr>
+</tbody></table></div>
+<p><strong>As built:</strong> <code>SupersededBanner</code>, <code>SUPERSEDED_NOTE</code>, <code>ConflictView</code>, the
+<code>conflict</code> evidence state, and the <code>superseded</code> indexing status.</p>
+<h2 id="f-14-action-driven-demo-controller" class="h2 has-num"><span class="hnum">F-14</span><span class="htext">Action-Driven Demo Controller</span></h2>
+<p>A review artefact, built so a stakeholder can verify the claims in this
+document against the running application rather than against a slide. It began
+as a floating checklist panel; that was replaced because a checklist a
+presenter can tick is worth nothing to a reviewer. Every task now completes
+only when the application itself reports that the thing happened.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-14.1</code></td>
+<td>A persistent bar above the application stating the current task, the count and the percentage complete, with a progress fill.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.2</code></td>
+<td>Five tasks, one per review criterion: knowledge ingestion and scope tagging, the credential guardrail, the nine-part answer, source and attachment inspection, and role permissions.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.3</code></td>
+<td><strong>No task can be marked complete from the controller.</strong> Completion is derived from application state — an uploaded document reaching <code>live</code> in the index, a <code>credential</code> event in the audit trail, a <code>nine</code> answer finishing its stream, a citation opening the panel, the supervisor persona being entered. There is no setter, and a CI assertion fails the build if one is introduced.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.4</code></td>
+<td>Tasks after the current one are disabled: the bar cannot be clicked forward, only followed.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.5</code></td>
+<td>On completion the controller fires once, on the state transition: a toast, and a popover anchored to the component that just ran.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.6</code></td>
+<td>Each popover explains the component in architectural terms — what it parses, where it intercepts, what it withholds — rather than describing the screen.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.7</code></td>
+<td>The popover measures its own height and has four placements (below, above, right, left) with a viewport clamp and an internal scroll, so it cannot be cropped by a long description, a narrow window, or an anchor near an edge.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.8</code></td>
+<td>A hint names the action the current task is waiting for, and disappears when all five are done.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.9</code></td>
+<td><strong>Reset demo state</strong> in the bar re-initialises the application to the first landing, unticks all five tasks, clears the conversation, uploads, drawers and audit trail, and re-arms the bar for the next presentation.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-14.10</code></td>
+<td>The controller is a demonstration surface, not a production feature, and must be removable by configuration before go-live.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+</tbody></table></div>
+<p><strong>As built:</strong> <code>DEMO_STEPS</code>, <code>DemoBar</code>, <code>DemoBadge</code>, <code>DemoToast</code>,
+<code>DemoPopover</code>, <code>DemoHint</code>, <code>demoState</code>, <code>demoActive</code>, <code>goDemoStep</code>.</p>
+<p><strong>Superseded:</strong> <code>ComplianceDrawer</code> and <code>CHECKLIST_ITEMS</code>, removed 25 Aug 2026.
+Two progress trackers on one screen asked the reviewer which to believe.</p>
+<h2 id="f-15-llm-deployment-posture-amp-provider-abstraction" class="h2 has-num"><span class="hnum">F-15</span><span class="htext">LLM Deployment Posture &amp; Provider Abstraction</span></h2>
+<p><strong>Directive, 25 Aug 2026.</strong> Phase 1 generates with an <strong>External AI enterprise
+cloud LLM endpoint</strong>. This resolves <strong>D-01</strong> (§6.4), which had been carried as
+an open decision. On-premise generation is preserved as a later-phase option,
+not discarded.</p>
+<p>The distinction that matters to PPCB, and the one this section exists to make
+unambiguous: <strong>the corpus does not move.</strong> Retrieval stays inside the bank.
+Only the chunks a specific query retrieved, plus that query, cross the
+boundary.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">F-15.1</code></td>
+<td><strong>Primary generation engine, Phase 1:</strong> an external enterprise cloud LLM endpoint performs prompt synthesis and operational guidance generation.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Decided</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.2</code></td>
+<td><strong>Internal RAG data boundary.</strong> PPCB documents, Groupware HTML notices, policies and all vector embeddings remain hosted and searched inside PPCBank&#39;s secure vector store. No corpus, index or embedding is uploaded to, mirrored by, or indexed at the provider.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Decided</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.3</code></td>
+<td>The only payload crossing the boundary per query is: the ACL-filtered retrieved context chunks, the staff member&#39;s question, and the role/language prompt context. Nothing else.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Decided</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.4</code></td>
+<td>Three gates run inside the bank before egress, in order: the <strong>credential guardrail</strong> (F-11), the <strong>permission filter</strong> (F-06.5, F-10.4), and <strong>PII/PAN masking</strong> on the assembled prompt (F-06.10).</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Built (F-11, F-10.4) / Planned (egress masking)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.5</code></td>
+<td>Transport is TLS 1.3 to an endpoint in a region PPCBank has approved, under contractual <strong>zero-retention</strong> and <strong>no-training</strong> terms. Absent those terms the posture does not hold.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned — contract</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.6</code></td>
+<td><strong>Provider adapter interface.</strong> The orchestration wrapper talks to generation through one interface. The adapter owns authentication, request shaping, streaming, token accounting and retry. Retrieval, ACL filtering, citation binding, the nine-part contract and the entire frontend are written against the interface, never against a vendor.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.7</code></td>
+<td><strong>Switchability.</strong> Moving to a local or on-premise model in a later phase requires a new adapter and configuration only — no frontend change, no vector pipeline change, no re-ingestion and no re-embedding, because the corpus never moved.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.8</code></td>
+<td>A hybrid routing option is preserved: a local model for classification and query rewriting, the external endpoint for synthesis (see §4.6 model tiering).</td>
+<td class="c-pri"><span class="chip should">Should</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.9</code></td>
+<td>Every generation call is logged with provider, model, region, token counts and latency, so the residency question is answerable from the audit trail rather than from an architecture diagram.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">F-15.10</code></td>
+<td><strong>Server-side credential re-validation (F-11.9) is a blocking prerequisite, not a nice-to-have, under this posture.</strong> The browser guardrail is a usability control; with an external endpoint, a bypassed client would put a customer credential outside the bank. The API must run the same classifier and reject on match before any forwarding.</td>
+<td class="c-pri"><span class="chip must">Must</span></td>
+<td>Planned — blocking</td>
+</tr>
+</tbody></table></div>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Generation</th>
+<th>Retrieval &amp; corpus</th>
+<th>Change required</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>1 — PoC</strong></td>
+<td>External AI enterprise cloud endpoint</td>
+<td>Inside PPCBank</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2+ <em>(option)</em></td>
+<td>Local / on-premise open-weight model</td>
+<td>Inside PPCBank, unchanged</td>
+<td>New adapter + configuration</td>
+</tr>
+<tr>
+<td>2+ <em>(option)</em></td>
+<td>Hybrid — local classification, external synthesis</td>
+<td>Inside PPCBank, unchanged</td>
+<td>Adapter routing rule</td>
+</tr>
+</tbody></table></div>
+<p>See <code>DOCS_SYSTEM_FLOW.md</code> §1 for the boundary diagram and the egress table.</p>
+<h2 id="f-09-non-functional-requirements" class="h2 has-num"><span class="hnum">F-09</span><span class="htext">Non-Functional Requirements</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">NFR-01</code></td>
+<td>First token latency (p95)</td>
+<td>&lt; 2.0 s</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-02</code></td>
+<td>Complete answer latency (p95)</td>
+<td>&lt; 8 s</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-03</code></td>
+<td>Retrieval latency (p95)</td>
+<td>&lt; 500 ms</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-04</code></td>
+<td>Concurrent users</td>
+<td>500 sustained / 1,000 peak</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-05</code></td>
+<td>Corpus scale</td>
+<td>1,000+ docs, ~5M chunks, headroom to 10,000 docs</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-06</code></td>
+<td>Availability (business hours)</td>
+<td>99.5%</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-07</code></td>
+<td>Accessibility</td>
+<td>WCAG 2.1 AA; full keyboard operation; screen-reader-labelled citations and widgets</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-08</code></td>
+<td>Browser support</td>
+<td>Evergreen Chrome/Edge/Safari/Firefox; Chrome/Edge prioritised per branch estate</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-09</code></td>
+<td>Responsive breakpoints</td>
+<td>Desktop ≥ 1280 primary; tablet 768–1279; mobile &lt; 768 (panel as sheet)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-10</code></td>
+<td>Localisation</td>
+<td>Full UI in English, Khmer, Korean</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-11</code></td>
+<td>Encryption</td>
+<td>TLS 1.3 in transit; AES-256 at rest incl. vector store and document store</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-12</code></td>
+<td>RTO / RPO</td>
+<td>RTO 4 h / RPO 1 h</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">NFR-13</code></td>
+<td>Cost ceiling</td>
+<td>Per-query inference cost tracked and budgeted; monthly cap alerting</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h1 id="4-technical-amp-system-architecture" class="h1 has-num"><span class="hnum">4</span><span class="htext">Technical &amp; System Architecture</span></h1>
+<h2 id="4-1-architectural-principles" class="h2 has-num"><span class="hnum">4.1</span><span class="htext">Architectural principles</span></h2>
+<ol>
+<li><strong>Corpus-driven, not code-driven.</strong> Knowledge lives in the index. Code changes only for new capability, never for new content.</li>
+<li><strong>Deterministic core, probabilistic shell.</strong> The LLM orchestrates and explains; typed tools decide. (§2.5.1)</li>
+<li><strong>Reuse the KOSIGN standard stack.</strong> Spring Boot + PostgreSQL remains the banking-integration and rule tier per the existing target architecture; a Python service is added only where the ML ecosystem requires it.</li>
+<li><strong>Security at the retrieval boundary.</strong> ACLs are enforced in the query filter, not in the UI. In Phase 1 this filter is also the <strong>egress</strong> boundary: it decides what may leave the bank for synthesis (F-15).</li>
+<li><strong>The provider is replaceable, the corpus is not.</strong> Generation sits behind one adapter interface; the index, embeddings and documents never move. Changing where the model runs is configuration, not a rebuild (F-15.6).</li>
+<li><strong>Everything replayable.</strong> Any answer can be reconstructed from the audit trail — including which provider, model and region answered (F-15.9).</li>
+</ol>
+<h2 id="4-2-system-context" class="h2 has-num"><span class="hnum">4.2</span><span class="htext">System context</span></h2>
+<pre><code>┌──────────────────────────────────────────────────────────────────────────┐
+│  CLIENT — Next.js 15 (App Router) · React 19 · Tailwind CSS v4           │
+│  Conversational Split-View Workspace                                     │
+│  ┌────────────────────────────────┬──────────────────────────────────┐   │
+│  │  Conversation Stream           │  Reference Panel (collapsible)   │   │
+│  │  · streamed messages           │  · Sources / Preview             │   │
+│  │  · citation tags               │  · Checklist / Data              │   │
+│  │  · inline task widgets         │  · page render + highlight       │   │
+│  ├────────────────────────────────┤                                  │   │
+│  │  Prompt composer + chips       │                                  │   │
+│  └────────────────────────────────┴──────────────────────────────────┘   │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ HTTPS · SSE (token streaming) · OIDC
+┌───────────────────────────────▼──────────────────────────────────────────┐
+│  API GATEWAY / BFF        AuthN (AD/OIDC) · AuthZ · rate limit · audit   │
+└───────────────┬──────────────────────────────────┬───────────────────────┘
+                │                                  │
+┌───────────────▼────────────────────┐  ┌──────────▼───────────────────────┐
+│  COPILOT ORCHESTRATION (Python)    │  │  card-ops-api (Spring Boot)      │
+│  FastAPI                           │  │  — carried forward from v2 —     │
+│  · query understanding, rewrite    │  │  · rule-engine module            │
+│  · hybrid retrieval + rerank       │◀─▶│    compute_credit_limit          │
+│  · ACL filter (pre-generation)     │  │    route_approval                │
+│  · prompt assembly                 │  │    get_collection_stage          │
+│  · LLM tool-calling loop           │  │    check_eligibility_gates       │
+│  · citation binding                │  │  · workflow + approval tasks     │
+│  · widget directive emission       │  │  · scheduler (billing anchors)   │
+│  · guardrails / injection defence  │  │  · audit module (append-only)    │
+└───┬────────────┬──────────────┬────┘  │  · adapters: CBC · Core Banking  │
+    │            │              │       │              · CMS · SMS/Email   │
+    │            │              │       └──────────┬───────────────────────┘
+    │            │              │                  │
+┌───▼──────┐ ┌───▼──────────┐ ┌▼──────────────┐ ┌──▼──────────────────────┐
+│ Vector   │ │ Document     │ │ LLM Service   │ │ PostgreSQL              │
+│ Store    │ │ Store        │ │ orchestration │ │ cards · applications    │
+│ pgvector │ │ S3-compatible│ │ + ACL filter  │ │ approvals · audit_events│
+│ /Qdrant  │ │ + page render│ │ + adapter     │ │ rule_config · threads   │
+└──────────┘ └──────────────┘ └───────┬───────┘ └─────────────────────────┘
+   inside PPCBank ─────────────────────┼─────────────────────────────────────
+                                       │ retrieved chunks + query
+                                       │ TLS 1.3 · zero retention
+                              ╔════════▼════════════════╗
+                              ║ External AI LLM engine  ║
+                              ║ enterprise cloud        ║
+                              ║ PHASE 1 · F-15          ║
+                              ╚═════════════════════════╝
+    ▲
+┌───┴──────────────────────────────────────────────────────────────────────┐
+│  INGESTION PIPELINE (async workers)                                      │
+│  Groupware sync → extract (PDF/DOCX/XLSX/OCR) → language detect →        │
+│  structure-aware chunk (section codes, tables, page+bbox) →              │
+│  metadata + classification/ACL → embed (multilingual) → index            │
+└──────────────────────────────────────────────────────────────────────────┘
+</code></pre>
+<h2 id="4-3-frontend" class="h2 has-num"><span class="hnum">4.3</span><span class="htext">Frontend</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Framework</td>
+<td><strong>Next.js 15</strong>, App Router, React 19, TypeScript strict</td>
+</tr>
+<tr>
+<td>Styling</td>
+<td><strong>Tailwind CSS v4</strong> with a PPCBank design-token layer; CSS variables for theming</td>
+</tr>
+<tr>
+<td>State</td>
+<td>Server Components for shell; TanStack Query for server state; Zustand for panel/composer UI state</td>
+</tr>
+<tr>
+<td>Streaming</td>
+<td>Server-Sent Events with incremental Markdown rendering</td>
+</tr>
+<tr>
+<td>Markdown</td>
+<td><code>react-markdown</code> + <code>remark-gfm</code>, with a custom renderer mapping citation tokens to <code>&lt;Citation&gt;</code> and widget directives to registry components</td>
+</tr>
+<tr>
+<td>Document preview</td>
+<td><code>pdf.js</code> with a text/annotation layer for highlight overlay; DOCX/XLSX pre-rendered to PDF at ingest for fidelity</td>
+</tr>
+<tr>
+<td>Widgets</td>
+<td>Registry pattern: <code>Map&lt;widgetType, Component&gt;</code> so new widgets require no orchestrator change (F-04.12)</td>
+</tr>
+<tr>
+<td>i18n</td>
+<td><code>next-intl</code>, message catalogues for <code>en</code> / <code>km</code> / <code>ko</code>; Khmer web font with correct cluster shaping</td>
+</tr>
+<tr>
+<td>Accessibility</td>
+<td>Radix UI primitives for dialog/popover/tabs; citations are real focusable buttons</td>
+</tr>
+<tr>
+<td>Testing</td>
+<td>Vitest + React Testing Library; Playwright E2E on the golden journeys</td>
+</tr>
+</tbody></table></div>
+<h2 id="4-4-ingestion-pipeline" class="h2 has-num"><span class="hnum">4.4</span><span class="htext">Ingestion pipeline</span></h2>
+<p><strong>Stages.</strong> <code>fetch → extract → OCR (conditional) → language detect → structure parse → chunk → enrich → embed → index → verify</code></p>
+<p><strong>Two source families, one pipeline.</strong> <em>Policy manuals</em> (PDF/DOCX/XLSX) parse on document structure — section codes, clause numbers, tables. <em>HTML Groupware announcements</em> parse on DOM structure — the notice header, body, effective-date block and its attachment manifest — with boilerplate navigation and footers stripped before chunking. Attachments discovered in the manifest are queued as child documents of the notice. Both families emit chunks into the same vector space with the same metadata contract, so a single query ranks a 2019 manual clause and a notice published this morning against each other, with recency and <code>effective_immediately</code> as ranking features.</p>
+<p><strong>Chunking strategy (the citation-precision decision).</strong></p>
+<ul>
+<li>Primary split on the document&#39;s own structural boundaries: numbered sections (<code>B6.2</code>), workflow blocks (<code>WF-04</code>), rule identifiers (<code>BR-LIM-04</code>), and table units.</li>
+<li>Target 400–800 tokens with ~15% overlap, but <strong>never split a table or a numbered rule</strong>.</li>
+<li>Each chunk carries a <strong>breadcrumb header</strong> (<code>Visa Card Guideline v5 › B6 Credit Limit › B6.2 Limit Engine</code>) prepended before embedding, which materially improves retrieval on short queries.</li>
+<li>Each chunk persists <code>page_no</code> and <code>bbox[]</code> so the Reference Panel can highlight precisely (F-02.3, F-03.4).</li>
+<li><strong>Parent-child retrieval</strong>: embed the child chunk for precision, expand to the parent section for generation context.</li>
+</ul>
+<p><strong>Embeddings.</strong> Multilingual model covering en/km/ko in a shared space — candidates <code>BGE-M3</code> (strong multilingual, self-hostable, 8k context) or <code>multilingual-e5-large</code>. Khmer retrieval quality is a <strong>selection gate</strong>, benchmarked against a Khmer-language subset before commit; Khmer is materially weaker than English in most open embedding models and must be measured, not assumed.</p>
+<p><strong>Table handling.</strong> Matrices are extracted to structured JSON, stored alongside a natural-language rendering, and dual-indexed so both <em>&quot;who approves an unsecured personal card at $18,000?&quot;</em> and semantic paraphrases retrieve correctly. The Rules Matrix XLSX ingests as structured rows.</p>
+<h2 id="4-5-retrieval-strategy" class="h2 has-num"><span class="hnum">4.5</span><span class="htext">Retrieval strategy</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Design</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. Query understanding</td>
+<td>Classify intent (policy lookup · procedure · calculation · data lookup · ambiguous); expand banking abbreviations (CBC, LVR, K-Score, PAN, CCD); resolve pronouns against thread history</td>
+</tr>
+<tr>
+<td>2. Routing</td>
+<td>Calculation/decision intents route to <strong>tools</strong> (F-05); policy/procedure intents route to <strong>retrieval</strong>; mixed intents do both</td>
+</tr>
+<tr>
+<td>3. ACL filter</td>
+<td><strong>Applied first, as a hard pre-filter</strong> — user&#39;s effective document-class permissions constrain the candidate set before scoring (F-06.5)</td>
+</tr>
+<tr>
+<td>4. Version filter</td>
+<td><code>effective_date &lt;= today AND (superseded_by IS NULL OR explicit_history_request)</code></td>
+</tr>
+<tr>
+<td>5. Hybrid search</td>
+<td>Dense vector (semantic) <strong>+</strong> BM25 sparse (exact codes like <code>B16.2.3</code>, <code>WF-04</code>, PAN patterns), fused with Reciprocal Rank Fusion. Sparse matching is essential: section codes are the corpus&#39;s native vocabulary and pure vector search misses them</td>
+</tr>
+<tr>
+<td>6. Rerank</td>
+<td>Cross-encoder reranker over the top ~50 to the top 6–8 for generation</td>
+</tr>
+<tr>
+<td>7. Threshold</td>
+<td>Below a calibrated relevance floor → explicit no-answer + escalation (F-02.8)</td>
+</tr>
+<tr>
+<td>8. Conflict check</td>
+<td>Multiple in-force documents with contradictory statements → both surfaced, flagged (F-02.9)</td>
+</tr>
+</tbody></table></div>
+<h2 id="4-6-llm-orchestration" class="h2 has-num"><span class="hnum">4.6</span><span class="htext">LLM orchestration</span></h2>
+<p><strong>Loop.</strong> <code>receive → classify → retrieve (ACL-filtered) → assemble → generate with tools → resolve tool calls → bind citations → validate → stream</code></p>
+<ul>
+<li><strong>Tool calling</strong> is the mechanism for every deterministic decision. The system prompt forbids the model from performing limit arithmetic or approval routing itself and requires it to call the tool.</li>
+<li><strong>Citation binding</strong> is a post-generation validation pass: every factual sentence must map to a retrieved chunk or a tool result. Unbound claims are stripped or the answer is regenerated. This is what turns &quot;usually cites&quot; into &quot;always cites.&quot;</li>
+<li><strong>Widget directives</strong> are emitted as structured tool calls, not parsed out of free text, so the contract is typed.</li>
+<li><strong>Guardrails</strong>: retrieved content is delimited and marked untrusted; instructions inside documents are never executed; tool authorisation derives only from the authenticated session.</li>
+<li><strong>Model tiering</strong> for cost control: a smaller model handles classification and query rewriting; the frontier model handles synthesis and tool orchestration.</li>
+</ul>
+<p><strong>Where each step runs (Phase 1).</strong> <code>retrieve</code>, <code>assemble</code>, ACL filtering,
+tool resolution, citation binding and validation all execute inside PPCBank.
+Only <code>generate</code> is remote, against an <strong>external enterprise cloud LLM
+endpoint</strong> (F-15). The prompt it receives contains the retrieved chunks and the
+query — never the index, never the corpus, never a document the caller could
+not have opened.</p>
+<p><strong>Provider adapter.</strong> Generation is reached through a single adapter interface
+that owns authentication, request shaping, streaming, token accounting and
+retry. Nothing above it knows which provider answered. Substituting a
+local/on-premise model in a later phase is an adapter plus configuration; the
+retrieval path, the citation contract and the frontend are untouched (F-15.6,
+F-15.7).</p>
+<p><strong>Prompt structure (fixed order):</strong> system role &amp; constraints → user identity, role, permissions &amp; language → tool schemas → retrieved chunks with full metadata → conversation history → current query.</p>
+<h2 id="4-7-data-model-additions-to-the-v2-schema" class="h2 has-num"><span class="hnum">4.7</span><span class="htext">Data model (additions to the v2 schema)</span></h2>
+<pre><code class="language-sql">-- Corpus
+document(id, title, short_name, version, effective_date, superseded_by,
+         owning_department, classification, approval_body, language,
+         source_uri, page_count, ingested_at, checksum)
+chunk(id, document_id, section_code, breadcrumb, content, content_tsv,
+      page_no, bbox_json, token_count, language, parent_chunk_id)
+chunk_embedding(chunk_id, embedding vector(1024), model_version)
+document_acl(document_id, role, permission)          -- read/download
+
+-- Conversation
+thread(id, user_id, title, created_at, updated_at)
+message(id, thread_id, role, content, model_version, latency_ms, created_at)
+message_citation(message_id, chunk_id, span_start, span_end, rank, score)
+message_tool_call(message_id, tool_name, arguments_json, result_json, duration_ms)
+widget_instance(id, message_id, widget_type, state_json, status, executed_by, executed_at)
+feedback(message_id, user_id, rating, reason, created_at)
+
+-- Audit (append-only, carried forward and extended)
+audit_event(id, actor, role, action, subject_type, subject_id,
+            payload_json, retrieved_chunk_ids, created_at)
+
+-- Rule configuration (PAY-owned, carried forward from v2 Settings)
+rule_config(key, value_json, updated_by, updated_at)   -- t1/t2/t3, anchors, auto-approve flags
+</code></pre>
+<h2 id="4-8-api-surface" class="h2 has-num"><span class="hnum">4.8</span><span class="htext">API surface</span></h2>
+<pre><code>POST   /api/chat                          → SSE stream: tokens, citations, widget directives
+GET    /api/threads                       → user&#39;s threads
+GET    /api/threads/{id}/messages
+POST   /api/messages/{id}/feedback
+
+GET    /api/citations/{id}/resolve         → {document, version, page, bbox, passage}
+GET    /api/documents/{id}/page/{n}        → rendered page (ACL-checked)
+GET    /api/documents/{id}/metadata
+POST   /api/search                         → direct retrieval (power users, debugging)
+
+POST   /api/widgets/{id}/execute           → server-side authorised action
+GET    /api/widgets/{id}/state
+
+POST   /api/tools/credit-limit             → deterministic calculation
+POST   /api/tools/route-approval
+POST   /api/tools/collection-stage
+POST   /api/tools/eligibility-gates
+
+POST   /api/admin/documents                → ingest (PAY/RMD)
+GET    /api/admin/corpus/status
+POST   /api/admin/corpus/reindex
+GET    /api/admin/rule-config              → PAY-owned parameters
+PUT    /api/admin/rule-config
+GET    /api/admin/audit/export             → IAD
+GET    /api/admin/eval/results
+</code></pre>
+<h2 id="4-9-infrastructure-amp-deployment" class="h2 has-num"><span class="hnum">4.9</span><span class="htext">Infrastructure &amp; deployment</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Hosting</td>
+<td>Application, retrieval, vector store and document store: PPCBank private cloud / on-premises. <strong>Generation, Phase 1: external enterprise cloud LLM endpoint</strong> in an approved region under zero-retention terms (<strong>D-01 resolved</strong> — see F-15)</td>
+</tr>
+<tr>
+<td>Containers</td>
+<td>Docker; Kubernetes or Nomad per PPCBank IT standard</td>
+</tr>
+<tr>
+<td>Vector store</td>
+<td><strong>pgvector on the existing PostgreSQL</strong> for Phase 1–2 (operational simplicity, one backup story); migrate to <strong>Qdrant</strong> if p95 retrieval breaches NFR-03 at full corpus scale</td>
+</tr>
+<tr>
+<td>Document store</td>
+<td>S3-compatible object storage (MinIO on-prem) with server-side encryption</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>Redis / RabbitMQ for ingestion workers</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>Deploy-time injection via the platform secret manager. <strong>No <code>.env</code> editing on production hosts</strong> — carried forward as a standing finding from the earlier WELOAN-NH review</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>OpenTelemetry traces; Prometheus + Grafana; structured logs with PII/PAN redaction at the emitter</td>
+</tr>
+<tr>
+<td>CI/CD</td>
+<td>Build → unit → <strong>eval gate (F-08.2)</strong> → staging → manual approval → production. A failed eval gate blocks release exactly like a failed test</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h1 id="5-release-plan-amp-phasing" class="h1 has-num"><span class="hnum">5</span><span class="htext">Release Plan &amp; Phasing</span></h1>
+<p>Each phase ends in a go/no-go. Phase 1 is deliberately small enough to kill the direction cheaply if the answer quality is not there.</p>
+<h2 id="5-1-phase-0-discovery-amp-baselining-2-weeks" class="h2 has-num"><span class="hnum">5.1</span><span class="htext">Phase 0 — Discovery &amp; Baselining <em>(2 weeks)</em></span></h2>
+<p>Time-and-motion study at two pilot branches to baseline the TBDs in §2.3; corpus inventory and classification with PAY/RMD; resolve <strong>D-01</strong> (model hosting) and <strong>D-02</strong> (Groupware access); build the first 100 gold eval questions.
+<strong>Exit:</strong> baselined metrics, classified corpus inventory, D-01/D-02 decided.</p>
+<h2 id="5-2-phase-1-grounded-answer-pilot-6-weeks" class="h2 has-num"><span class="hnum">5.2</span><span class="htext">Phase 1 — Grounded Answer Pilot <em>(6 weeks)</em></span></h2>
+<p>Scope: <strong>F-01</strong> (core chat, chips, streaming), <strong>F-02</strong> (citations, version-aware retrieval), <strong>F-03</strong> (panel with PDF preview + highlight), <strong>F-06.1–F-06.6</strong> (AD SSO, ACL-filtered retrieval), <strong>F-07.1–F-07.7</strong> (ingestion of ~50 manuals including Guideline v5), <strong>F-08.1–F-08.4</strong> (eval harness).
+Read-only. No task widgets. One branch, ~15 tellers.
+<strong>Exit gate:</strong> groundedness ≥ 95%, precision@5 ≥ 0.85, hallucination &lt; 1%, median time-to-answer &lt; 30 s, CSAT ≥ 4.0. <strong>If this gate fails, stop — do not fund Phase 2.</strong></p>
+<h2 id="5-3-phase-2-tools-amp-inline-actions-8-weeks" class="h2 has-num"><span class="hnum">5.3</span><span class="htext">Phase 2 — Tools &amp; Inline Actions <em>(8 weeks)</em></span></h2>
+<p>Adds <strong>F-05</strong> (full deterministic tool layer, ported from v2 with the BRD regression suite), <strong>F-04</strong> (checklist, upload, form, submit, calculator, approval widgets), <strong>F-06.7–F-06.10</strong> (approval tiers, audit export), corpus to ~300 manuals, Khmer UI and cross-lingual retrieval (F-02.7).
+<strong>Exit gate:</strong> KR-2.1/2.2 at zero errors, widget completion ≥ 70%, five branches live, IAD sign-off on the audit trail.</p>
+<h2 id="5-4-phase-3-enterprise-scale-10-weeks" class="h2 has-num"><span class="hnum">5.4</span><span class="htext">Phase 3 — Enterprise Scale <em>(10 weeks)</em></span></h2>
+<p>Corpus to <strong>1,000+</strong> manuals across ≥ 4 domains; Groupware auto-sync (F-07.8); conflict detection (F-02.9); corpus admin console (F-07.9); adversarial eval (F-08.7); Korean UI; performance hardening to NFR-04/05.
+<strong>Exit gate:</strong> OBJ-3 fully met; all-branch rollout approved.</p>
+<h2 id="5-5-phase-4-backlog-post-ga" class="h2 has-num"><span class="hnum">5.5</span><span class="htext">Phase 4 — Backlog <em>(post-GA)</em></span></h2>
+<p>Voice input (F-01.9); proactive alerts on rule changes affecting a user&#39;s open work; personalised chip learning; Groupware-authoring feedback loop (staff questions with no corpus answer become documentation tickets); L2 auto-approve activation <strong>if and only if</strong> Guideline v6 is approved (PP-11).</p>
+<hr>
+<h1 id="6-risks-assumptions-amp-open-decisions" class="h1 has-num"><span class="hnum">6</span><span class="htext">Risks, Assumptions &amp; Open Decisions</span></h1>
+<h2 id="6-1-risks" class="h2 has-num"><span class="hnum">6.1</span><span class="htext">Risks</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>Sev</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="c-code"><code class="rid">R-01</code></td>
+<td><strong>Hallucinated policy guidance causes a real compliance breach</strong></td>
+<td class="c-mag"><span class="mag crit">Critical</span></td>
+<td>Mandatory citation binding with post-generation validation (§4.6); refuse-below-threshold (F-02.8); deterministic tools for all decisions (F-05); adversarial eval (F-08.7); pilot is read-only</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-02</code></td>
+<td>Khmer retrieval quality materially below English</td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Benchmark Khmer as an embedding <strong>selection gate</strong> (§4.4); Khmer-specific eval subset; human-reviewed OCR queue; fall back to bilingual chunk headers</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-03</code></td>
+<td>Corpus quality — scanned, undated, or superseded documents</td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Fail-closed metadata validation (F-07.5); RMD/COM classification workshop in Phase 0; stale-document flagging (F-07.9)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-04</code></td>
+<td>Data residency / model hosting blocks a cloud LLM</td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td><strong>D-01 resolved 25 Aug 2026: Phase 1 generates externally.</strong> The mitigation is now the posture itself — the corpus and index never leave (F-15.2), egress is limited to ACL-filtered chunks plus the query (F-15.3), and the provider sits behind an adapter so a move on-premise is configuration rather than a rebuild (F-15.7). Residual exposure is contractual: without zero-retention and no-training terms the posture does not hold (F-15.5)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-05</code></td>
+<td>ACL misconfiguration leaks a restricted manual (B1.7.3 / BR-RSK-08)</td>
+<td class="c-mag"><span class="mag crit">Critical</span></td>
+<td>Retrieval-layer enforcement (F-06.5); most-restrictive default (F-06.6); ACL bypass tests in the adversarial suite; every document open audited</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-06</code></td>
+<td>Low adoption — staff keep phoning PAY</td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Teller-first design (§2.4); Phase 1 co-design with the pilot branch; chips seeded from real logged questions; PAY redirects inbound calls to the copilot</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-07</code></td>
+<td>Prompt injection via a malicious or careless document</td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Untrusted-content delimiting; no tool authorisation from document text (F-06.11); injection tests in CI</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-08</code></td>
+<td>Inference cost scales past budget</td>
+<td class="c-mag"><span class="mag med">Medium</span></td>
+<td>Model tiering (§4.6); caching of frequent queries; per-role rate limits (F-06.13); cost dashboards (NFR-13)</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-09</code></td>
+<td><strong>&quot;Copilot instead of workflow&quot; leaves PP-01/05/06/07 unsolved</strong></td>
+<td class="c-mag"><span class="mag high">High</span></td>
+<td>Explicitly addressed: the Spring Boot workflow, scheduler and audit modules are retained in the architecture (§4.2) and reached through widgets (F-04). The copilot is the interface to that engine, not a replacement for it</td>
+</tr>
+<tr>
+<td class="c-code"><code class="rid">R-10</code></td>
+<td>Scope creep back toward CRUD screens</td>
+<td class="c-mag"><span class="mag med">Medium</span></td>
+<td>§2.6 non-goals; any transactional need must arrive as a widget, never a tab</td>
+</tr>
+</tbody></table></div>
+<h2 id="6-2-assumptions" class="h2 has-num"><span class="hnum">6.2</span><span class="htext">Assumptions</span></h2>
+<ol>
+<li>PPCBank can grant programmatic Groupware access for corpus sync (<strong>D-02</strong>).</li>
+<li>Active Directory is authoritative for identity and its groups are clean enough to map to the nine roles.</li>
+<li>PAY will own the corpus, the rule configuration, and answer-quality triage, with named staff assigned.</li>
+<li>The 1,000+ manuals are retrievable in digital form; the scanned proportion is unknown and must be quantified in Phase 0.</li>
+<li>Read-only integration to core banking and the CMS is achievable for <code>lookup_card</code> / <code>lookup_customer</code>.</li>
+<li>NBC has no prohibition on LLM-assisted internal staff guidance where humans retain every decision — <strong>to be confirmed by RMD/COM in Phase 0</strong>.</li>
+</ol>
+<h2 id="6-3-carried-forward-open-questions" class="h2 has-num"><span class="hnum">6.3</span><span class="htext">Carried-forward open questions</span></h2>
+<p><strong>OQ-1…OQ-8</strong> from the BRD remain unresolved and now serve a second purpose: they are the corpus-ambiguity test cases. The copilot must <strong>surface</strong> each ambiguity and name its owner, not resolve it (§2.5.6). One workshop with PAY, consistent with the KOSIGN scope-gate SOP, remains a prerequisite (<strong>P0</strong> in the Pain Points priority view).</p>
+<h2 id="6-4-decisions-required-before-phase-2" class="h2 has-num"><span class="hnum">6.4</span><span class="htext">Decisions required before Phase 2</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decision</th>
+<th>Owner</th>
+<th>Needed by</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><del><strong>D-01</strong></del></td>
+<td><strong>RESOLVED 25 Aug 2026 — CEO directive.</strong> Phase 1 uses an external enterprise cloud LLM endpoint for generation; the corpus, index and retrieval remain inside PPCBank; on-premise is preserved as a later-phase option behind a provider adapter. See <strong>F-15</strong>. <em>Three items pass to IT Security to close before go-live: the zero-retention and no-training contractual terms, the approved endpoint region, and NBC comfort with the egress described in F-15.3.</em></td>
+<td>PPCBank IT Security + RMD/COM + KOSIGN</td>
+<td>Decided</td>
+</tr>
+<tr>
+<td><strong>D-02</strong></td>
+<td>Groupware integration method: API, scheduled export, or manual upload</td>
+<td>PPCBank IT + PAY</td>
+<td>End of Phase 0</td>
+</tr>
+<tr>
+<td><strong>D-03</strong></td>
+<td>Embedding model, gated on measured Khmer retrieval quality</td>
+<td>KOSIGN AI</td>
+<td>Phase 1 week 2</td>
+</tr>
+<tr>
+<td><strong>D-04</strong></td>
+<td>Vector store: pgvector vs. Qdrant, gated on measured p95 at scale</td>
+<td>KOSIGN Eng</td>
+<td>Phase 2</td>
+</tr>
+<tr>
+<td><strong>D-05</strong></td>
+<td>Which write-capable actions the copilot may execute in Phase 2 vs. hand off to the existing system</td>
+<td>PAY + IAD</td>
+<td>Phase 2 kickoff</td>
+</tr>
+<tr>
+<td><strong>D-06</strong></td>
+<td>Corpus classification scheme sign-off</td>
+<td>RMD/COM</td>
+<td>End of Phase 0</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h1 id="appendix-a-ui-design-amp-code-generation-prompt" class="h1 has-num"><span class="hnum">Appendix A</span><span class="htext">UI Design &amp; Code Generation Prompt</span></h1>
+<p>Copy the block below verbatim into a code-generation tool (Claude Code, v0, Cursor) to scaffold the Copilot front end. It is self-contained: it does not require the reader to have seen this PRD.</p>
+<figure class="promptbox">
+      <figcaption><span class="pb-label">UI code generation prompt</span><button class="pb-copy" type="button" data-copy>Copy prompt</button></figcaption>
+      <pre><code class="language-text">Build a production-quality front end for the PPCBank Enterprise AI Copilot — an
+internal banking knowledge assistant that lets branch staff query 1,000+ internal
+operational manuals conversationally and act on the answers.
+
+STACK
+- Next.js 15 (App Router) + React 19 + TypeScript (strict)
+- Tailwind CSS v4 (no component library for layout; Radix UI primitives only for
+  dialog / popover / tabs / tooltip)
+- lucide-react for icons
+- react-markdown + remark-gfm for message rendering
+- Fully mocked data layer: a single `lib/mock/` module with realistic fixtures and
+  simulated streaming. NO backend calls. Every async path must be replaceable by a
+  real fetch later, so isolate it behind `lib/api/` functions.
+
+DESIGN LANGUAGE
+- Enterprise banking: calm, dense, precise. Trustworthy, not playful.
+- Palette: slate neutrals (slate-50 → slate-900) with a deep navy primary
+  (#0F2547-ish) and a single emerald accent for success/confirm. Amber for pending,
+  red for blocked/violation. Use Tailwind&#39;s default scales; define brand tokens as
+  CSS variables in globals.css.
+- Typography: Inter (UI) + JetBrains Mono (codes, PANs, formulas). Base 14px, tight
+  line height. Khmer text must use Noto Sans Khmer with correct cluster shaping.
+- Border-radius: 8px cards, 6px controls. Shadows minimal — one elevation level only.
+- Support light and dark themes via CSS variables. Define the full light palette on
+  :root, override under both `@media (prefers-color-scheme: dark)` and
+  `:root[data-theme=&quot;dark&quot;]`.
+
+CRITICAL LAYOUT — three zones, NO TOP NAVIGATION TABS
+This replaces a rejected tab-based admin dashboard. There must be no tab bar, no
+static metric cards, and no primary navigation menu. The conversation IS the app.
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ SLIM TOP BAR (56px) — logo · thread title · corpus badge (&quot;1,047 manuals │
+│ indexed&quot;) · language switcher (EN/ខ្មែរ/한국어) · user chip (name, role,  │
+│ branch, AD avatar)                                                       │
+├───────┬──────────────────────────────────────┬───────────────────────────┤
+│ LEFT  │  CENTER — CONVERSATION (flex-1)      │  RIGHT — REFERENCE PANEL  │
+│ RAIL  │                                      │  (collapsible, ~38%,      │
+│ 56px  │  Scrollable message stream.          │   drag-resizable 300px–   │
+│       │  Auto-scroll to newest unless the    │   50vw, state persisted)  │
+│ icons:│  user has scrolled up.               │                           │
+│ new   │                                      │  Tabs: Sources · Preview  │
+│ chat, │  ┌────────────────────────────────┐  │        · Checklist · Data │
+│ hist- │  │ Assistant message:            │  │                           │
+│ ory,  │  │ · streamed markdown            │  │  SOURCES: ranked cards —  │
+│ saved │  │ · inline citation tags         │  │  title, version badge,    │
+│ ,     │  │ · inline task widgets          │  │  effective date, owning   │
+│ admin │  │ · action row: copy, 👍/👎,      │  │  dept, page, relevance    │
+│ (role │  │   &quot;Show retrieved sources&quot;     │  │  score bar                │
+│ -gated│  └────────────────────────────────┘  │                           │
+│ )     │                                      │  PREVIEW: document page   │
+│       │  ┌────────────────────────────────┐  │  render (mock as a styled │
+│       │  │ COMPOSER — pinned bottom,      │  │  page facsimile) with the │
+│       │  │ centered, max-w-3xl            │  │  cited passage highlighted│
+│       │  │ · auto-growing textarea        │  │  in amber and scrolled    │
+│       │  │ · attach + send buttons        │  │  into view. Page pager +  │
+│       │  │ · suggestion chips ABOVE it    │  │  &quot;jump to section&quot; input. │
+│       │  └────────────────────────────────┘  │                           │
+└───────┴──────────────────────────────────────┴───────────────────────────┘
+
+EMPTY STATE (first load)
+Center the composer vertically. Above it: &quot;Good morning, Sokha&quot; + role line
+(&quot;Branch Teller · Toul Kork Branch&quot;). Below the composer, 6 suggestion chips in a
+responsive 2–3 column grid, each with an icon, a short label and a one-line hint:
+  • Check Card Activation Rules        — &quot;Who activates, and when&quot;
+  • Guide Credit Limit Increase        — &quot;Routing and required approvals&quot;
+  • Card Captured at ATM               — &quot;Steps, records and the 15-day timer&quot;
+  • Report Lost or Stolen Card         — &quot;Hotline script and liability&quot;
+  • Close a Card with Outstanding      — &quot;What blocks closure&quot;
+  • Calculate Unsecured Credit Limit   — &quot;K-Score bands and the formula&quot;
+Clicking a chip submits it as the query.
+
+COMPONENT 1 — CitationTag  (the trust primitive)
+Renders inline inside message text as a small, non-intrusive pill:
+  [Visa Guidelines v5, §6.2]
+- Visual: subtle navy-tinted background, 1px border, mono font at 11px, baseline
+  aligned with body text, never breaking the line rhythm.
+- Interaction: a real &lt;button&gt; — hover raises tint and shows a tooltip with a
+  ~200-character passage preview; click opens the Reference Panel Preview tab at
+  that page with the passage highlighted; keyboard focusable with a visible ring.
+- Numbered variant [1] [2] for dense passages, with a footnote list at the message
+  end. Make this a prop-level choice.
+
+COMPONENT 2 — Inline task widgets  (rendered INSIDE the message stream)
+A registry: `Map&lt;WidgetType, React.ComponentType&lt;WidgetProps&gt;&gt;` so new types need
+no changes to the renderer. Each widget is a bordered card, visually distinct from
+prose, full message width. Build all six:
+
+a) ChecklistWidget — ordered steps, checkbox each, per-step CitationTag, progress
+   bar in the header (&quot;Step 2 of 6&quot;), collapsible completed steps.
+b) UploadWidget — drag-and-drop zone + &quot;Upload Attachment&quot;, accepted-type list,
+   per-file progress, thumbnail list with remove.
+c) FormWidget — schema-driven fields (text/number/select/date/toggle), inline
+   validation, pre-filled values shown with a subtle &quot;from customer record&quot; hint.
+d) SubmitWidget — a primary action (&quot;Submit for Review&quot;, &quot;Route to PAY&quot;) showing
+   the COMPUTED destination as a read-only badge (&quot;Routing to: CRS Manager&quot;) with
+   the citation that determined it. The destination must never be user-editable.
+e) CalculatorWidget — inputs on the left, a stepped derivation on the right:
+   K-Score band → Limit Variable → formula → result. Result large and mono. Cite
+   the governing section.
+f) ApprovalWidget — Approve / Reject with a mandatory reason textarea; renders in a
+   disabled state with an explanatory tooltip when the signed-in role does not
+   match the required tier.
+
+CRITICAL PATTERN — blocked actions:
+When an action is not permitted, render the button DISABLED with a visible cited
+reason beside it, never hide it. Example:
+  [ Close Card ]  ⓘ Card has $640 outstanding — cannot close  [Visa Guidelines v5, B16.2.3]
+Style: red-tinted info row, 12px, with the citation clickable. This teaches the
+rule instead of merely refusing.
+
+COMPONENT 3 — Streaming message
+- Retrieval phase indicator BEFORE tokens arrive, advancing through:
+  &quot;Searching 1,047 manuals…&quot; → &quot;Reading 6 sources…&quot; → &quot;Composing answer…&quot;
+  with a subtle animated indicator (no spinner-in-a-box; use a shimmer or pulsing
+  dot row).
+- Then stream markdown token-by-token with a blinking caret at the tail.
+- Render tables properly (approval matrices appear often) — wrap every table in an
+  `overflow-x-auto` container so the page body never scrolls horizontally.
+- Handle: ordered/unordered lists, tables, fenced code, blockquotes, bold/inline code.
+
+COMPONENT 4 — ReferencePanel
+- Collapsed: a 44px rail with a vertical &quot;SOURCES&quot; label and a count badge; click
+  expands. Persist collapsed/expanded and width to localStorage inside try/catch.
+- Sources tab: ranked source cards; clicking one opens Preview.
+- Preview tab: page facsimile with amber highlight overlay on the cited span,
+  breadcrumb (`Visa Card Guideline v5 › B6 Credit Limit › B6.2`), page pager,
+  &quot;Open in Groupware&quot; secondary link.
+- Checklist tab: the active procedure with persisted progress.
+- Data tab: tool-call results as labelled key/value rows — inputs, outputs, and the
+  citation for each — so a user can audit any number the copilot produced.
+- Panel content is scoped to the SELECTED message; selecting an earlier message
+  swaps the panel to that message&#39;s sources.
+
+MOCK CONVERSATION (build this exact scripted scenario as the demo fixture)
+User: &quot;Customer wants to increase their credit limit from $3,000 to $8,000.
+       Unsecured personal card. What do I do?&quot;
+Assistant streams:
+  1. A one-line summary of the outcome.
+  2. A CalculatorWidget: salary $2,200/mo, installments $400/mo, K-Score 1,080 →
+     Limit Variable 90% → [(26,400 × 0.8) − 4,800] / 12 × 2 × 0.9 = $2,448/mo basis
+     → maximum $8,000 subject to the Gold cap of $50,000.
+     Cite [Visa Guidelines v5, §6.2].
+  3. A ChecklistWidget of 5 steps (collect documents → CBC PLUS enquiry → Chief
+     Teller verification → route for approval → PAY executes), each step cited.
+  4. A routing statement: &quot;$8,000 unsecured personal exceeds Branch Manager
+     authority — this requires Senior Manager of CRS&quot; citing
+     [Visa Guidelines v5, §6.1].
+  5. An UploadWidget for the supporting documents.
+  6. A SubmitWidget showing &quot;Routing to: Senior Manager of CRS&quot; (read-only).
+Reference panel opens on the Sources tab with 4 mock sources; clicking the §6.2
+citation switches to Preview with that passage highlighted.
+
+ACCESSIBILITY &amp; RESPONSIVE
+- WCAG 2.1 AA contrast throughout, in both themes.
+- Full keyboard operation: ⌘/Ctrl+K focuses the composer, Escape closes the panel,
+  Tab reaches every citation and widget control, visible focus rings everywhere.
+- Screen readers: citations announce as &quot;Citation: Visa Guidelines version 5,
+  section 6.2 — activate to view source&quot;; streaming regions use aria-live=&quot;polite&quot;.
+- ≥1280px: three zones as drawn. 768–1279px: reference panel becomes an overlay
+  sheet. &lt;768px: single column, panel as a full-screen sheet, chips scroll
+  horizontally.
+
+FILE STRUCTURE
+  app/layout.tsx, app/page.tsx, app/globals.css
+  components/layout/{TopBar,LeftRail,WorkspaceShell}.tsx
+  components/chat/{MessageStream,Message,Composer,SuggestionChips,RetrievalIndicator}.tsx
+  components/citation/{CitationTag,CitationTooltip}.tsx
+  components/widgets/{registry.ts,ChecklistWidget,UploadWidget,FormWidget,
+                      SubmitWidget,CalculatorWidget,ApprovalWidget,BlockedAction}.tsx
+  components/reference/{ReferencePanel,SourceCard,DocumentPreview,HighlightOverlay,
+                        ChecklistTab,DataTab}.tsx
+  lib/types.ts          — Message, Citation, Source, WidgetDirective, ToolResult, User
+  lib/mock/{corpus.ts,conversation.ts,stream.ts}
+  lib/api/{chat.ts,citations.ts,widgets.ts}   — the seam for the real backend
+  lib/i18n/{en.ts,km.ts,ko.ts}
+
+REQUIREMENTS
+- TypeScript strict, no `any`. Export every prop interface.
+- Simulate streaming with an async generator yielding chunks on a timer so the
+  streaming UI is genuinely exercised.
+- Type the widget directive contract as a discriminated union on `type`.
+- Ship the mock conversation above as the default demo state, plus a working empty
+  state, loading state, error state, and an explicit &quot;not found in corpus&quot; state
+  that offers an &quot;Escalate to PAY&quot; action.
+- Do not build: a tab bar, a metrics dashboard, static KPI cards, or CRUD tables.
+  If a transactional need arises it must appear as an inline widget.
+</code></pre>
+    </figure>
+<hr>
+<h2 id="document-control" class="h2"><span class="htext">Document control</span></h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Author</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1.0</td>
+<td>2026-08-21</td>
+<td>Principal AI PM, KOSIGN</td>
+<td>Initial PRD. Supersedes the Prototype v2 direction; retains its rule engine as the deterministic tool layer.</td>
+</tr>
+<tr>
+<td>1.1</td>
+<td>2026-08-22</td>
+<td>Principal AI PM, KOSIGN</td>
+<td>Technical scope update: corpus extended to internal HTML Groupware announcements (§2.2, §2.3, F-07); multi-format attachment handling added to the inspection drawer (F-03.12–F-03.17); inline Groupware workflow actions specified (F-04.13–F-04.18).</td>
+</tr>
+</tbody></table></div>
+<p><strong>Approval required from:</strong> PPCBank CEO · Payment Department (PAY) · IT Security · RMD/COM · IAD · KOSIGN Engagement Lead</p>
+<blockquote>
+<p><strong>Closing position.</strong> Prototype v2 was not a wasted build — it proved the rules, the routing, and the gates, and that logic ships intact as the copilot&#39;s tool layer. What it got wrong was the shape of the product: a form for one manual where the bank needed an interface to a thousand. This PRD keeps the engine and replaces the dashboard with a conversation.</p>
+</blockquote>
+</main>
+  </div>
+</div>
+
+<script>
+(function () {
+  // reading progress
+  var prog = document.getElementById("prog");
+  function onScroll() {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    prog.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  // scroll-spy on the contents rail
+  var links = [].slice.call(document.querySelectorAll("#toc a"));
+  var map = {};
+  links.forEach(function (a) { map[a.dataset.target] = a; });
+  var heads = [].slice.call(document.querySelectorAll(".prose .h1, .prose .h2"));
+  var current = null;
+  function spy() {
+    var best = null;
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].getBoundingClientRect().top <= 120) best = heads[i]; else break;
+    }
+    if (!best) best = heads[0];
+    if (!best || best === current) return;
+    current = best;
+    links.forEach(function (a) { a.classList.remove("active"); });
+    var a = map[best.id];
+    if (a) {
+      a.classList.add("active");
+      var nav = document.getElementById("toc");
+      if (nav.scrollHeight > nav.clientHeight) {
+        var t = a.offsetTop - nav.clientHeight / 2;
+        if (Math.abs(nav.scrollTop - t) > 40) nav.scrollTop = t;
+      }
+    }
+  }
+  addEventListener("scroll", spy, { passive: true });
+  spy();
+
+  // copy the codegen prompt — falls back to selecting it when clipboard is blocked
+  var btn = document.querySelector("[data-copy]");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      var code = document.querySelector(".promptbox pre code");
+      if (!code) return;
+      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy prompt"; }, 1800); };
+      var fail = function () {
+        try {
+          var r = document.createRange(); r.selectNodeContents(code);
+          var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+          btn.textContent = "Selected — press Ctrl+C";
+        } catch (e) { btn.textContent = "Select manually"; }
+        setTimeout(function () { btn.textContent = "Copy prompt"; }, 2600);
+      };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code.textContent).then(done, fail);
+        } else fail();
+      } catch (e) { fail(); }
+    });
+  }
+})();
+</script>

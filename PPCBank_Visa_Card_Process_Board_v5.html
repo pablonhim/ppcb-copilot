@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPCBank Visa Card — Process Board (Guideline v5)</title>
+<style>
+  :root{
+    --navy:#132A4A; --steel:#3E5C82; --line:#C9D4E0; --paper:#FFFFFF;
+    --bg:#EEF2F6; --ink:#1B2430; --mut:#5B6B7C;
+    --problem:#8C2F2F; --input:#1F5C3D; --output:#0F4C81; --amber:#8A6410;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink);font-size:12px;line-height:1.45;padding:18px}
+  .board{max-width:1500px;margin:0 auto}
+  header{background:var(--navy);color:#fff;padding:16px 20px;border-radius:6px 6px 0 0}
+  header h1{font-size:19px;font-weight:700;letter-spacing:.3px}
+  header p{font-size:11px;color:#C7D3E2;margin-top:4px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;background:#fff;border:1px solid var(--line);border-top:none;padding:10px 20px;font-size:10.5px}
+  .legend span{display:inline-flex;align-items:center;gap:5px;color:var(--mut)}
+  .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .colhead{display:grid;grid-template-columns:150px 1.05fr .8fr 1fr 1.5fr 1fr;background:var(--steel);color:#fff;font-weight:700;font-size:11px;letter-spacing:.4px;text-transform:uppercase}
+  .colhead div{padding:8px 10px;border-right:1px solid rgba(255,255,255,.25)}
+  .wf{display:grid;grid-template-columns:150px 1.05fr .8fr 1fr 1.5fr 1fr;background:var(--paper);border:1px solid var(--line);border-top:none}
+  .wf>div{padding:10px;border-right:1px solid var(--line)}
+  .wf>div:last-child,.colhead div:last-child{border-right:none}
+  .wfid{background:#F4F7FA}
+  .wfid .code{font-size:10px;font-weight:700;color:var(--steel);letter-spacing:.6px}
+  .wfid .name{font-weight:700;font-size:12.5px;color:var(--navy);margin-top:2px}
+  .wfid .ref{font-size:10px;color:var(--mut);margin-top:4px}
+  .problem{border-left:3px solid var(--problem)}
+  .problem b{color:var(--problem)}
+  .roles ul,.input ul,.output ul{list-style:none}
+  .roles li{margin:0 0 4px 0}
+  .chip{display:inline-block;background:#E8EEF5;color:var(--navy);border:1px solid #B9C8D9;border-radius:3px;padding:1px 6px;font-size:10.5px;font-weight:600;margin:0 3px 3px 0}
+  .chip.appr{background:#FFF4D6;border-color:#E0C878;color:var(--amber)}
+  .input li,.output li{position:relative;padding-left:12px;margin-bottom:3px}
+  .input li::before{content:"▸";position:absolute;left:0;color:var(--input)}
+  .output li::before{content:"▸";position:absolute;left:0;color:var(--output)}
+  .flow ol{list-style:none;counter-reset:s}
+  .flow li{counter-increment:s;position:relative;padding-left:22px;margin-bottom:5px}
+  .flow li::before{content:counter(s);position:absolute;left:0;top:1px;width:15px;height:15px;background:var(--navy);color:#fff;border-radius:50%;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .flow .actor{font-weight:700;color:var(--steel)}
+  .state{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.5px;border-radius:3px;padding:1px 5px;background:#E3ECF6;color:var(--output);border:1px solid #AFC6DE}
+  .state.red{background:#F9E4E4;color:var(--problem);border-color:#DCA9A9}
+  .gate{color:var(--amber);font-weight:700}
+  footer{background:#fff;border:1px solid var(--line);border-top:none;border-radius:0 0 6px 6px;padding:10px 20px;font-size:10px;color:var(--mut)}
+  @media print{body{background:#fff;padding:0}.wf,.colhead{break-inside:avoid}}
+  @media(max-width:900px){
+    .colhead{display:none}
+    .wf{grid-template-columns:1fr}
+    .wf>div{border-right:none;border-bottom:1px solid var(--line)}
+    .wf>div::before{content:attr(data-l);display:block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:4px}
+  }
+</style>
+</head>
+<body>
+<div class="board">
+<header>
+  <h1>PPCBank Visa Card — Process Board</h1>
+  <p>One-board view: Problem → Roles → Input → Workflow → Output, per process. Source: Visa Card Guideline v5, effective 19/12/2025 (owner: PAY). Companion: Rules Matrix xlsx + Requirements Extraction BRD.</p>
+</header>
+<div class="legend">
+  <span><span class="dot" style="background:var(--problem)"></span>Problem = pain the process controls</span>
+  <span><span class="dot" style="background:#B9C8D9"></span>Role chip = involved actor</span>
+  <span><span class="dot" style="background:#E0C878"></span>Gold chip = approver / decision gate</span>
+  <span><span class="dot" style="background:var(--input)"></span>Input = documents &amp; data required to start</span>
+  <span><span class="dot" style="background:var(--output)"></span>Output = result, record, or card state</span>
+</div>
+
+<div class="colhead">
+  <div>Process</div><div>Problem it controls</div><div>Roles involved</div><div>Input (what goes in)</div><div>Workflow (actor → action)</div><div>Output (what comes out)</div>
+</div>
+
+<!-- WF-01 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-01</div><div class="name">Card Application &amp; Issuance</div><div class="ref">B2 · B12 · B13</div></div>
+  <div class="problem" data-l="Problem"><b>Wrong customer gets credit.</b> Cards issued without identity, eligibility, or collateral verification create credit and fraud loss; approvals outside authority create audit findings.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Cardholder</span><span class="chip">Branch</span><span class="chip appr">Chief Teller</span><span class="chip appr">Branch Manager</span><span class="chip appr">CRS / Credit Committee</span><span class="chip">PAY</span><span class="chip">CCD</span><span class="chip">Delivery agency</span></div>
+  <div class="input" data-l="Input"><ul><li>Application Form (App for virtual)</li><li>ID / Passport</li><li>CBC Report + Consent (credit)</li><li>K-Score ≥ 750 (unsecured)</li><li>Income proof ≥ $500/mo (unsecured)</li><li>Collateral / Corporate Guarantee (secured / business)</li><li>Settlement account</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Customer</span> submits application + documents at branch / Mobile App.</li>
+    <li><span class="actor">Chief Teller</span> approves online form <span class="gate">[gate]</span>; Branch verifies ID &amp; joint-account signees.</li>
+    <li><span class="actor">Approver per matrix</span> (BM ≤ $3k → CRS → Credit Committee) approves limit <span class="gate">[gate]</span>.</li>
+    <li><span class="actor">PAY</span> issues card from System data → <span class="state">INACTIVE</span>.</li>
+    <li><span class="actor">Agency/Branch</span> delivers; ID check + signed Pickup Record.</li>
+    <li><span class="actor">Cardholder</span> activates via App/ATM, or <span class="actor">CCD</span> call (agency delivery).</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Card status <span class="state">ACTIVE</span>, transactions enabled</li><li>Approved credit limit on record</li><li>Signed Card Pickup Record</li><li>Hard-copy file kept at branch</li></ul></div>
+</div>
+
+<!-- WF-02 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-02</div><div class="name">Billing &amp; Collection</div><div class="ref">B14 · B15 · B11</div></div>
+  <div class="problem" data-l="Problem"><b>Unpaid credit becomes loss.</b> Without a timed escalation, overdue balances age silently; branches follow up inconsistently and collateral is never triggered.</div>
+  <div class="roles" data-l="Roles"><span class="chip">PAY</span><span class="chip">Branch</span><span class="chip">CCD</span><span class="chip">CMD</span><span class="chip">Cardholder</span></div>
+  <div class="input" data-l="Input"><ul><li>Statement (25th, USD)</li><li>Outstanding balance</li><li>Min. payment = 20% (min $25)</li><li>Due date (5th) / Grace end (10th)</li><li>Branch follow-up results</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">PAY</span> notifies Due −3d (all) and Due +1d (unsettled).</li>
+    <li>Grace +1d: <span class="actor">CCD</span> suspends card → <span class="state red">SUSPENDED</span>; <span class="actor">Branch</span> follows up, reports to PAY.</li>
+    <li>Grace +14d / +30d: follow-up repeats; <span class="actor">CMD</span> attention from +30d.</li>
+    <li>Grace +60d: <span class="actor">Branch + CMD</span> joint follow-up.</li>
+    <li>Grace +90d: Secured → <span class="actor">Branch</span> terminates collateral to pay bill; Unsecured → Debt Collection &amp; Litigation.</li>
+    <li><span class="actor">PAY</span> closes card after CMD result → <span class="state red">CLOSED</span>.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Bill settled, or collateral liquidated, or litigation handoff</li><li>Interest &amp; late charges applied (1.5%/1.7%/mo, 5% min $10)</li><li>Card state suspended / closed with audit trail</li></ul></div>
+</div>
+
+<!-- WF-03 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-03</div><div class="name">Card Closing</div><div class="ref">B16</div></div>
+  <div class="problem" data-l="Problem"><b>Cards closed with money still owed or frozen.</b> Closing without balance check leaves unrecoverable outstanding or trapped customer funds.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Cardholder</span><span class="chip">Branch</span><span class="chip">PAY</span><span class="chip">CCD</span></div>
+  <div class="input" data-l="Input"><ul><li>Cardholder Request Form</li><li>Survey Form (optional)</li><li>Outstanding / frozen balance confirmation from PAY</li><li>Fee disclosure (B9)</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Cardholder</span> requests closing at branch.</li>
+    <li><span class="actor">Branch</span> asks PAY to confirm outstanding / unfreeze <span class="gate">[gate: outstanding &gt; 0 blocks close]</span>.</li>
+    <li><span class="actor">Branch</span> notifies CCD → <span class="state red">SUSPENDED</span>; informs fees.</li>
+    <li><span class="actor">Branch</span> completes forms, sends request to PAY (keeps hard copy; never collects the card).</li>
+    <li><span class="actor">PAY</span> closes card.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Card <span class="state red">CLOSED</span></li><li>Zero outstanding confirmed / balances unfrozen</li><li>Forms archived at branch</li></ul></div>
+</div>
+
+<!-- WF-04 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-04</div><div class="name">Card Capture (ATM)</div><div class="ref">B17 · B19.2–19.3</div></div>
+  <div class="problem" data-l="Problem"><b>Captured cards handed to the wrong person or kept forever.</b> Unverified release enables fraud; unmanaged retention creates stale plastic risk.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Branch</span><span class="chip">Cardholder</span><span class="chip">PAY</span><span class="chip">IAD</span></div>
+  <div class="input" data-l="Input"><ul><li>Captured card (PPCBank or other bank)</li><li>Card Capture Record</li><li>Cardholder ID / Passport</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Branch</span> logs capture on Card Capture Record.</li>
+    <li><span class="actor">Branch</span> calls cardholder: keeping period + replacement fee.</li>
+    <li><span class="actor">Cardholder</span> collects with valid ID + signature <span class="gate">[gate: ID verify]</span>.</li>
+    <li>No pickup in 15 working days → PPCBank card returned to <span class="actor">PAY</span>; other bank's card destroyed at branch with remark.</li>
+    <li><span class="actor">PAY + IAD</span> close &amp; destroy monthly.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Card returned to owner (signed record), or</li><li>Card destroyed with IAD witness / remark</li><li>Capture Record filed</li></ul></div>
+</div>
+
+<!-- WF-05 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-05</div><div class="name">Pre-Active Card &amp; Destroy</div><div class="ref">B18 · B19.1</div></div>
+  <div class="problem" data-l="Problem"><b>Issued-but-never-collected cards pile up at branches.</b> Live plastic sitting uncontrolled is a theft/fraud exposure and an audit issue.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Branch</span><span class="chip">Cardholder</span><span class="chip">PAY</span><span class="chip">IAD</span></div>
+  <div class="input" data-l="Input"><ul><li>Cards arrived at branch (inactive)</li><li>Card Control Report</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Branch</span> logs arrivals on Card Control Report; contacts cardholders.</li>
+    <li><span class="actor">Branch</span> final follow-up ≥ 15 days before destroy.</li>
+    <li>Uncollected &gt; 2 months → returned to <span class="actor">PAY</span>.</li>
+    <li><span class="actor">PAY + IAD</span> close &amp; destroy monthly.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Card collected, or closed &amp; destroyed</li><li>Card Control Report updated</li><li>Re-request possible with replacement fee</li></ul></div>
+</div>
+
+<!-- WF-06 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-06</div><div class="name">Card Renewal (Expiry)</div><div class="ref">B22</div></div>
+  <div class="problem" data-l="Problem"><b>Active customers lose service at expiry; dead cards stay open.</b> No renewal trigger interrupts good customers; unclosed expired cards inflate portfolio risk.</div>
+  <div class="roles" data-l="Roles"><span class="chip">PAY</span><span class="chip">CCD</span><span class="chip">Cardholder</span></div>
+  <div class="input" data-l="Input"><ul><li>Card expiry date (validity 5 years)</li><li>Activity flag: ≥ 1 purchase in last 3 months</li><li>Account status</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li>Active card: <span class="actor">PAY</span> auto-renews 1 month before expiry; <span class="actor">CCD</span> calls for pickup.</li>
+    <li>Inactive card, account normal: <span class="actor">CCD</span> notifies 1 month prior + fees.</li>
+    <li>Expired &gt; 3 months: <span class="actor">PAY</span> auto-closes → customer must reapply as new.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>New card issued (renewal free), or</li><li>Card auto-<span class="state red">CLOSED</span> after 3 months expired</li></ul></div>
+</div>
+
+<!-- WF-07 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-07</div><div class="name">Lost / Stolen</div><div class="ref">B23</div></div>
+  <div class="problem" data-l="Problem"><b>Fraudulent use of a lost card.</b> Every hour before blocking is cardholder liability and dispute volume; unclear liability split creates complaints.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Cardholder</span><span class="chip">CCD</span><span class="chip">PAY</span></div>
+  <div class="input" data-l="Input"><ul><li>Hotline call: 023 909 909 / 0963 909 909</li><li>Card identification</li><li>Replacement request (optional) + fee</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Cardholder</span> calls CCD immediately <span class="gate">[gate: liability shifts to bank only from notification]</span>.</li>
+    <li><span class="actor">CCD</span> blocks card; card must not be used again.</li>
+    <li><span class="actor">Cardholder</span> optionally requests replacement (fee per B9; free on bank fraud notice).</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>Card blocked <span class="state red">SUSPENDED</span></li><li>Liability cut-off timestamped</li><li>Replacement card (optional)</li></ul></div>
+</div>
+
+<!-- WF-08 -->
+<div class="wf">
+  <div class="wfid" data-l="Process"><div class="code">WF-08</div><div class="name">Servicing: PIN / Re-Issue / Account Change / Limit Change</div><div class="ref">B20 · B21 · B8</div></div>
+  <div class="problem" data-l="Problem"><b>Every servicing change is a paper round-trip to PAY.</b> Manual routing delays customers; changes without the right approver break the authority matrix.</div>
+  <div class="roles" data-l="Roles"><span class="chip">Cardholder</span><span class="chip">Branch</span><span class="chip">PAY</span><span class="chip appr">Manager of PAY</span><span class="chip appr">CRS</span><span class="chip">CCD</span></div>
+  <div class="input" data-l="Input"><ul><li>Cardholder Request Form</li><li>Supporting documents (limit changes)</li><li>Card status = ACTIVE (PIN re-issue)</li></ul></div>
+  <div class="flow" data-l="Workflow"><ol>
+    <li><span class="actor">Branch</span> assists form; keeps hard copy; sends request to PAY.</li>
+    <li>Daily-limit change: <span class="actor">Manager of PAY+</span> approves (debit / deposit-secured); <span class="actor">CRS</span> approves loan-secured &amp; unsecured <span class="gate">[gate]</span>.</li>
+    <li>PIN re-issue: if card inactive/suspended, <span class="actor">CCD</span> activates first <span class="gate">[gate: ACTIVE only]</span>.</li>
+    <li><span class="actor">PAY</span> executes the change.</li>
+  </ol></div>
+  <div class="output" data-l="Output"><ul><li>New PIN / replacement card / linked-account change / adjusted limit</li><li>Approval logged per authority matrix</li><li>Form archived at branch</li></ul></div>
+</div>
+
+<footer>
+  Cross-cutting gates on every board row: sanctions countries + high-risk MCCs auto-declined (B26) · all fees per B9, waivers by Manager of PAY+ · anything not covered → Executive in charge of PAY (B27). Prepared by KOSIGN from PPCBank Visa Card Guideline v5 — internal use; do not distribute outside the KOSIGN–PPCB engagement (B1.7.3).
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,400..600;1,400..600&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+Khmer:wght@400;500;700&display=swap");
+@import "tailwindcss";
+
+/* Prototype sources scanned for utility classes. */
+@source "../PPCBank_Copilot_Workspace.jsx";
+@source "../PPCBank_Card_Ops_Prototype.jsx";
+@source "../PPCBank_Card_Ops_Prototype_v2.jsx";
+
+/* The workspace component stays font-agnostic (it uses Tailwind `font-sans`
+   and `font-serif`). Latin -> Inter, Hangul -> Noto Sans KR, Khmer -> Noto
+   Sans Khmer. Each has real 400/500/700 cuts, so nothing is synthetically
+   bolded.
+
+   `font-serif` is the answer prose only. Lora carries latin/latin-ext, so
+   Hangul and Khmer fall straight through to their Noto Sans cuts and keep
+   reading as before — the serif switch is deliberately Latin-only. */
+@theme {
+  --font-sans: "Inter", "Noto Sans KR", "Noto Sans Khmer", ui-sans-serif,
+    system-ui, "Segoe UI", Roboto, "Malgun Gothic", "Khmer UI", sans-serif;
+  --font-serif: "Lora", "Noto Sans KR", "Noto Sans Khmer", Georgia,
+    "Times New Roman", serif;
+}

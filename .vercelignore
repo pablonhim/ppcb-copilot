@@ -1,0 +1,5 @@
+dist-ssr
+dist-int
+dist-ceo
+node_modules
+*.bak

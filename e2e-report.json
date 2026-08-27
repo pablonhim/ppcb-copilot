@@ -1,0 +1,421 @@
+{
+  "pass": 83,
+  "fail": 0,
+  "results": [
+    {
+      "name": "the task list is rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no stepper bar remains",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no guidance popover remains",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the list is fully opaque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the header counts the tasks",
+      "ok": true,
+      "detail": "\"Live demo execution flow 0/7 complete 1 Docu…\""
+    },
+    {
+      "name": "seven tasks are listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "six are locked behind the first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "each task shows what to do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "one control per task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the list stays inside the window",
+      "ok": true,
+      "detail": "h=559/900"
+    },
+    {
+      "name": "task 1 completes on live indexing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a completion toast fires",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 2 completes on tagging",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the scope is written onto the document",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 3 completes on approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the document moves to published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a warning appears while typing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 4 completes on a real interception",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the digits are gone from the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 5 completes on a nine-part answer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all nine sections rendered",
+      "ok": true,
+      "detail": "9/9"
+    },
+    {
+      "name": "the checklist now sits in the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "prose runs at the reference size",
+      "ok": true,
+      "detail": "15.5px"
+    },
+    {
+      "name": "prose runs at the reference rhythm",
+      "ok": true,
+      "detail": "24.025px = 1.55"
+    },
+    {
+      "name": "prose is set in the serif face",
+      "ok": true,
+      "detail": "Lora"
+    },
+    {
+      "name": "list numbering matches the prose size",
+      "ok": true,
+      "detail": "15.5px"
+    },
+    {
+      "name": "list numbering matches the prose face",
+      "ok": true,
+      "detail": "Lora"
+    },
+    {
+      "name": "citation badges are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the citation badge sits on grey, not white",
+      "ok": true,
+      "detail": "rgb(240, 239, 232)"
+    },
+    {
+      "name": "the panel animates rather than jumping",
+      "ok": true,
+      "detail": "14 distinct widths across 22 frames"
+    },
+    {
+      "name": "task 6 completes when the panel opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "conversation and panel split evenly",
+      "ok": true,
+      "detail": "695 / 696"
+    },
+    {
+      "name": "the panel shows only the cited document",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "it shows the clause and its metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 7 completes on a real role switch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the counter reports completion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset unticks every task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset clears the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught errors in the browser",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "the task list is rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no stepper bar remains",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no guidance popover remains",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the list is fully opaque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the header counts the tasks",
+      "ok": true,
+      "detail": "\"Live demo execution flow 0/7 complete 1 Docu…\""
+    },
+    {
+      "name": "seven tasks are listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "six are locked behind the first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "each task shows what to do",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "one control per task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the list stays inside the window",
+      "ok": true,
+      "detail": "h=423/620"
+    },
+    {
+      "name": "task 1 completes on live indexing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a completion toast fires",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 2 completes on tagging",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the scope is written onto the document",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 3 completes on approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the document moves to published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "a warning appears while typing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 4 completes on a real interception",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the digits are gone from the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 5 completes on a nine-part answer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all nine sections rendered",
+      "ok": true,
+      "detail": "9/9"
+    },
+    {
+      "name": "the checklist now sits in the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "prose runs at the reference size",
+      "ok": true,
+      "detail": "15.5px"
+    },
+    {
+      "name": "prose runs at the reference rhythm",
+      "ok": true,
+      "detail": "24.025px = 1.55"
+    },
+    {
+      "name": "prose is set in the serif face",
+      "ok": true,
+      "detail": "Lora"
+    },
+    {
+      "name": "list numbering matches the prose size",
+      "ok": true,
+      "detail": "15.5px"
+    },
+    {
+      "name": "list numbering matches the prose face",
+      "ok": true,
+      "detail": "Lora"
+    },
+    {
+      "name": "citation badges are present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the citation badge sits on grey, not white",
+      "ok": true,
+      "detail": "rgb(240, 239, 232)"
+    },
+    {
+      "name": "the panel animates rather than jumping",
+      "ok": true,
+      "detail": "14 distinct widths across 22 frames"
+    },
+    {
+      "name": "task 6 completes when the panel opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "conversation and panel split evenly",
+      "ok": true,
+      "detail": "565 / 566"
+    },
+    {
+      "name": "the panel shows only the cited document",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "it shows the clause and its metadata",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "task 7 completes on a real role switch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the counter reports completion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset unticks every task",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reset clears the conversation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught errors in the browser",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "a fresh install opens on the setup guide",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the setup stage offers a skip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the task list is not on the setup screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipping lands on the console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "skipping marks setup complete",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

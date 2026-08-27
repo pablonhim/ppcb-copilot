@@ -1,0 +1,36 @@
+{
+  "name": "ppcbank-ai-copilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check:components": "node preview/_check.mjs",
+    "check:i18n": "node preview/_i18n-check.mjs && node preview/_admincheck.mjs",
+    "check:ssr": "vite build --ssr preview/_ssr.jsx --outDir dist-ssr && node dist-ssr/_ssr.js",
+    "check:interact": "vite build --ssr preview/_interact.jsx --outDir dist-int && node dist-int/_interact.js",
+    "verify": "npm run check:components && npm run check:hue && npm run check:design && npm run check:i18n && npm run check:ssr && npm run check:interact && npm run check:ceo",
+    "check:hue": "node preview/_hue.mjs",
+    "check:ceo": "vite build --ssr preview/_ceo-verify.jsx --outDir dist-ceo && node dist-ceo/_ceo-verify.js",
+    "e2e": "vite build && node preview/_serve-and-e2e.mjs",
+    "test:deps": "npm install --no-save jsdom playwright && npx playwright install chromium",
+    "check:design": "node preview/_designcheck.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.33.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.0",
+    "marked": "^18.0.10",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "version": "0.9.0"
+}
