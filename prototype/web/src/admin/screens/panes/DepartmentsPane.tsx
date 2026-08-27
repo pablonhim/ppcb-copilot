@@ -18,6 +18,7 @@ import type { Option } from '../../../ui/Modal';
 import { ConfirmModal, FormModal } from '../../../ui/Modal';
 import { toast } from '../../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../../ui/useAsync';
+import { T } from '../../../shell/adminI18n';
 
 type Dialog =
   | { kind: 'addBranch' }
@@ -68,7 +69,7 @@ export function DepartmentsPane({ onCount }: { onCount: (s: string) => void }) {
   return (
     <>
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">BRANCHES
+        <div className="ph">{T('BRANCHES')}
           <span className="r">{brs.length} TOTAL · THE TOP OF THE ORG CHART
             <button className="addbtn" id="addBranch" onClick={() => setDialog({ kind: 'addBranch' })}>
               + Add branch
@@ -77,10 +78,10 @@ export function DepartmentsPane({ onCount }: { onCount: (s: string) => void }) {
         </div>
         <table>
           <thead><tr>
-            <th style={{ width: '9%' }}>CODE</th><th style={{ width: '27%' }}>NAME</th>
-            <th style={{ width: '13%' }}>KIND</th><th style={{ width: '10%' }}>DEPARTMENTS</th>
-            <th style={{ width: '10%' }}>STAFF</th>
-            <th style={{ width: '9%' }}>STATE</th><th>MANAGE</th>
+            <th style={{ width: '9%' }}>{T('CODE')}</th><th style={{ width: '27%' }}>{T('NAME')}</th>
+            <th style={{ width: '13%' }}>{T('KIND')}</th><th style={{ width: '10%' }}>{T('DEPARTMENTS')}</th>
+            <th style={{ width: '10%' }}>{T('STAFF')}</th>
+            <th style={{ width: '9%' }}>{T('STATE')}</th><th>{T('MANAGE')}</th>
           </tr></thead>
           <tbody>
             {brs.map((b) => (
@@ -121,7 +122,7 @@ export function DepartmentsPane({ onCount }: { onCount: (s: string) => void }) {
       </div>
 
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">DEPARTMENTS
+        <div className="ph">{T('DEPARTMENTS')}
           <span className="r">
             {deps.length} TOTAL · {unmanaged} WITH NO MANAGER
             {unparented ? ` · ${unparented} WITH NO BRANCH` : ''}
@@ -133,10 +134,10 @@ export function DepartmentsPane({ onCount }: { onCount: (s: string) => void }) {
         {/* Grouped under its branch, so the table reads as the org chart does. */}
         <table>
           <thead><tr>
-            <th style={{ width: '7%' }}>CODE</th><th style={{ width: '18%' }}>NAME</th>
-            <th style={{ width: '8%' }}>DOCS</th><th style={{ width: '8%' }}>ACTIVE</th>
-            <th style={{ width: '7%' }}>MEMBERS</th><th style={{ width: '21%' }}>MANAGERS</th>
-            <th style={{ width: '14%' }}>ACCESS RULE</th><th>MANAGE</th>
+            <th style={{ width: '7%' }}>{T('CODE')}</th><th style={{ width: '18%' }}>{T('NAME')}</th>
+            <th style={{ width: '8%' }}>{T('DOCS')}</th><th style={{ width: '8%' }}>{T('ACTIVE')}</th>
+            <th style={{ width: '7%' }}>{T('MEMBERS')}</th><th style={{ width: '21%' }}>{T('MANAGERS')}</th>
+            <th style={{ width: '14%' }}>{T('ACCESS RULE')}</th><th>{T('MANAGE')}</th>
           </tr></thead>
           <tbody>
             {byBranch.map((g) => (

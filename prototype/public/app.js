@@ -231,10 +231,10 @@ function paintFileView() {
     ${f.specimen ? '<span class="specimen">SPECIMEN · NOT PPCBANK POLICY</span>' : ''}`;
   el.querySelector('#fvacts').innerHTML = `
     ${both ? `<span class="fvtabs">
-      <button class="${f.view === 'original' ? 'on' : ''}" data-v="original">ORIGINAL</button>
-      <button class="${f.view === 'text' ? 'on' : ''}" data-v="text">TEXT</button></span>` : ''}
+      <button class="${f.view === 'original' ? 'on' : ''}" data-v="original">${esc(T('ORIGINAL'))}</button>
+      <button class="${f.view === 'text' ? 'on' : ''}" data-v="text">${esc(T('TEXT'))}</button></span>` : ''}
     ${f.canDownload ? `<a class="dl" href="${href}" download>⬇ DOWNLOAD</a>` : ''}
-    <button class="inapp" data-inapp="1">CLAUSES →</button>`;
+    <button class="inapp" data-inapp="1">${esc(T('CLAUSES →'))}</button>`;
 
   const body = el.querySelector('#fvbody');
   if (f.view === 'original') {
@@ -458,6 +458,37 @@ async function loadSigninLang(code) {
 }
 SL.t = (key, fallback) => SL.strings[key] || fallback || '';
 
+/* -------------------------------------------------- workspace language
+ * The SAME localStorage key as the sign-in screen, deliberately: the workspace
+ * is what you land in from it, so choosing EN there and arriving in a Korean
+ * workspace would be the switch not working. One choice, two surfaces.
+ *
+ * Keyed by the ENGLISH SOURCE TEXT — T('Document Library') reads as what it
+ * will show, and a string with no translation renders as the English rather
+ * than as a raw key. That is what makes partial coverage safe: the long
+ * teaching tooltips are deliberately untranslated (see src/i18n-admin.js) and
+ * they simply stay English.
+ */
+const AL = { lang: 'ko', strings: {}, langs: [] };
+async function loadAdminLang(code) {
+  try {
+    const c = await api(`/i18n/admin?lang=${encodeURIComponent(code)}`);
+    AL.lang = c.lang; AL.strings = c.strings; AL.langs = c.langs;
+  } catch {
+    /* The workspace still renders — in English, which is the source text. */
+    AL.lang = 'en'; AL.strings = {}; AL.langs = [];
+  }
+}
+const T = (en) => AL.strings[en] || en;
+
+/* The switch, for the topbar. Same control as the sign-in bar so the two read
+   as one setting rather than two that happen to agree. */
+const langBarAdminHtml = () => (AL.langs.length
+  ? `<div class="signinlang topbarlang">${AL.langs.map((l) => `<button class="slbtn${
+    l.code === AL.lang ? ' on' : ''}" data-al="${esc(l.code)}" title="${esc(l.name)}">${
+    esc(l.label)}</button>`).join('')}</div>`
+  : '');
+
 const langBarSigninHtml = () => (SL.langs.length
   ? `<div class="signinlang">${SL.langs.map((l) => `<button class="slbtn${
     l.code === SL.lang ? ' on' : ''}" data-sl="${esc(l.code)}" title="${esc(l.name)}">${
@@ -625,6 +656,9 @@ async function doLogin() {
        so it would have been an empty rail with a hidden screen behind it. */
     S.screen = SCREEN_OF[r.user.landing] || 'lib';
     S.thread = []; S.chips = null; S.curHist = null;
+    /* The language chosen on the sign-in screen carries into the workspace:
+       one key, one choice, both surfaces. */
+    await loadAdminLang(readSigninLang());
     await preload();
     renderShell();
   } catch (e) { renderLogin(e.message); }
@@ -669,18 +703,18 @@ const acctMenuHtml = () => {
     </div>
     <div class="acctroles">${roles.map((r) => `<span class="acctrole">${esc(r)}</span>`).join('')}</div>
     <dl class="acctfacts">
-      <dt>Email</dt><dd>${esc(u.email || '—')}</dd>
-      <dt>Department</dt><dd>${esc(depts || 'none')}</dd>
-      <dt>Branch</dt><dd>${u.branch ? `${esc(u.branch.code)} ${esc(u.branch.name)}` : '—'}</dd>
+      <dt>${esc(T('Email'))}</dt><dd>${esc(u.email || '—')}</dd>
+      <dt>${esc(T('Department'))}</dt><dd>${esc(depts || T('none'))}</dd>
+      <dt>${esc(T('Branch'))}</dt><dd>${u.branch ? `${esc(u.branch.code)} ${esc(u.branch.name)}` : '—'}</dd>
     </dl>
     <div class="acctsep"></div>
     <button class="acctitem" role="menuitem" id="acctProfile">
-      <span class="ic">👤</span>My profile</button>
+      <span class="ic">👤</span>${esc(T('My profile'))}</button>
     <button class="acctitem" role="menuitem" id="acctPw">
-      <span class="ic">🔑</span>Change password</button>
+      <span class="ic">🔑</span>${esc(T('Change password'))}</button>
     <div class="acctsep"></div>
     <button class="acctitem danger" role="menuitem" id="acctOut">
-      <span class="ic">⏏</span>Sign out</button>
+      <span class="ic">⏏</span>${esc(T('Sign out'))}</button>
   </div>`;
 };
 
@@ -747,23 +781,23 @@ function renderShell() {
      rest drill down from. A role without a dashboard key renders nothing here
      and the rail simply starts at WORKSPACE. The order matches the command
      palette, which lists the menu as the SERVER declares it. */
-  const dashItem = item('adm', '📊', 'Dashboard');
-  const adminItems = item('apr', '✔', 'Approvals', S.pendingCount ? { text: String(S.pendingCount), gold: true } : null)
-    + item('aud', '🛡', 'Audit Logs') + item('set', '⚙', 'Settings');
+  const dashItem = item('adm', '📊', T('Dashboard'));
+  const adminItems = item('apr', '✔', T('Approvals'), S.pendingCount ? { text: String(S.pendingCount), gold: true } : null)
+    + item('aud', '🛡', T('Audit Logs')) + item('set', '⚙', T('Settings'));
 
   document.body.innerHTML = `
   <div class="app">
     <aside class="sidebar">
       <div class="logo">
         <img class="brandlogo" src="/brand/ppcbank-logo-white.svg" alt="PPCBank" width="130" height="26">
-        <div class="sys">Policy Search</div>
-        <div class="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
+        <div class="sys">${esc(T('Policy Search'))}</div>
+        <div class="tag">${esc(T('PHNOM PENH COMMERCIAL BANK · RAG'))}</div>
       </div>
       <nav class="nav">
         ${dashItem}
-        <div class="grp">WORKSPACE</div>
-        ${item('lib', '📚', 'Document Library')}
-        ${adminItems ? `<div class="grp">ADMINISTRATION</div>${adminItems}` : ''}
+        <div class="grp">${esc(T('WORKSPACE'))}</div>
+        ${item('lib', '📚', T('Document Library'))}
+        ${adminItems ? `<div class="grp">${esc(T('ADMINISTRATION'))}</div>${adminItems}` : ''}
       </nav>
       <!-- The footer is the ACCOUNT group now.
            My Profile and Sign out were rail items AND items in the avatar menu
@@ -782,7 +816,7 @@ function renderShell() {
       <div class="userbox">
         <a class="chatlink" id="toChat"
           title="The staff-facing chat client — ask and read sources, no administration.">
-          <span class="ic">💬</span><span class="lb">Policy Assistant (chat) →</span></a>
+          <span class="ic">💬</span><span class="lb">${esc(T('Policy Assistant (chat) →'))}</span></a>
         <div class="acct" id="acctBox">
           <button class="acctbtn" id="acctBtn" aria-haspopup="menu" aria-expanded="false"
             title="Your account — profile, password, sign out">
@@ -802,16 +836,17 @@ function renderShell() {
           <h2 id="ttl"></h2>
         </div>
         <div class="right">
-          <span class="badge ok">${S.docsIndexed} DOCS INDEXED</span>
+          <span class="badge ok">${S.docsIndexed} ${esc(T('DOCS INDEXED'))}</span>
           ${S.me.perms.includes('ASK.OLDVERSIONS') ? `
             <span class="badge tog ${S.includeOld ? 'on' : ''}" id="togOld"
               title="${S.includeOld
                 ? 'ON — superseded clauses may be cited, each labelled [OLD — superseded date] with the revision that replaced it (BR-10).'
                 : 'OFF — only current revisions answer. Superseded matches appear in a separate collapsed list. Turn on for historical or audit questions.'}"
-              >⏱ INCLUDE OLD VERSIONS: ${S.includeOld ? 'ON' : 'OFF'}</span>` : ''}
-          <span class="badge conf">CONFIDENTIAL</span>
+              >⏱ ${esc(T(S.includeOld ? 'INCLUDE OLD VERSIONS: ON' : 'INCLUDE OLD VERSIONS: OFF'))}</span>` : ''}
+          <span class="badge conf">${esc(T('CONFIDENTIAL'))}</span>
           <button class="badge" id="cmdkbtn" title="Jump to a screen or document (⌘K / Ctrl+K)"
             style="cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink-mute)">⌘K</button>
+          ${langBarAdminHtml()}
           <button class="themebtn" id="themebtn" title="${esc(themeTitle())}">${themeIcon()}</button>
         </div>
       </div>
@@ -823,6 +858,16 @@ function renderShell() {
   });
   if ($('#toChat')) $('#toChat').onclick = () => { window.location.href = '/chat'; };
   wireAcct();
+  /* Switching redraws the whole shell: every string on it comes from the
+     catalogue, so there is nothing to patch in place. Writing the SIGN-IN key
+     is the point — one choice, both surfaces. */
+  $$('.slbtn[data-al]').forEach((b) => {
+    b.onclick = async () => {
+      writeSigninLang(b.dataset.al);
+      await loadAdminLang(b.dataset.al);
+      renderShell();
+    };
+  });
   if ($('#themebtn')) $('#themebtn').onclick = cycleTheme;
   if ($('#cmdkbtn')) $('#cmdkbtn').onclick = cmdkOpen;
   // Global search-scope preference, so it is visible and switchable from every
@@ -831,10 +876,14 @@ function renderShell() {
   draw();
 }
 
+/* META holds the ENGLISH; the lookup translates. One site rather than twenty
+   template literals, and the command palette reads the same map. */
 function setHead(key, titleOverride) {
   const [crumb, title] = META[key] || ['', ''];
-  $('#crumb').textContent = crumb;
-  $('#ttl').textContent = titleOverride || title;
+  $('#crumb').textContent = T(crumb);
+  /* titleOverride is DATA — a document code, a person's name — so it is passed
+     through untranslated. Only the screen's own title goes through T(). */
+  $('#ttl').textContent = titleOverride || T(title);
 }
 const paint = (html) => { $('#scr').innerHTML = (S.alert ? `<div class="alert">${esc(S.alert)}</div>` : '') + html; };
 
@@ -941,14 +990,14 @@ function drawAsk() {
       <div class="askbar">
         <div class="askrow">
           <input type="text" id="q" placeholder="Ask a question about policies or guidelines…">
-          <button id="askBtn">Ask</button>
+          <button id="askBtn">${esc(T('Ask'))}</button>
         </div>
         <div class="askhint">ANSWERS ALWAYS CITE DOCUMENT + CLAUSE · REPEATED QUESTIONS SERVED FROM CACHE</div>
       </div>
     </div>
 
     <aside class="hist">
-      <button class="newq" id="newq">＋ New question</button>
+      <button class="newq" id="newq">${esc(T('＋ New question'))}</button>
       <div class="hsearch">🔍 <input id="hq" placeholder="Search my history…"></div>
       <div class="histlist" id="histList"><div class="loading">LOADING…</div></div>
     </aside>
@@ -1051,9 +1100,9 @@ function threadItem(it, idx) {
         ${kind === 'cited' ? `· cited: ${esc((x.citedClauses || []).join(', '))}` : (x.matchedClause ? `· also mentions it in ${esc(x.matchedClause)}` : '')}</div>
       <div class="rf3">
         ${x.canDownload
-          ? `<button class="btn ghost" data-reffile="${x.documentId}:${x.revisionId}">⬇ View origin attaches</button>`
+          ? `<button class="btn ghost" data-reffile="${x.documentId}:${x.revisionId}">${esc(T('⬇ View origin attaches'))}</button>`
           : `<span class="rfno" title="${esc(x.downloadNote || '')}">⃠ ${esc(x.downloadNote || 'not downloadable')}</span>`}
-        <button class="btn ghost" data-refdoc="${x.documentId}">Open document</button>
+        <button class="btn ghost" data-refdoc="${x.documentId}">${esc(T('Open document'))}</button>
       </div>
     </div>`;
 
@@ -1211,7 +1260,7 @@ async function loadHistory(q) {
     }
     const el = $('#histList');
     if (!el) return;
-    el.innerHTML = (out || '<div class="empty">No questions yet.</div>') +
+    el.innerHTML = (out || `<div class="empty">${esc(T('No questions yet.'))}</div>`) +
       `<div style="text-align:center;margin-top:4px;"><span class="linkish">${rows.length} QUESTION${rows.length === 1 ? '' : 'S'} IN MY HISTORY</span></div>`;
     $$('.hitem', el).forEach((it) => { it.onclick = () => reopen(+it.dataset.h); });
   } catch { /* best effort */ }
@@ -1261,7 +1310,7 @@ async function drawLibrary(from = '', to = '') {
     <div class="toolrow">
       <div class="search">🔍 <input id="ls" placeholder="Search by title, department, document type…"></div>
       ${dateRangeHtml({ label: 'EFFECTIVE', from, to, idFrom: 'lfrom', idTo: 'lto', idClear: 'lclear' })}
-      ${canUpload ? '<button class="btn gold" id="up">⬆ Upload document</button>' : ''}
+      ${canUpload ? `<button class="btn gold" id="up">${esc(T('⬆ Upload document'))}</button>` : ''}
     </div>
     <table>
       <thead><tr>
@@ -1269,9 +1318,9 @@ async function drawLibrary(from = '', to = '') {
              that absorbs a wide window. Leaving them all to the auto layout put the
              surplus in INDEX STATUS, whose pill is nowrap and therefore cannot give
              it back: a 200px dead gap beside a 16-character badge. -->
-        <th>DOCUMENT</th><th style="width:11%">DEPARTMENT</th><th style="width:11%">TYPE</th>
-        <th style="width:12%">AUTHOR</th><th style="width:9%">EFFECTIVE</th><th style="width:5%">REV</th>
-        <th style="width:12%">INDEX STATUS</th><th style="width:13%">SEARCH ACCESS</th><th style="width:8%"></th>
+        <th>${esc(T('DOCUMENT'))}</th><th style="width:11%">${esc(T('DEPARTMENT'))}</th><th style="width:11%">${esc(T('TYPE'))}</th>
+        <th style="width:12%">${esc(T('AUTHOR'))}</th><th style="width:9%">${esc(T('EFFECTIVE'))}</th><th style="width:5%">${esc(T('REV'))}</th>
+        <th style="width:12%">${esc(T('INDEX STATUS'))}</th><th style="width:13%">${esc(T('SEARCH ACCESS'))}</th><th style="width:8%"></th>
       </tr></thead>
       <tbody>${rows.map(libRow).join('')
     || `<tr><td colspan="9" class="empty">${from || to
@@ -1332,7 +1381,7 @@ function libRow(d) {
       ? `<span class="accpill" data-acc="${d.id}" title="Edit who can find this in search">${esc(accessShort)} ✎</span>`
       : `<span class="accpill">${esc(accessShort)}</span>`}</td>
     <td><button class="btn ghost" data-doc="${d.id}" style="padding:5px 10px;font-size:11.5px;">${
-      b.badge === 'NEEDS_REVIEW' && d.canManage ? 'Review' : b.badge === 'SUPERSEDED' ? 'History' : 'Details'}</button></td>
+      T(b.badge === 'NEEDS_REVIEW' && d.canManage ? 'Review' : b.badge === 'SUPERSEDED' ? 'History' : 'Details')}</button></td>
   </tr>`;
 }
 
@@ -1376,7 +1425,7 @@ async function drawDetail() {
       <div class="dstat">
         <div class="db"><div class="l">LIFECYCLE</div><div class="v">${esc(cur?.status || '—')}${cur?.status === 'ACTIVE' ? ' (answering)' : ''}</div></div>
         <div class="db"><div class="l">CLAUSES</div><div class="v">${cur?.clause_count ?? 0} total${job?.scope === 'DIFF' && job.changedClauses != null ? ` · ${job.changedClauses} changed` : ''}</div></div>
-        <div class="db"><div class="l">SEARCH ACCESS</div><div class="v">${esc((d.access?.summary || '—').replace(/^Visible to:\s*/, ''))}</div></div>
+        <div class="db"><div class="l">${esc(T('SEARCH ACCESS'))}</div><div class="v">${esc((d.access?.summary || '—').replace(/^Visible to:\s*/, ''))}</div></div>
         <div class="db"><div class="l">ANSWERS</div><div class="v">${d.usage.answers} cited
           <span class="votes"><span class="up${d.usage.up ? ' on' : ''}" title="Staff marked an answer from this document helpful">👍 ${d.usage.up}</span><span class="down${d.usage.down ? ' on' : ''}" title="Staff marked an answer from this document unhelpful">👎 ${d.usage.down}</span></span>
         </div></div>
@@ -1420,12 +1469,12 @@ async function drawDetail() {
             ${typeof f.detail === 'string' ? `<div class="fx">${esc(f.detail)}</div>` : ''}
           </div>`).join('')}
           <div class="formgrid" style="margin-top:10px">
-            <div class="ffield"><label>CLAUSE TO CORRECT</label><input id="fixClause" placeholder="e.g. Article 6"></div>
-            <div class="ffield"><label>CORRECTED TEXT</label><input id="fixText" placeholder="Paste the correct clause text"></div>
+            <div class="ffield"><label>${esc(T('CLAUSE TO CORRECT'))}</label><input id="fixClause" placeholder="e.g. Article 6"></div>
+            <div class="ffield"><label>${esc(T('CORRECTED TEXT'))}</label><input id="fixText" placeholder="Paste the correct clause text"></div>
           </div>
           <div class="savebar">
-            <button class="btn ghost" id="okText">✓ Text is correct</button>
-            <button class="btn gold" id="fixIt">✎ Correct the text</button>
+            <button class="btn ghost" id="okText">${esc(T('✓ Text is correct'))}</button>
+            <button class="btn gold" id="fixIt">${esc(T('✎ Correct the text'))}</button>
             <span class="note">EVERY REVIEW ACTION IS AUDIT-LOGGED (WHO CONFIRMED WHICH PAGE, WHEN)</span>
           </div>
         </div>
@@ -1442,16 +1491,16 @@ async function drawDetail() {
             ${r.replaced_by_revision ? ` · replaced by Rev ${esc(r.replaced_by_revision)} · archive index` : ''}</span>
             <span class="accpill" style="margin-left:auto;${pillStyle}">${esc(r.indexStatus.badge)}</span>
             ${r.status === 'DRAFT' && r.indexStatus.badge === 'INDEXED' && d.canManage
-              ? `<button class="btn ghost" data-pub="${r.id}" style="padding:4px 9px;font-size:11px;margin-left:8px">Publish</button>` : ''}
+              ? `<button class="btn ghost" data-pub="${r.id}" style="padding:4px 9px;font-size:11px;margin-left:8px">${esc(T('Publish'))}</button>` : ''}
           </div>`;
         }).join('')}
       </div>
 
       ${d.clauses.length ? `
       <div class="panel" style="margin-top:16px">
-        <div class="ph">CLAUSES IN THE ACTIVE REVISION <span class="r">${d.clauses.length} LV3 UNITS${
+        <div class="ph">${esc(T('CLAUSES IN THE ACTIVE REVISION'))} <span class="r">${d.clauses.length} LV3 UNITS${
           S.focusClause ? ` · SHOWING ${esc(S.focusClause)}` : ''}</span></div>
-        <table class="clausetbl"><thead><tr><th style="width:14%">CLAUSE</th><th style="width:26%">HEADING</th><th style="width:8%">TOKENS</th><th>EXCERPT</th></tr></thead>
+        <table class="clausetbl"><thead><tr><th style="width:14%">${esc(T('CLAUSE'))}</th><th style="width:26%">${esc(T('HEADING'))}</th><th style="width:8%">${esc(T('TOKENS'))}</th><th>${esc(T('EXCERPT'))}</th></tr></thead>
         <tbody>${d.clauses.map((c) => {
           const cited = S.focusClause && c.clause_no === S.focusClause;
           return `<tr${cited ? ' class="citedrow" id="citedrow"' : ''}>
@@ -1462,9 +1511,9 @@ async function drawDetail() {
       </div>` : ''}
 
       <div class="savebar" style="margin-top:16px;">
-        ${d.canManage ? `<button class="btn ghost" id="newRev" title="Opens the Upload form pre-filled for THIS document (doc code locked, next revision suggested). Keeps the version chain unbroken.">⬆ New revision</button>` : ''}
-        ${S.me.perms.includes('DOC.ACCESS.VIEW') ? '<button class="btn ghost" id="goAcc" title="Decide who can find this document in search.">Search access</button>' : ''}
-        ${d.canManage ? `<button class="btn ghost" id="retire" title="End of life WITHOUT replacement: archived, stops answering, staff get ‘no current policy’. Kept for audit — never deleted.">Retire document</button>` : ''}
+        ${d.canManage ? `<button class="btn ghost" id="newRev" title="Opens the Upload form pre-filled for THIS document (doc code locked, next revision suggested). Keeps the version chain unbroken.">${esc(T('⬆ New revision'))}</button>` : ''}
+        ${S.me.perms.includes('DOC.ACCESS.VIEW') ? `<button class="btn ghost" id="goAcc" title="Decide who can find this document in search.">${esc(T('Search access'))}</button>` : ''}
+        ${d.canManage ? `<button class="btn ghost" id="retire" title="End of life WITHOUT replacement: archived, stops answering, staff get ‘no current policy’. Kept for audit — never deleted.">${esc(T('Retire document'))}</button>` : ''}
         <button class="btn ghost" id="back">${esc(S.returnTo?.label || '← Back to Library')}</button>
       </div>
     </div>`);
@@ -1557,8 +1606,8 @@ async function drawAccess() {
       ${ruleCard('USER', 'Specific users', 'Named staff granted individual access', 'usr', '👤')}
 
       ${editable ? `<div class="savebar">
-        <button class="btn gold" id="saveAcc">Save access rules</button>
-        <button class="btn ghost" id="cancelAcc">Cancel</button>
+        <button class="btn gold" id="saveAcc">${esc(T('Save access rules'))}</button>
+        <button class="btn ghost" id="cancelAcc">${esc(T('Cancel'))}</button>
         <span class="note">SAVING INVALIDATES RELATED CACHED ANSWERS · CHANGE IS AUDIT-LOGGED</span>
       </div>` : `<p class="askhint">READ-ONLY — YOU HOLD DOC.ACCESS.VIEW BUT NOT DOC.ACCESS.MANAGE FOR THIS DEPARTMENT</p>`}
 
@@ -1570,7 +1619,7 @@ async function drawAccess() {
           return `<div class="qrow"><span class="qn">${esc((h.changed_at || '').slice(5, 10))}</span>
             <span class="grow">${esc(h.actor_name || 'System')} — before: ${esc((c.before || []).join(', ') || '—')} → after: ${esc((c.after || []).join(', ') || '—')}</span>
             <span class="accpill" style="margin-left:auto;${c.narrowed ? 'background:var(--red-soft);color:var(--red)' : ''}">${c.narrowed ? 'NARROWED' : 'UPDATED'}</span></div>`;
-        }).join('') : '<div class="empty">No access changes recorded yet.</div>'}
+        }).join('') : `<div class="empty">${esc(T('No access changes recorded yet.'))}</div>`}
       </div>
     </div>`);
 
@@ -1643,8 +1692,8 @@ function drawAccessFrom(doc, working, acc, d, settings) {
     + card('DEPT', 'Departments', 'All members of these departments', '', '🏢')
     + card('ROLE', 'Roles', 'Any user holding these roles, in any department', 'role', '◆')
     + card('USER', 'Specific users', 'Named staff granted individual access', 'usr', '👤')
-    + `<div class="savebar"><button class="btn gold" id="saveAcc">Save access rules</button>
-       <button class="btn ghost" id="cancelAcc">Cancel</button>
+    + `<div class="savebar"><button class="btn gold" id="saveAcc">${esc(T('Save access rules'))}</button>
+       <button class="btn ghost" id="cancelAcc">${esc(T('Cancel'))}</button>
        <span class="note">SAVING INVALIDATES RELATED CACHED ANSWERS · CHANGE IS AUDIT-LOGGED</span></div>`;
   $$('.sw[data-sw]', wrap).forEach((sw) => {
     sw.onclick = () => {
@@ -1770,8 +1819,8 @@ function dropzoneHtml(o, err) {
       <span class="fic" aria-hidden="true">📄</span>
       <span class="fnm">${esc(UP.file.filename)}<br>
         <span class="fsz">${esc(prettyBytes(UP.file.bytes))} · READY TO SUBMIT · A CONTENT HASH IS COMPUTED ON UPLOAD (EC-07)</span></span>
-      <button type="button" class="drop-x" id="dzPick">Replace</button>
-      <button type="button" class="drop-x" id="dzClear">Remove</button>
+      <button type="button" class="drop-x" id="dzPick">${esc(T('Replace'))}</button>
+      <button type="button" class="drop-x" id="dzClear">${esc(T('Remove'))}</button>
     </div>${err ? `<div class="drop-err">${esc(err)}</div>` : ''}`;
   }
   return `<div class="dropzone" id="dz" role="button" tabindex="0"
@@ -1864,30 +1913,30 @@ async function drawUpload() {
   <div class="accwrap" style="max-width:880px;">
     <div id="dzwrap">${dropzoneHtml(UP.options)}</div>
     <div class="formgrid">
-      <div class="ffield"><label>DOCUMENT</label>
+      <div class="ffield"><label>${esc(T('DOCUMENT'))}</label>
         ${isRevision
           ? `<input value="${esc(doc.document.doc_code)} · ${esc(doc.document.title)}" disabled style="background:#f3f4f7;">`
           : '<input value="New document (a new doc code is generated)" disabled style="background:#f3f4f7;">'}</div>
-      <div class="ffield"><label>REVISION</label>
+      <div class="ffield"><label>${esc(T('REVISION'))}</label>
         ${isRevision
           ? `<select id="revKind">
               <option value="MAJOR">${esc(doc.nextRevision.major.revision)} — MAJOR (rule change) · computed from ${esc(doc.revisions[0]?.revision || '—')}</option>
               <option value="MINOR">${esc(doc.nextRevision.minor.revision)} — MINOR (editorial only)</option></select>`
           : '<input value="1.0 — first revision" disabled style="background:#f3f4f7;">'}</div>
-      <div class="ffield"><label>SOURCE FILE</label>
+      <div class="ffield"><label>${esc(T('SOURCE FILE'))}</label>
         <div id="srcwrap">${sourceFileHtml(samples)}</div></div>
-      <div class="ffield"><label>TITLE</label>
+      <div class="ffield"><label>${esc(T('TITLE'))}</label>
         <input id="title" value="${isRevision ? esc(doc.document.title) : ''}" ${isRevision ? 'disabled style="background:#f3f4f7;"' : 'placeholder="Document title"'}></div>
-      <div class="ffield"><label>DEPARTMENT (OWNER)</label>
+      <div class="ffield"><label>${esc(T('DEPARTMENT (OWNER)'))}</label>
         ${isRevision ? `<input value="${esc(doc.document.dept_name)}" disabled style="background:#f3f4f7;">`
           : `<select id="dept">${depts.filter((d) => S.me.departments.some((x) => x.id === d.id && x.managed) || S.me.perms.includes('ADMIN.USERS'))
               .map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`}</div>
-      <div class="ffield"><label>DOCUMENT TYPE</label>
+      <div class="ffield"><label>${esc(T('DOCUMENT TYPE'))}</label>
         ${isRevision ? `<input value="${esc(doc.document.doc_type_name)}" disabled style="background:#f3f4f7;">`
           : `<select id="dtype" title="List managed in Settings → Document Types. A type that forces the approval gate locks the toggle below ON.">
               ${types.map((t) => `<option value="${t.id}" data-force="${t.forces_approval}">${esc(t.name)}${t.forces_approval ? ' — forces approval' : ''}</option>`).join('')}</select>`}</div>
-      <div class="ffield"><label>EFFECTIVE DATE</label><input id="eff" type="date"></div>
-      <div class="ffield"><label>CHANGE SUMMARY (REQUIRED FOR MAJOR)</label>
+      <div class="ffield"><label>${esc(T('EFFECTIVE DATE'))}</label><input id="eff" type="date"></div>
+      <div class="ffield"><label>${esc(T('CHANGE SUMMARY (REQUIRED FOR MAJOR)'))}</label>
         <input id="summary" placeholder="What changed and why"></div>
     </div>
     <div class="togglerow">
@@ -1935,8 +1984,8 @@ async function drawUpload() {
     </div>
 
     <div class="savebar" style="margin-top:18px;">
-      <button class="btn gold" id="submit">Submit — parse &amp; verify in staging</button>
-      <button class="btn ghost" id="cancel">Cancel</button>
+      <button class="btn gold" id="submit">${esc(T('Submit — parse & verify in staging'))}</button>
+      <button class="btn ghost" id="cancel">${esc(T('Cancel'))}</button>
       <span class="note">NEXT: QUEUED → PROCESSING → VERIFYING → ${'APPROVAL →'} ACTIVE</span>
     </div>
     <div id="upMsg"></div>
@@ -2143,7 +2192,7 @@ async function drawApprovals({ refocus = false } = {}) {
       ${(filters.statuses || []).map((st) => `<span class="chip ${APR.status === st.key ? 'sel' : ''}"
         data-status="${esc(st.key)}" role="button" tabindex="0">${esc(st.label)}</span>`).join('')}
       ${filtered ? '<div style="flex:1"></div><button class="btn ghost" id="aclr"'
-        + ' style="padding:5px 11px;font-size:11.5px">Clear filters</button>' : ''}
+        + ` style="padding:5px 11px;font-size:11.5px">${esc(T('Clear filters'))}</button>` : ''}
     </div>
 
     <div class="accwrap" style="max-width:900px;">
@@ -2163,7 +2212,7 @@ async function drawApprovals({ refocus = false } = {}) {
           </div>
           <div class="rb">
             ${r.canDecide
-    ? `<button class="btn gold" data-rev="${r.revision_id}">Open clause diff &amp; decide</button>
+    ? `<button class="btn gold" data-rev="${r.revision_id}">${esc(T('Open clause diff & decide'))}</button>
                  <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>`
     : `<span class="stat fail">BLOCKED</span>
                  <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:10px;">${esc((r.blockedReason || 'no decision right').toUpperCase())}</span>`}
@@ -2240,11 +2289,11 @@ async function drawApprovalDiff() {
           </div>
           <div style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-bottom:10px;">
             ACCESS RULES THAT WILL APPLY: ${esc(d.accessRules.rules.map((r) => r.label).join(' · '))}</div>
-          <div class="ffield" style="margin-bottom:10px"><label>COMMENT (MANDATORY WHEN REJECTING)</label>
+          <div class="ffield" style="margin-bottom:10px"><label>${esc(T('COMMENT (MANDATORY WHEN REJECTING)'))}</label>
             <input class="cmt" id="cmt" placeholder="Reason for the decision"></div>
-          <button class="btn gold" id="ap">✔ Approve — atomic publish</button>
-          <button class="btn ghost" id="rj" style="margin-left:8px;">✕ Reject (comment required)</button>
-          <button class="btn ghost" id="back" style="margin-left:8px;">← Queue</button>
+          <button class="btn gold" id="ap">${esc(T('✔ Approve — atomic publish'))}</button>
+          <button class="btn ghost" id="rj" style="margin-left:8px;">${esc(T('✕ Reject (comment required)'))}</button>
+          <button class="btn ghost" id="back" style="margin-left:8px;">${esc(T('← Queue'))}</button>
           <span style="font-family:var(--font-mono);font-size:9px;color:var(--ink-mute);margin-left:12px;">FOUR-EYES: UPLOADER CANNOT SELF-APPROVE</span>
         </div>
       </div>
@@ -2331,7 +2380,7 @@ async function drawAdmin() {
 
     <div class="two">
       <div class="panel">
-        <div class="ph">MONTHLY USAGE &amp; COST
+        <div class="ph">${esc(T('MONTHLY USAGE & COST'))}
           <span class="r">GREEN = A MODEL WAS CALLED · GOLD = SERVED FROM CACHE, NO TOKENS</span></div>
         <div class="bars">
           ${months.length ? months.map((x) => `
@@ -2341,14 +2390,14 @@ async function drawAdmin() {
                 ${modelAnswered(x) ? `<div class="seg ai" style="height:${(modelAnswered(x) / x.questions) * 100}%"></div>` : ''}
               </div>
               <div class="bl">${esc(String(x.month))}<br>${esc(money(x.cost))}</div></div>`).join('')
-    : '<div class="empty">No questions logged yet.</div>'}
+    : `<div class="empty">${esc(T('No questions logged yet.'))}</div>`}
         </div>
         ${months.length ? `<div class="barleg">
           <span><i class="ai"></i>AI · A MODEL WAS CALLED</span>
           <span><i class="cache"></i>CACHED · FREE</span></div>` : ''}
         ${months.length ? `<table class="fit">
-          <thead><tr><th style="width:28%">MONTH</th><th style="width:14%">AI</th>
-            <th style="width:17%">CACHED</th><th style="width:18%">TOKENS</th><th>COST</th></tr></thead>
+          <thead><tr><th style="width:28%">${esc(T('MONTH'))}</th><th style="width:14%">AI</th>
+            <th style="width:17%">${esc(T('CACHED'))}</th><th style="width:18%">${esc(T('TOKENS'))}</th><th>${esc(T('COST'))}</th></tr></thead>
           <tbody>${[...months].reverse().map((x) => `<tr title="${esc(monthTip(x))}">
             <td class="mono"><b>${esc(String(x.month))}</b></td>
             <td class="mono" style="color:var(--teal)">${modelAnswered(x)}</td>
@@ -2359,15 +2408,15 @@ async function drawAdmin() {
         </table>` : ''}
       </div>
       <div class="panel">
-        <div class="ph" title="${esc(EVAL_TIP.card)}">EVALUATION — GOLDEN SET ACCURACY <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>
+        <div class="ph" title="${esc(EVAL_TIP.card)}">${esc(T('EVALUATION — GOLDEN SET ACCURACY'))} <span class="r">${last ? 'LAST RUN ' + esc((last.started_at || '').slice(0, 10)) : 'NEVER RUN'}</span></div>
         ${last ? `
           <div class="qrow help" title="${esc(EVAL_TIP.top1)}"><span class="qn">TOP-1</span><b style="color:${last.accuracy >= 0.9 ? 'var(--teal)' : 'var(--red)'}">${pct(last.accuracy)}</b>&nbsp;correct clause cited first (target ≥ 90%)</div>
           <div class="qrow help" title="${esc(EVAL_TIP.clauses)}"><span class="qn">CLAUSES</span><b>${Number(last.avg_chunks || 0).toFixed(2)}</b>&nbsp;average per answer (AC-03 target ≤ 5)</div>
           <div class="qrow help" title="${esc(EVAL_TIP.halluc)}"><span class="qn">HALLUC.</span><b style="color:${last.fabricated ? 'var(--red)' : 'var(--teal)'}">${last.fabricated}</b>&nbsp;fabricated citations (target: 0)</div>
           <div class="qrow help" title="${esc(EVAL_TIP.verdict)}"><span class="qn">VERDICT</span><b style="color:${last.accuracy >= 0.9 && !last.fabricated ? 'var(--teal)' : 'var(--red)'}">${last.accuracy >= 0.9 && !last.fabricated ? 'GO' : 'NO-GO'}</b>&nbsp;— the exam is the go/no-go, not opinions</div>`
-          : '<div class="empty">No evaluation run yet.</div>'}
+          : `<div class="empty">${esc(T('No evaluation run yet.'))}</div>`}
         <div class="qrow">${S.me.perms.includes('DASH.EVAL.RUN')
-          ? '<button class="btn ghost" id="runEval" style="padding:5px 11px;font-size:11.5px">Run evaluation set</button>'
+          ? `<button class="btn ghost" id="runEval" style="padding:5px 11px;font-size:11.5px">${esc(T('Run evaluation set'))}</button>`
           : '<span style="color:var(--ink-mute);font-size:11.5px">Running the exam requires DASH.EVAL.RUN</span>'}
           <span id="evalMsg" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:10px"></span></div>
       </div>
@@ -2375,26 +2424,26 @@ async function drawAdmin() {
 
     <div class="two">
       <div class="panel">
-        <div class="ph">TOKEN COST PER DEPARTMENT <span class="r">WHO IS ASKING</span></div>
+        <div class="ph">${esc(T('TOKEN COST PER DEPARTMENT'))} <span class="r">WHO IS ASKING</span></div>
         ${u.byDept.length ? u.byDept.map((r) => `<div class="qrow"><span class="qn">${esc((r.dept || '').slice(0, 8).toUpperCase())}</span>
           <span class="grow">${esc(r.dept)}</span><span>${r.questions} q</span>
           <span style="margin-left:auto;font-family:var(--font-mono)">${money(r.cost)}</span></div>`).join('')
-          : '<div class="empty">No questions yet.</div>'}
+          : `<div class="empty">${esc(T('No questions yet.'))}</div>`}
       </div>
       <div class="panel">
-        <div class="ph">SEMANTIC CACHE <span class="r">THRESHOLD ${c.similarityThreshold} · TTL ${c.ttlDays}d</span></div>
+        <div class="ph">${esc(T('SEMANTIC CACHE'))} <span class="r">THRESHOLD ${c.similarityThreshold} · TTL ${c.ttlDays}d</span></div>
         <div class="qrow"><span class="qn">LIVE</span><span class="grow">${c.liveEntries} entries serving answers</span></div>
         <div class="qrow"><span class="qn">DEAD</span><span class="grow">${c.invalidatedEntries} invalidated by publishes / access changes</span></div>
         <div class="qrow"><span class="qn">SAVED</span><span class="grow">≈ ${c.approxTokensAvoided} tokens never sent to a model</span></div>
         <div class="qrow"><span class="qn">INDEX</span><span class="grow">${d.activeIndexClauses} active clauses · ${d.archiveIndexClauses} archived (BR-08)</span></div>
         ${S.me.perms.includes('DASH.CACHE.CLEAR')
-          ? '<div class="qrow"><button class="btn ghost" id="clearCache" style="padding:5px 11px;font-size:11.5px">Clear cache</button><span id="cacheMsg" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:10px"></span></div>'
+          ? `<div class="qrow"><button class="btn ghost" id="clearCache" style="padding:5px 11px;font-size:11.5px">${esc(T('Clear cache'))}</button><span id="cacheMsg" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-left:10px"></span></div>`
           : ''}
       </div>
     </div>
 
     ${(d.escalations || []).length ? `<div class="panel">
-      <div class="ph">CLAUSE ESCALATIONS FROM 👎 FEEDBACK <span class="r">SEARCHERS REPORT · MANAGERS REVIEW</span></div>
+      <div class="ph">${esc(T('CLAUSE ESCALATIONS FROM 👎 FEEDBACK'))} <span class="r">SEARCHERS REPORT · MANAGERS REVIEW</span></div>
       ${d.escalations.map((e) => `<div class="qrow"><span class="qn">${esc((e.created_at || '').slice(5, 10))}</span>
         <span class="grow">${esc(e.target)}</span><span class="accpill" style="margin-left:auto">ESCALATED</span></div>`).join('')}
     </div>` : ''}
@@ -2418,7 +2467,7 @@ async function drawAdmin() {
 }
 
 const queuePanel = (jobs) => `<div class="panel">
-  <div class="ph">INDEXING QUEUE <span class="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
+  <div class="ph">${esc(T('INDEXING QUEUE'))} <span class="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
   ${jobs.length ? jobs.slice(0, 12).map((j) => `<div class="qrow"><span class="qn">#${j.id}</span>
     <span class="grow">${esc(j.docCode)} ${esc(j.title)} Rev ${esc(j.revision)} —
     ${j.scope === 'DIFF' && j.changedClauses != null ? `diff: ${j.changedClauses} of ${j.totalClauses} clauses re-embedded` : 'full pipeline'}
@@ -2426,7 +2475,7 @@ const queuePanel = (jobs) => `<div class="panel">
     ${j.errorCode ? ` · ${esc(j.errorCode)}` : ''}</span>
     <span class="stat ${statClass(j.state === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : j.state === 'INDEXED' ? 'INDEXED' : 'PROCESSING')}" style="margin-left:auto">${
       j.state === 'INDEXED' ? '● DONE' : j.state === 'NEEDS_REVIEW' ? '▲ REVIEW' : j.state === 'FAILED' ? '✖ FAILED' : `◐ ${j.progress}%`}</span></div>`).join('')
-    : '<div class="empty">No ingestion jobs.</div>'}
+    : `<div class="empty">${esc(T('No ingestion jobs.'))}</div>`}
 </div>`;
 
 /* ============================== AUDIT ============================== */
@@ -2518,13 +2567,13 @@ async function drawAudit(cat = 'ALL', outcome = 'ALL', from = '', to = '') {
       SHOWING EVERY QUESTION THE SYSTEM DECLINED TO ANSWER — BOTH THE PRE-MODEL REFUSAL (NOTHING RETRIEVABLE)
       AND THE CITATION-ENFORCEMENT REFUSAL (BR-01: PROSE WITH NO USABLE CLAUSE IS NEVER PUBLISHED)</p>` : ''}
     <table>
-      <thead><tr><th style="width:11%">TIME</th><th style="width:14%">ACTOR</th><th style="width:15%">EVENT</th><th>DETAIL</th><th style="width:9%">REF</th></tr></thead>
+      <thead><tr><th style="width:11%">${esc(T('TIME'))}</th><th style="width:14%">${esc(T('ACTOR'))}</th><th style="width:15%">${esc(T('EVENT'))}</th><th>${esc(T('DETAIL'))}</th><th style="width:9%">${esc(T('REF'))}</th></tr></thead>
       <tbody>${d.rows.map((r) => `<tr>
         <td class="rev">${esc((r.created_at || '').slice(5, 16))}</td>
         <td>${esc(r.actor_name || 'SYSTEM')}<div class="dm">${esc(r.category)}</div></td>
         <td><span class="accpill" style="${actionOf(r.action) || catOf(r.category)}">${esc(r.action)}</span></td>
         <td>${auditDetail(r)}</td><td class="rev">${esc(r.target || '—')}</td></tr>`).join('')
-        || '<tr><td colspan="5" class="empty">No entries match this filter.</td></tr>'}</tbody>
+        || `<tr><td colspan="5" class="empty">${esc(T('No entries match this filter.'))}</td></tr>`}</tbody>
     </table>
     <p style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute);margin-top:12px;">
       ${d.total} OF ${d.grandTotal} ENTRIES MATCH · APPEND-ONLY — NO EDIT, NO DELETE, FOR ANY ROLE INCLUDING
@@ -2557,7 +2606,7 @@ async function drawSettings() {
         <div class="rh"><div>
           <div class="rt" title="${esc(tip)}">${esc(title)}</div>
           <div class="rd">${desc}</div></div>
-          ${pane ? '<button class="managebtn" tabindex="-1">⚙ Manage <span class="ar">→</span></button>' : ''}
+          ${pane ? `<button class="managebtn" tabindex="-1">${esc(T('⚙ Manage'))} <span class="ar">→</span></button>` : ''}
         </div>
         <div class="rb">${tags}</div></div>`;
     paint(`
@@ -2599,7 +2648,7 @@ async function drawSettings() {
     </div>
 
     <div class="panel" style="margin-top:16px;max-width:1000px">
-      <div class="ph">ROLES → PERMISSION KEYS <span class="r">THE BACKEND CHECKS THESE ON EVERY REQUEST</span></div>
+      <div class="ph">${esc(T('ROLES → PERMISSION KEYS'))} <span class="r">THE BACKEND CHECKS THESE ON EVERY REQUEST</span></div>
       ${s.roles.map((r) => `<div class="qrow"><span class="qn">${esc(r.key.slice(0, 8))}</span>
         <span class="grow"><b>${esc(r.name)}</b> — ${r.permCount} keys<br>
         <span style="font-family:var(--font-mono);font-size:10px;color:var(--ink-mute)">${esc(r.perms.join(' · '))}</span></span></div>`).join('')}
@@ -2819,8 +2868,8 @@ function editForm(spec) {
       </div>`).join('')}
     </div>
     <div class="edfoot">
-      <button class="btn ghost" id="edCancel">Cancel</button>
-      <button class="btn${spec.danger ? ' danger' : ''}" id="edSave">${esc(spec.submit || 'Save')}</button>
+      <button class="btn ghost" id="edCancel">${esc(T('Cancel'))}</button>
+      <button class="btn${spec.danger ? ' danger' : ''}" id="edSave">${esc(T(spec.submit || 'Save'))}</button>
     </div>
   </div>`;
   el.classList.add('open');
@@ -2866,7 +2915,7 @@ function confirmAction({ title, note, submit, onSave }) {
 
 async function drawSettingsPane(pane) {
   const [title, blurb] = SET_PANES[pane] || ['Settings', ''];
-  paint(`<div class="backbar"><button class="btn ghost" id="setBack">← Back to Settings</button>
+  paint(`<div class="backbar"><button class="btn ghost" id="setBack">${esc(T('← Back to Settings'))}</button>
     <span class="backnote">${esc(title.toUpperCase())}</span></div>
     <div class="loading">LOADING ${esc(title.toUpperCase())}…</div>`);
   $('#setBack').onclick = () => { S.setPane = null; drawSettings(); };
@@ -2882,7 +2931,7 @@ async function drawSettingsPane(pane) {
     // shows both tables, so it needs them together.
     if (pane === 'departments') Object.assign(d, await api('/admin/branches'));
   } catch (e) {
-    paint(`<div class="backbar"><button class="btn ghost" id="setBack2">← Back to Settings</button></div>${alertHtml(e)}`);
+    paint(`<div class="backbar"><button class="btn ghost" id="setBack2">${esc(T('← Back to Settings'))}</button></div>${alertHtml(e)}`);
     $('#setBack2').onclick = () => { S.setPane = null; drawSettings(); };
     return;
   }
@@ -2894,7 +2943,7 @@ async function drawSettingsPane(pane) {
 
   const head = `
     <div class="backbar">
-      <button class="btn ghost" id="setBack">← Back to Settings</button>
+      <button class="btn ghost" id="setBack">${esc(T('← Back to Settings'))}</button>
       <span class="backnote">${esc(title.toUpperCase())} · ${esc(count)}</span>
     </div>
     <div class="dochead" style="max-width:1240px">
@@ -2927,14 +2976,14 @@ async function drawSettingsPane(pane) {
 
     body = `
     <div class="panel" style="max-width:1240px">
-      <div class="ph">USERS <span class="r">A USER MAY HOLD SEVERAL ROLES — MENUS ARE THE UNION
-        <button class="addbtn" id="addUser">+ Add user</button></span></div>
+      <div class="ph">${esc(T('USERS'))} <span class="r">A USER MAY HOLD SEVERAL ROLES — MENUS ARE THE UNION
+        <button class="addbtn" id="addUser">${esc(T('+ Add user'))}</button></span></div>
       <table>
         <thead><tr>
-          <th style="width:15%">USER</th><th style="width:8%">LOGIN</th><th style="width:20%">ROLES</th>
-          <th style="width:16%">DEPARTMENT · BRANCH</th>
-          <th style="width:6%">ASKED</th><th style="width:11%">LAST LOGIN</th>
-          <th style="width:6%">STATE</th><th style="width:13%">MANAGE</th>
+          <th style="width:15%">${esc(T('USER'))}</th><th style="width:8%">${esc(T('LOGIN'))}</th><th style="width:20%">${esc(T('ROLES'))}</th>
+          <th style="width:16%">${esc(T('DEPARTMENT · BRANCH'))}</th>
+          <th style="width:6%">${esc(T('ASKED'))}</th><th style="width:11%">${esc(T('LAST LOGIN'))}</th>
+          <th style="width:6%">${esc(T('STATE'))}</th><th style="width:13%">${esc(T('MANAGE'))}</th>
         </tr></thead>
         <tbody>${d.users.map((u) => `<tr${u.active ? '' : ' class="dim"'}>
           <td><b>${esc(u.full_name)}</b><br><span class="mono" style="font-size:10px;color:var(--ink-mute)">${esc(u.email || '')}</span></td>
@@ -2942,7 +2991,7 @@ async function drawSettingsPane(pane) {
           <td class="roleset" title="${roleLabelsOf(u).length > 1
     ? esc(`Holds ${roleLabelsOf(u).length} roles: ${roleLabelsOf(u).join(', ')}`) : ''}">${roleLabelsOf(u).length
     ? `<span class="tagx role">◆ ${esc(roleLabelsOf(u)[0])}${roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>`
-    : '<span class="mono" style="color:var(--ink-mute)">none</span>'}</td>
+    : `<span class="mono" style="color:var(--ink-mute)">${esc(T('none'))}</span>`}</td>
           <td class="deptcell" title="* = may manage that department. The branch comes from the department — it is never set on a person.">
             <span class="mono d">${esc(u.dept_codes || '—')}</span>
             <span class="mono b">${u.branch_code ? `${esc(u.branch_code)} ${esc(u.branch_name)}` : 'no department'}</span>
@@ -2951,21 +3000,21 @@ async function drawSettingsPane(pane) {
           <td class="mono" style="font-size:10px">${esc((u.last_login || 'never').slice(0, 10))}</td>
           <td>${u.active ? '<span class="tagx">active</span>' : '<span class="tagx role">disabled</span>'}</td>
           <td class="acts">
-            <button data-eu="${u.id}">Edit</button>
-            <button data-er="${u.id}">Roles</button>
-            <button data-ed="${u.id}">Depts</button>
-            <button data-ep="${u.id}">Password</button>
+            <button data-eu="${u.id}">${esc(T('Edit'))}</button>
+            <button data-er="${u.id}">${esc(T('Roles'))}</button>
+            <button data-ed="${u.id}">${esc(T('Depts'))}</button>
+            <button data-ep="${u.id}">${esc(T('Password'))}</button>
             <button data-ea="${u.id}" class="${u.active ? 'warn' : ''}">${u.active ? 'Disable' : 'Enable'}</button>
           </td>
         </tr>`).join('')}</tbody>
       </table>
     </div>
     <div class="panel" style="max-width:1240px">
-      <div class="ph">ROLES → PERMISSION KEYS
+      <div class="ph">${esc(T('ROLES → PERMISSION KEYS'))}
         <span class="r">READ FROM THE DATABASE ON EVERY REQUEST — A CHANGE TAKES EFFECT IMMEDIATELY</span></div>
       <table>
-        <thead><tr><th style="width:16%">ROLE</th><th style="width:6%">KEYS</th>
-          <th style="width:7%">MEMBERS</th><th>PERMISSION KEYS</th><th style="width:11%">MANAGE</th></tr></thead>
+        <thead><tr><th style="width:16%">${esc(T('ROLE'))}</th><th style="width:6%">${esc(T('KEYS'))}</th>
+          <th style="width:7%">${esc(T('MEMBERS'))}</th><th>${esc(T('PERMISSION KEYS'))}</th><th style="width:11%">${esc(T('MANAGE'))}</th></tr></thead>
         <tbody>${d.roles.map((r) => {
     const drift = r.perms.length !== r.defaultPerms.length
       || r.perms.some((k) => !r.defaultPerms.includes(k));
@@ -2977,7 +3026,7 @@ async function drawSettingsPane(pane) {
           <td>${r.perms.map((k) => `<span class="accpill">${esc(k)}</span>`).join(' ')}</td>
           <td class="acts">${r.immutable
     ? '<span class="tagx" title="Removing an administrative key from Super Admin would leave the system unadministrable with no way back through the UI">🔒 locked</span>'
-    : `<button data-erp="${esc(r.key)}">Permissions</button>`}</td>
+    : `<button data-erp="${esc(r.key)}">${esc(T('Permissions'))}</button>`}</td>
         </tr>`;
   }).join('')}</tbody>
       </table>
@@ -3149,13 +3198,13 @@ async function drawSettingsPane(pane) {
 
     body = `
     <div class="panel" style="max-width:1240px">
-      <div class="ph">BRANCHES <span class="r">${brs.length} TOTAL · THE TOP OF THE ORG CHART
-        <button class="addbtn" id="addBranch">+ Add branch</button></span></div>
+      <div class="ph">${esc(T('BRANCHES'))} <span class="r">${brs.length} TOTAL · THE TOP OF THE ORG CHART
+        <button class="addbtn" id="addBranch">${esc(T('+ Add branch'))}</button></span></div>
       <table>
         <thead><tr>
-          <th style="width:9%">CODE</th><th style="width:27%">NAME</th><th style="width:13%">KIND</th>
-          <th style="width:10%">DEPARTMENTS</th>
-          <th style="width:10%">STAFF</th><th style="width:9%">STATE</th><th>MANAGE</th>
+          <th style="width:9%">${esc(T('CODE'))}</th><th style="width:27%">${esc(T('NAME'))}</th><th style="width:13%">${esc(T('KIND'))}</th>
+          <th style="width:10%">${esc(T('DEPARTMENTS'))}</th>
+          <th style="width:10%">${esc(T('STAFF'))}</th><th style="width:9%">${esc(T('STATE'))}</th><th>${esc(T('MANAGE'))}</th>
         </tr></thead>
         <tbody>${brs.map((b) => `<tr${b.active ? '' : ' class="dim"'}>
           <td class="mono"><b>${esc(b.code)}</b></td>
@@ -3163,24 +3212,24 @@ async function drawSettingsPane(pane) {
           <td class="mono" style="font-size:10px">${esc(b.kind.replace(/_/g, ' '))}</td>
           <td class="mono">${b.departments
     ? `${b.active_departments}${b.departments !== b.active_departments ? ` <span style="color:var(--ink-mute)">of ${b.departments}</span>` : ''}`
-    : '<span class="tagx role" title="A branch with no departments can hold no staff">none</span>'}</td>
+    : `<span class="tagx role" title="A branch with no departments can hold no staff">${esc(T('none'))}</span>`}</td>
           <td class="mono" title="Counted through this branch&#39;s departments">${b.active_members}${b.members !== b.active_members ? ` <span style="color:var(--ink-mute)">of ${b.members}</span>` : ''}</td>
           <td>${b.active ? '<span class="tagx">active</span>' : '<span class="tagx role">closed</span>'}</td>
-          <td class="acts"><button data-eb="${b.id}">Edit</button>
-            <button data-xb="${b.id}" class="warn">Delete</button></td>
+          <td class="acts"><button data-eb="${b.id}">${esc(T('Edit'))}</button>
+            <button data-xb="${b.id}" class="warn">${esc(T('Delete'))}</button></td>
         </tr>`).join('')}</tbody>
       </table>
     </div>
 
     <div class="panel" style="max-width:1240px">
-      <div class="ph">DEPARTMENTS <span class="r">${deps.length} TOTAL · ${unmanaged} WITH NO MANAGER${
+      <div class="ph">${esc(T('DEPARTMENTS'))} <span class="r">${deps.length} TOTAL · ${unmanaged} WITH NO MANAGER${
     unparented ? ` · ${unparented} WITH NO BRANCH` : ''}
-        <button class="addbtn" id="addDept">+ Add department</button></span></div>
+        <button class="addbtn" id="addDept">${esc(T('+ Add department'))}</button></span></div>
       <table>
         <thead><tr>
-          <th style="width:7%">CODE</th><th style="width:18%">NAME</th><th style="width:8%">DOCS</th>
-          <th style="width:8%">ACTIVE</th><th style="width:7%">MEMBERS</th>
-          <th style="width:21%">MANAGERS</th><th style="width:14%">ACCESS RULE</th><th>MANAGE</th>
+          <th style="width:7%">${esc(T('CODE'))}</th><th style="width:18%">${esc(T('NAME'))}</th><th style="width:8%">${esc(T('DOCS'))}</th>
+          <th style="width:8%">${esc(T('ACTIVE'))}</th><th style="width:7%">${esc(T('MEMBERS'))}</th>
+          <th style="width:21%">${esc(T('MANAGERS'))}</th><th style="width:14%">${esc(T('ACCESS RULE'))}</th><th>${esc(T('MANAGE'))}</th>
         </tr></thead>
         <tbody>${byBranch.map((g) => `
           <tr class="grouprow"><td colspan="8" class="mono" data-branchgroup="${esc(String(g.key))}">
@@ -3195,8 +3244,8 @@ async function drawSettingsPane(pane) {
             <td class="mono" style="font-size:10px">${r.granted_by_rule
     ? `${r.granted_by_rule} doc${r.granted_by_rule === 1 ? '' : 's'} scoped`
     : '<span style="color:var(--ink-mute)">not used</span>'}</td>
-            <td class="acts"><button data-edp="${r.id}">Edit</button>
-              <button data-xdp="${r.id}" class="warn">Delete</button></td>
+            <td class="acts"><button data-edp="${r.id}">${esc(T('Edit'))}</button>
+              <button data-xdp="${r.id}" class="warn">${esc(T('Delete'))}</button></td>
           </tr>`).join('')}`).join('')}</tbody>
       </table>
     </div>
@@ -3348,14 +3397,14 @@ async function drawSettingsPane(pane) {
   if (pane === 'doctypes') {
     body = `
     <div class="panel" style="max-width:1240px">
-      <div class="ph">DOCUMENT TYPES <span class="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER
-        <button class="addbtn" id="addType">+ Add type</button></span></div>
+      <div class="ph">${esc(T('DOCUMENT TYPES'))} <span class="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER
+        <button class="addbtn" id="addType">${esc(T('+ Add type'))}</button></span></div>
       <table>
         <thead><tr>
-          <th style="width:7%">CODE</th><th style="width:18%">NAME</th><th style="width:7%">PREFIX</th>
-          <th style="width:14%">APPROVAL GATE</th><th style="width:8%">DOCUMENTS</th>
-          <th style="width:7%">ACTIVE</th><th style="width:7%">PENDING</th><th>CODE RANGE</th>
-          <th style="width:12%">MANAGE</th>
+          <th style="width:7%">${esc(T('CODE'))}</th><th style="width:18%">${esc(T('NAME'))}</th><th style="width:7%">${esc(T('PREFIX'))}</th>
+          <th style="width:14%">${esc(T('APPROVAL GATE'))}</th><th style="width:8%">${esc(T('DOCUMENTS'))}</th>
+          <th style="width:7%">${esc(T('ACTIVE'))}</th><th style="width:7%">${esc(T('PENDING'))}</th><th>${esc(T('CODE RANGE'))}</th>
+          <th style="width:12%">${esc(T('MANAGE'))}</th>
         </tr></thead>
         <tbody>${d.rows.map((t) => `<tr>
           <td class="mono"><b>${esc(t.code)}</b></td>
@@ -3369,15 +3418,15 @@ async function drawSettingsPane(pane) {
           <td class="mono">${t.pending || 0}</td>
           <td class="mono" style="font-size:10px">${t.documents
     ? `${esc(t.first_code)} … ${esc(t.last_code)}` : '<span style="color:var(--ink-mute)">none yet</span>'}</td>
-          <td class="acts"><button data-edt="${t.id}">Edit</button>
-            <button data-xdt="${t.id}" class="warn">Delete</button></td>
+          <td class="acts"><button data-edt="${t.id}">${esc(T('Edit'))}</button>
+            <button data-xdt="${t.id}" class="warn">${esc(T('Delete'))}</button></td>
         </tr>`).join('')}</tbody>
       </table>
     </div>
     <div class="panel" style="max-width:1240px">
-      <div class="ph">CLAUSE-COVERAGE FLOOR BY TYPE <span class="r">BELOW THIS, INGESTION RAISES CLAUSE_COVERAGE_LOW</span></div>
+      <div class="ph">${esc(T('CLAUSE-COVERAGE FLOOR BY TYPE'))} <span class="r">BELOW THIS, INGESTION RAISES CLAUSE_COVERAGE_LOW</span></div>
       <table>
-        <thead><tr><th style="width:18%">TYPE</th><th style="width:12%">FLOOR</th><th>WHY IT DIFFERS</th></tr></thead>
+        <thead><tr><th style="width:18%">${esc(T('TYPE'))}</th><th style="width:12%">${esc(T('FLOOR'))}</th><th>${esc(T('WHY IT DIFFERS'))}</th></tr></thead>
         <tbody>${Object.entries(d.coverageFloors).map(([k, v]) => `<tr>
           <td class="mono"><b>${esc(k)}</b></td><td class="mono">${v}</td>
           <td>${k === 'default'
@@ -3477,8 +3526,8 @@ async function drawSettingsPane(pane) {
     ? '⚠ CHANGING THESE RE-EMBEDS THE WHOLE CORPUS'
     : 'CHANGES TAKE EFFECT ON THE NEXT QUESTION'}</span></div>
       <table>
-        <thead><tr><th style="width:24%">SETTING</th><th style="width:22%">VALUE</th>
-          <th style="width:18%">ENV VAR</th><th>WHAT IT DOES</th></tr></thead>
+        <thead><tr><th style="width:24%">${esc(T('SETTING'))}</th><th style="width:22%">${esc(T('VALUE'))}</th>
+          <th style="width:18%">${esc(T('ENV VAR'))}</th><th>${esc(T('WHAT IT DOES'))}</th></tr></thead>
         <tbody>${g.rows.map(([k, v, envv, why]) => `<tr>
           <td>${esc(k)}</td>
           <td class="mono"><b>${esc(v)}</b></td>
@@ -3537,6 +3586,7 @@ function drawProfile() {
     if (toChatIfStaff(r.user)) return;
     S.me = r.user; S.menu = r.menu; S.provider = r.provider;
     S.screen = SCREEN_OF[r.user.landing] || 'lib';
+    await loadAdminLang(readSigninLang());
     await preload();
     renderShell();
   } catch { renderLogin(); }

@@ -9,6 +9,7 @@
 import { useEffect } from 'react';
 import { Api } from '../../../api';
 import { ErrorBox, Loading, useAsync } from '../../../ui/useAsync';
+import { T } from '../../../shell/adminI18n';
 
 export function LlmPane({ onCount }: { onCount: (s: string) => void }) {
   const q = useAsync(() => Api.settingsPane.llm(), []);
@@ -31,8 +32,8 @@ export function LlmPane({ onCount }: { onCount: (s: string) => void }) {
           </div>
           <table>
             <thead><tr>
-              <th style={{ width: '24%' }}>SETTING</th><th style={{ width: '22%' }}>VALUE</th>
-              <th style={{ width: '18%' }}>ENV VAR</th><th>WHAT IT DOES</th>
+              <th style={{ width: '24%' }}>{T('SETTING')}</th><th style={{ width: '22%' }}>{T('VALUE')}</th>
+              <th style={{ width: '18%' }}>{T('ENV VAR')}</th><th>{T('WHAT IT DOES')}</th>
             </tr></thead>
             <tbody>
               {g.rows.map(([label, value, envVar, why]) => (

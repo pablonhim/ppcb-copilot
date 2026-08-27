@@ -13,6 +13,7 @@ import type { Principal } from '../types';
 import { Login } from '../shell/Login';
 import { can, useSession } from '../shell/useSession';
 import { cycleTheme, onThemeChange, readTheme, themeIcon, themeTitle } from '../shell/theme';
+import { T, adminLangs, loadAdminLang, readSigninLang, writeSigninLang } from '../shell/adminI18n';
 import { ToastHost, toast } from '../ui/Toasts';
 import { AccountMenu } from './AccountMenu';
 import { CommandPalette } from './CommandPalette';
@@ -81,6 +82,30 @@ export function AdminApp() {
   const [docsIndexed, setDocsIndexed] = useState(0);
   const [pending, setPending] = useState(0);
   const [includeOld, setIncludeOld] = useState(false);
+  const [lang, setLang] = useState(readSigninLang());
+  /* The chrome is not drawn until the catalogue is in. Rendering English and
+     flipping to Korean a beat later is a visible flash of the wrong language,
+     and on this screen that reads as a bug rather than as loading. */
+  const [langReady, setLangReady] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setLangReady(false);
+    void loadAdminLang(lang).then(() => { if (live) setLangReady(true); });
+    return () => { live = false; };
+  }, [lang]);
+
+  const pickLang = (code: string) => { writeSigninLang(code); setLang(code); };
+
+  /* Re-read the stored choice when a user appears.
+
+     This component RENDERS the sign-in screen, so it is already mounted while
+     you pick a language there — and useState(readSigninLang()) ran once, before
+     the pick. Choosing EN on the sign-in screen and signing in gave a KOREAN
+     workspace with the switch showing Korean, while localStorage said `en`. The
+     dependency-free client never had this: it loads the catalogue inside
+     doLogin(), after the choice. */
+  useEffect(() => { if (s.user) setLang(readSigninLang()); }, [s.user]);
 
   useEffect(() => onThemeChange(setTheme), []);
 
@@ -163,7 +188,10 @@ export function AdminApp() {
 
   const nav: Nav = { go, openDocument, openAccess, newRevision, openApproval, returnTo, back };
 
-  if (!s.ready) {
+  /* The sign-in screen brings its own catalogue, so langReady gates only the
+     signed-in shell — waiting for it before Login would delay the one screen
+     that already knows how to translate itself. */
+  if (!s.ready || (s.user && !langReady)) {
     return <div className="loginwrap"><div className="loginbox"><div className="tag">LOADING…</div></div></div>;
   }
   if (!s.user) return <Login variant="admin" message={s.expired} onSignedIn={() => void s.refresh()} />;
@@ -200,11 +228,11 @@ export function AdminApp() {
      rest drill down from. A role without a dashboard key renders nothing here
      and the rail simply starts at WORKSPACE. The order matches the command
      palette, which lists the menu as the SERVER declares it. */
-  const dashItem = item('adm', '📊', 'Dashboard');
+  const dashItem = item('adm', '📊', T('Dashboard'));
   const adminItems = [
-    item('apr', '✔', 'Approvals', pending ? { text: String(pending), gold: true } : undefined),
-    item('aud', '🛡', 'Audit Logs'),
-    item('set', '⚙', 'Settings'),
+    item('apr', '✔', T('Approvals'), pending ? { text: String(pending), gold: true } : undefined),
+    item('aud', '🛡', T('Audit Logs')),
+    item('set', '⚙', T('Settings')),
   ].filter(Boolean);
 
   return (
@@ -217,14 +245,14 @@ export function AdminApp() {
           <div className="logo">
             <img className="brandlogo" src="/brand/ppcbank-logo-white.svg"
               alt="PPCBank" width={130} height={26} />
-            <div className="sys">Policy Search</div>
-            <div className="tag">PHNOM PENH COMMERCIAL BANK · RAG</div>
+            <div className="sys">{T('Policy Search')}</div>
+            <div className="tag">{T('PHNOM PENH COMMERCIAL BANK · RAG')}</div>
           </div>
           <nav className="nav">
             {dashItem}
-            <div className="grp">WORKSPACE</div>
-            {item('lib', '📚', 'Document Library')}
-            {adminItems.length ? <div className="grp" key="g2">ADMINISTRATION</div> : null}
+            <div className="grp">{T('WORKSPACE')}</div>
+            {item('lib', '📚', T('Document Library'))}
+            {adminItems.length ? <div className="grp" key="g2">{T('ADMINISTRATION')}</div> : null}
             {adminItems}
           </nav>
           {/* The footer is the ACCOUNT group now.
@@ -247,7 +275,7 @@ export function AdminApp() {
               title="The staff-facing chat client — ask and read sources, no administration."
               onClick={() => { window.location.href = '/chat'; }}>
               <span className="ic">💬</span>
-              <span className="lb">Policy Assistant (chat) →</span>
+              <span className="lb">{T('Policy Assistant (chat) →')}</span>
             </a>
             <AccountMenu
               user={s.user}
@@ -260,11 +288,11 @@ export function AdminApp() {
         <div className="main">
           <div className="topbar">
             <div>
-              <div className="crumb" id="crumb">{crumb}</div>
-              <h2 id="ttl">{title}</h2>
+              <div className="crumb" id="crumb">{T(crumb)}</div>
+              <h2 id="ttl">{T(title)}</h2>
             </div>
             <div className="right">
-              <span className="badge ok">{docsIndexed} DOCS INDEXED</span>
+              <span className="badge ok">{docsIndexed} {T('DOCS INDEXED')}</span>
               {can(s.user, 'ASK.OLDVERSIONS') ? (
                 <span
                   className={`badge tog${includeOld ? ' on' : ''}`}
@@ -277,13 +305,24 @@ export function AdminApp() {
                   onClick={() => setIncludeOld((v) => !v)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIncludeOld((v) => !v); } }}
                 >
-                  ⏱ INCLUDE OLD VERSIONS: {includeOld ? 'ON' : 'OFF'}
+                  ⏱ {T(includeOld ? 'INCLUDE OLD VERSIONS: ON' : 'INCLUDE OLD VERSIONS: OFF')}
                 </span>
               ) : null}
-              <span className="badge conf">CONFIDENTIAL</span>
+              <span className="badge conf">{T('CONFIDENTIAL')}</span>
               <button className="badge" id="cmdkbtn" title="Jump to a screen or document (⌘K / Ctrl+K)"
                 style={{ cursor: 'pointer', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-mute)' }}
                 onClick={() => setCmdk(true)}>⌘K</button>
+              {/* The same control as the sign-in bar, so the two read as one
+                  setting rather than two that happen to agree. */}
+              {adminLangs().length ? (
+                <div className="signinlang topbarlang">
+                  {adminLangs().map((l) => (
+                    <button key={l.code} type="button" title={l.name}
+                      className={`slbtn${l.code === lang ? ' on' : ''}`}
+                      onClick={() => pickLang(l.code)}>{l.label}</button>
+                  ))}
+                </div>
+              ) : null}
               <button className="themebtn" id="themebtn" title={themeTitle(theme)}
                 onClick={() => { const t = cycleTheme(); toast('Appearance', themeTitle(t)); }}>
                 {themeIcon(theme)}

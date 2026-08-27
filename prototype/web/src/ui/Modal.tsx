@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { T } from '../shell/adminI18n';
 
 interface ModalProps {
   title: string;
@@ -117,14 +118,14 @@ export function FormModal({ title, note, submit, danger, wide, fields, onClose, 
       onClose={onClose}
       footer={(
         <>
-          <button className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button className="btn ghost" onClick={onClose} disabled={busy}>{T('Cancel')}</button>
           <button
             className={`btn${danger ? ' danger' : ''}`}
             id="edSave"
             onClick={save}
             disabled={busy}
           >
-            {busy ? 'Saving…' : (submit ?? 'Save')}
+            {busy ? 'Saving…' : T(submit ?? 'Save')}
           </button>
         </>
       )}

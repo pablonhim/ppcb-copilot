@@ -18,6 +18,7 @@ import { DepartmentsPane } from './panes/DepartmentsPane';
 import { DoctypesPane } from './panes/DoctypesPane';
 import { LlmPane } from './panes/LlmPane';
 import { UsersPane } from './panes/UsersPane';
+import { T } from '../../shell/adminI18n';
 
 export type PaneKey = 'users' | 'departments' | 'doctypes' | 'llm';
 
@@ -62,7 +63,7 @@ function CardGrid({ onOpen }: { onOpen: (p: PaneKey) => void }) {
           <div className="rt" title={tip}>{title}</div>
           <div className="rd">{desc}</div>
         </div>
-        {pane ? <button className="managebtn" tabIndex={-1}>⚙ Manage <span className="ar">→</span></button> : null}
+        {pane ? <button className="managebtn" tabIndex={-1}>{T('⚙ Manage')} <span className="ar">→</span></button> : null}
       </div>
       <div className="rb">{tags}</div>
     </div>
@@ -127,7 +128,7 @@ function CardGrid({ onOpen }: { onOpen: (p: PaneKey) => void }) {
       </div>
 
       <div className="panel" style={{ marginTop: 16, maxWidth: 1000 }}>
-        <div className="ph">ROLES → PERMISSION KEYS
+        <div className="ph">{T('ROLES → PERMISSION KEYS')}
           <span className="r">THE BACKEND CHECKS THESE ON EVERY REQUEST</span></div>
         {s.roles.map((r) => (
           <div key={r.key} className="qrow">
@@ -158,7 +159,7 @@ function PaneShell({ pane, onBack }: { pane: PaneKey; onBack: () => void }) {
   return (
     <>
       <div className="backbar">
-        <button className="btn ghost" id="setBack" onClick={onBack}>← Back to Settings</button>
+        <button className="btn ghost" id="setBack" onClick={onBack}>{T('← Back to Settings')}</button>
         <span className="backnote">{title.toUpperCase()}{count ? ` · ${count}` : ''}</span>
       </div>
       <div className="dochead" style={{ maxWidth: 1240 }}>

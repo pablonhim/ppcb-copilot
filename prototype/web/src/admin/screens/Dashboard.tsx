@@ -14,6 +14,7 @@ import type { DashboardResponse, JobRow, Principal, UsageStats } from '../../typ
 import { can } from '../../shell/useSession';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import { statClass } from './Library';
+import { T } from '../../shell/adminI18n';
 
 /* The golden-set card carries four numbers that decide whether a build ships,
  * and none of them explains itself. The meaning lives on the hover, next to the
@@ -144,7 +145,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
 
       <div className="two">
         <div className="panel">
-          <div className="ph">MONTHLY USAGE &amp; COST
+          <div className="ph">{T('MONTHLY USAGE & COST')}
             <span className="r">GREEN = A MODEL WAS CALLED · GOLD = SERVED FROM CACHE, NO TOKENS</span>
           </div>
           <div className="bars">
@@ -163,7 +164,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
                 </div>
                 <div className="bl">{x.month}<br />{money(x.cost)}</div>
               </div>
-            )) : <div className="empty">No questions logged yet.</div>}
+            )) : <div className="empty">{T('No questions logged yet.')}</div>}
           </div>
           {/* A two-colour chart nobody can decode is a one-colour chart. */}
           {months.length ? (
@@ -176,9 +177,9 @@ export function DashboardScreen({ user }: { user: Principal }) {
               enough to read is not a number anybody can put in a report. */}
           {months.length ? (
             <table className="fit">
-              <thead><tr><th style={{ width: '28%' }}>MONTH</th>
-                <th style={{ width: '14%' }}>AI</th><th style={{ width: '17%' }}>CACHED</th>
-                <th style={{ width: '18%' }}>TOKENS</th><th>COST</th></tr></thead>
+              <thead><tr><th style={{ width: '28%' }}>{T('MONTH')}</th>
+                <th style={{ width: '14%' }}>AI</th><th style={{ width: '17%' }}>{T('CACHED')}</th>
+                <th style={{ width: '18%' }}>{T('TOKENS')}</th><th>{T('COST')}</th></tr></thead>
               <tbody>
                 {[...months].reverse().map((x) => (
                   <tr key={x.month} title={monthTip(x)}>
@@ -195,7 +196,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
         </div>
 
         <div className="panel">
-          <div className="ph" title={EVAL_TIP.card}>EVALUATION — GOLDEN SET ACCURACY
+          <div className="ph" title={EVAL_TIP.card}>{T('EVALUATION — GOLDEN SET ACCURACY')}
             <span className="r">{last ? `LAST RUN ${(last.started_at || '').slice(0, 10)}` : 'NEVER RUN'}</span>
           </div>
           {last ? (
@@ -214,12 +215,12 @@ export function DashboardScreen({ user }: { user: Principal }) {
                   {verdictOk ? 'GO' : 'NO-GO'}</b>
                 &nbsp;— the exam is the go/no-go, not opinions</div>
             </>
-          ) : <div className="empty">No evaluation run yet.</div>}
+          ) : <div className="empty">{T('No evaluation run yet.')}</div>}
           <div className="qrow">
             {can(user, 'DASH.EVAL.RUN') ? (
               <button className="btn ghost" id="runEval"
                 style={{ padding: '5px 11px', fontSize: '11.5px' }}
-                onClick={() => void runEval()}>Run evaluation set</button>
+                onClick={() => void runEval()}>{T('Run evaluation set')}</button>
             ) : (
               <span style={{ color: 'var(--ink-mute)', fontSize: '11.5px' }}>
                 Running the exam requires DASH.EVAL.RUN
@@ -233,7 +234,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
 
       <div className="two">
         <div className="panel">
-          <div className="ph">TOKEN COST PER DEPARTMENT <span className="r">WHO IS ASKING</span></div>
+          <div className="ph">{T('TOKEN COST PER DEPARTMENT')} <span className="r">WHO IS ASKING</span></div>
           {u.byDept.length ? u.byDept.map((r) => (
             <div className="qrow" key={r.dept}>
               <span className="qn">{(r.dept || '').slice(0, 8).toUpperCase()}</span>
@@ -241,11 +242,11 @@ export function DashboardScreen({ user }: { user: Principal }) {
               <span>{r.questions} q</span>
               <span style={{ marginLeft: 'auto', fontFamily: 'var(--mono)' }}>{money(r.cost)}</span>
             </div>
-          )) : <div className="empty">No questions yet.</div>}
+          )) : <div className="empty">{T('No questions yet.')}</div>}
         </div>
 
         <div className="panel">
-          <div className="ph">SEMANTIC CACHE
+          <div className="ph">{T('SEMANTIC CACHE')}
             <span className="r">THRESHOLD {c.similarityThreshold} · TTL {c.ttlDays}d</span></div>
           <div className="qrow"><span className="qn">LIVE</span>
             <span className="grow">{c.liveEntries} entries serving answers</span></div>
@@ -260,7 +261,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
             <div className="qrow">
               <button className="btn ghost" id="clearCache"
                 style={{ padding: '5px 11px', fontSize: '11.5px' }}
-                onClick={() => void clearCache()}>Clear cache</button>
+                onClick={() => void clearCache()}>{T('Clear cache')}</button>
               <span id="cacheMsg" className="mono"
                 style={{ fontSize: '9.5px', color: 'var(--ink-mute)', marginLeft: 10 }}>{cacheMsg}</span>
             </div>
@@ -270,7 +271,7 @@ export function DashboardScreen({ user }: { user: Principal }) {
 
       {d.escalations?.length ? (
         <div className="panel">
-          <div className="ph">CLAUSE ESCALATIONS FROM 👎 FEEDBACK
+          <div className="ph">{T('CLAUSE ESCALATIONS FROM 👎 FEEDBACK')}
             <span className="r">SEARCHERS REPORT · MANAGERS REVIEW</span></div>
           {d.escalations.map((e, i) => (
             <div className="qrow" key={i}>
@@ -294,7 +295,7 @@ function QueuePanel({ jobs }: { jobs: JobRow[] }) {
 
   return (
     <div className="panel">
-      <div className="ph">INDEXING QUEUE <span className="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
+      <div className="ph">{T('INDEXING QUEUE')} <span className="r">INCREMENTAL — CHANGED SECTIONS ONLY</span></div>
       {jobs.length ? jobs.slice(0, 12).map((j) => (
         <div className="qrow" key={j.id}>
           <span className="qn">#{j.id}</span>
@@ -313,7 +314,7 @@ function QueuePanel({ jobs }: { jobs: JobRow[] }) {
             : j.state === 'INDEXED' ? 'INDEXED' : 'PROCESSING')}`}
           style={{ marginLeft: 'auto' }}>{badge(j)}</span>
         </div>
-      )) : <div className="empty">No ingestion jobs.</div>}
+      )) : <div className="empty">{T('No ingestion jobs.')}</div>}
     </div>
   );
 }

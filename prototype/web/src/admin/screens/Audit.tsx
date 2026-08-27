@@ -10,6 +10,7 @@ import type { CSSProperties } from 'react';
 import { Api } from '../../api';
 import type { AuditQaDetail, AuditRow } from '../../types';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
+import { T } from '../../shell/adminI18n';
 
 // Category labels and their order come from the server (see the /audit route),
 // so this client and the dependency-free one cannot disagree about either.
@@ -106,7 +107,7 @@ export function AuditScreen() {
 
       <div className="panel" style={{ maxWidth: 1240 }}>
         <div className="ph">
-          ENTRIES
+          {T('ENTRIES')}
           <span className="r">
             {d.total} OF {d.grandTotal} ROWS · APPEND-ONLY: THE TABLE ITSELF REJECTS UPDATE AND DELETE
           </span>
@@ -120,11 +121,11 @@ export function AuditScreen() {
         ) : null}
         <table>
           <thead><tr>
-            <th style={{ width: '11%' }}>TIME</th>
-            <th style={{ width: '14%' }}>ACTOR</th>
-            <th style={{ width: '15%' }}>EVENT</th>
-            <th>DETAIL</th>
-            <th style={{ width: '9%' }}>REF</th>
+            <th style={{ width: '11%' }}>{T('TIME')}</th>
+            <th style={{ width: '14%' }}>{T('ACTOR')}</th>
+            <th style={{ width: '15%' }}>{T('EVENT')}</th>
+            <th>{T('DETAIL')}</th>
+            <th style={{ width: '9%' }}>{T('REF')}</th>
           </tr></thead>
           <tbody>
             {d.rows.length ? d.rows.map((r) => (
@@ -138,7 +139,7 @@ export function AuditScreen() {
                 <td className="rev">{r.target ?? '—'}</td>
               </tr>
             )) : (
-              <tr><td colSpan={5} className="empty">No entries match this filter.</td></tr>
+              <tr><td colSpan={5} className="empty">{T('No entries match this filter.')}</td></tr>
             )}
           </tbody>
         </table>

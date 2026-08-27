@@ -14,6 +14,7 @@ import { Api, ApiError } from '../api';
 import type { Principal } from '../types';
 import { FormModal } from '../ui/Modal';
 import { toast } from '../ui/Toasts';
+import { T } from '../shell/adminI18n';
 
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -87,23 +88,23 @@ export function AccountMenu({ user, onProfile, onSignOut }: {
             ))}
           </div>
           <dl className="acctfacts">
-            <dt>Email</dt><dd>{user.email || '—'}</dd>
-            <dt>Department</dt><dd>{depts || 'none'}</dd>
-            <dt>Branch</dt><dd>{user.branch ? `${user.branch.code} ${user.branch.name}` : '—'}</dd>
+            <dt>{T('Email')}</dt><dd>{user.email || '—'}</dd>
+            <dt>{T('Department')}</dt><dd>{depts || T('none')}</dd>
+            <dt>{T('Branch')}</dt><dd>{user.branch ? `${user.branch.code} ${user.branch.name}` : '—'}</dd>
           </dl>
           <div className="acctsep" />
           <button className="acctitem" role="menuitem" id="acctProfile"
             onClick={() => { setOpen(false); onProfile(); }}>
-            <span className="ic">👤</span>My profile
+            <span className="ic">👤</span>{T('My profile')}
           </button>
           <button className="acctitem" role="menuitem" id="acctPw"
             onClick={() => { setOpen(false); setPw(true); }}>
-            <span className="ic">🔑</span>Change password
+            <span className="ic">🔑</span>{T('Change password')}
           </button>
           <div className="acctsep" />
           <button className="acctitem danger" role="menuitem" id="acctOut"
             onClick={() => { setOpen(false); onSignOut(); }}>
-            <span className="ic">⏏</span>Sign out
+            <span className="ic">⏏</span>{T('Sign out')}
           </button>
         </div>
       ) : null}

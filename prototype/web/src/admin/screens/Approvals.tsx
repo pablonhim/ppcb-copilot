@@ -20,6 +20,7 @@ import { can } from '../../shell/useSession';
 import { toast } from '../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import type { Nav } from '../AdminApp';
+import { T } from '../../shell/adminI18n';
 
 /** A server-side search still has to feel like typing, so the value settles first. */
 function useDebounced<T>(value: T, ms: number): T {
@@ -130,7 +131,7 @@ function QueueView({ user, nav, onPendingChange }: {
           <>
             <div style={{ flex: 1 }} />
             <button className="btn ghost" style={{ padding: '5px 11px', fontSize: '11.5px' }}
-              onClick={clear}>Clear filters</button>
+              onClick={clear}>{T('Clear filters')}</button>
           </>
         ) : null}
       </div>
@@ -164,7 +165,7 @@ function QueueView({ user, nav, onPendingChange }: {
                   <>
                     <button className="btn gold" data-rev={r.revision_id}
                       onClick={() => nav.openApproval(r.revision_id)}>
-                      Open clause diff &amp; decide
+                      {T('Open clause diff & decide')}
                     </button>
                     <span className="mono" style={{ fontSize: 9, color: 'var(--ink-mute)', marginLeft: 12 }}>
                       FOUR-EYES: UPLOADER CANNOT SELF-APPROVE

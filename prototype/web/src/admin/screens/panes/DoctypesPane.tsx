@@ -19,6 +19,7 @@ import type { DoctypesPane as DoctypesPaneData } from '../../../types';
 import { ConfirmModal, FormModal } from '../../../ui/Modal';
 import { toast } from '../../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../../ui/useAsync';
+import { T } from '../../../shell/adminI18n';
 
 type Row = DoctypesPaneData['rows'][number];
 
@@ -54,7 +55,7 @@ export function DoctypesPane({ onCount }: { onCount: (s: string) => void }) {
   return (
     <>
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">DOCUMENT TYPES
+        <div className="ph">{T('DOCUMENT TYPES')}
           <span className="r">THE PREFIX BECOMES THE doc_code · A FORCING TYPE OVERRIDES THE UPLOADER
             <button className="addbtn" id="addType" onClick={() => setDialog({ kind: 'add' })}>
               + Add type
@@ -63,11 +64,11 @@ export function DoctypesPane({ onCount }: { onCount: (s: string) => void }) {
         </div>
         <table>
           <thead><tr>
-            <th style={{ width: '7%' }}>CODE</th><th style={{ width: '18%' }}>NAME</th>
-            <th style={{ width: '7%' }}>PREFIX</th><th style={{ width: '14%' }}>APPROVAL GATE</th>
-            <th style={{ width: '8%' }}>DOCUMENTS</th><th style={{ width: '7%' }}>ACTIVE</th>
-            <th style={{ width: '7%' }}>PENDING</th><th>CODE RANGE</th>
-            <th style={{ width: '12%' }}>MANAGE</th>
+            <th style={{ width: '7%' }}>{T('CODE')}</th><th style={{ width: '18%' }}>{T('NAME')}</th>
+            <th style={{ width: '7%' }}>{T('PREFIX')}</th><th style={{ width: '14%' }}>{T('APPROVAL GATE')}</th>
+            <th style={{ width: '8%' }}>{T('DOCUMENTS')}</th><th style={{ width: '7%' }}>{T('ACTIVE')}</th>
+            <th style={{ width: '7%' }}>{T('PENDING')}</th><th>{T('CODE RANGE')}</th>
+            <th style={{ width: '12%' }}>{T('MANAGE')}</th>
           </tr></thead>
           <tbody>
             {d.rows.map((t) => (
@@ -97,13 +98,13 @@ export function DoctypesPane({ onCount }: { onCount: (s: string) => void }) {
       </div>
 
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">CLAUSE-COVERAGE FLOOR BY TYPE
+        <div className="ph">{T('CLAUSE-COVERAGE FLOOR BY TYPE')}
           <span className="r">BELOW THIS, INGESTION RAISES CLAUSE_COVERAGE_LOW</span>
         </div>
         <table>
           <thead><tr>
-            <th style={{ width: '18%' }}>TYPE</th><th style={{ width: '12%' }}>FLOOR</th>
-            <th>WHY IT DIFFERS</th>
+            <th style={{ width: '18%' }}>{T('TYPE')}</th><th style={{ width: '12%' }}>{T('FLOOR')}</th>
+            <th>{T('WHY IT DIFFERS')}</th>
           </tr></thead>
           <tbody>
             {Object.entries(d.coverageFloors).map(([k, v]) => (

@@ -21,6 +21,7 @@ import { useAsync } from '../../ui/useAsync';
 import type { PickedFile, UploadOptions } from '../../ui/FileDrop';
 import { FileDrop } from '../../ui/FileDrop';
 import type { Nav } from '../AdminApp';
+import { T } from '../../shell/adminI18n';
 
 /* The limits and the sample corpus are SERVED — see GET /upload/options. The
  * list used to be hard-coded here and in the other client, and the two had
@@ -182,13 +183,13 @@ export function UploadScreen({ user, nav, documentId }: {
         onPick={setPicked} onClear={() => setPicked(null)} />
 
       <div className="formgrid">
-        <div className="ffield"><label>DOCUMENT</label>
+        <div className="ffield"><label>{T('DOCUMENT')}</label>
           <input disabled style={DISABLED}
             value={isRevision
               ? `${doc.document.doc_code} · ${doc.document.title}`
               : 'New document (a new doc code is generated)'} /></div>
 
-        <div className="ffield"><label>REVISION</label>
+        <div className="ffield"><label>{T('REVISION')}</label>
           {isRevision ? (
             <select id="revKind" value={revKind}
               onChange={(e) => setRevKind(e.target.value as 'MAJOR' | 'MINOR')}>
@@ -200,7 +201,7 @@ export function UploadScreen({ user, nav, documentId }: {
           ) : <input disabled style={DISABLED} value="1.0 — first revision" />}
         </div>
 
-        <div className="ffield"><label>SOURCE FILE</label>
+        <div className="ffield"><label>{T('SOURCE FILE')}</label>
           {picked ? (
             <input disabled style={DISABLED} value={`${picked.filename} — uploaded file`} />
           ) : (
@@ -212,14 +213,14 @@ export function UploadScreen({ user, nav, documentId }: {
             ? 'The dropped file is what gets submitted — remove it above to pick from the corpus instead.'
             : 'The seeded demo corpus — mostly markdown fixtures, which is why it is wider than what an upload accepts. Your own file goes in the zone above: Word or PDF.'}</div></div>
 
-        <div className="ffield"><label>TITLE</label>
+        <div className="ffield"><label>{T('TITLE')}</label>
           {isRevision
             ? <input disabled style={DISABLED} value={doc.document.title} />
             : <input id="title" value={title} placeholder="Document title"
               onChange={(e) => setTitle(e.target.value)} />}
         </div>
 
-        <div className="ffield"><label>DEPARTMENT (OWNER)</label>
+        <div className="ffield"><label>{T('DEPARTMENT (OWNER)')}</label>
           {isRevision
             ? <input disabled style={DISABLED} value={doc.document.dept_name} />
             : (
@@ -229,7 +230,7 @@ export function UploadScreen({ user, nav, documentId }: {
             )}
         </div>
 
-        <div className="ffield"><label>DOCUMENT TYPE</label>
+        <div className="ffield"><label>{T('DOCUMENT TYPE')}</label>
           {isRevision
             ? <input disabled style={DISABLED} value={doc.document.doc_type_name} />
             : (
@@ -245,11 +246,11 @@ export function UploadScreen({ user, nav, documentId }: {
             )}
         </div>
 
-        <div className="ffield"><label>EFFECTIVE DATE</label>
+        <div className="ffield"><label>{T('EFFECTIVE DATE')}</label>
           <input id="eff" type="date" value={effectiveDate}
             onChange={(e) => setEffectiveDate(e.target.value)} /></div>
 
-        <div className="ffield"><label>CHANGE SUMMARY (REQUIRED FOR MAJOR)</label>
+        <div className="ffield"><label>{T('CHANGE SUMMARY (REQUIRED FOR MAJOR)')}</label>
           <input id="summary" value={changeSummary} placeholder="What changed and why"
             onChange={(e) => setChangeSummary(e.target.value)} /></div>
       </div>

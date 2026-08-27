@@ -17,6 +17,7 @@
 import type { UploadOptions } from './ui/FileDrop';
 import type {
   AccessResponse, AccessTargets, AdminBranchesResponse, AdminDepartment, AdminUsersResponse,
+  AdminCatalogue,
   ApprovalDiff, ApprovalHistoryRow, ApprovalLine, ApprovalRow, Approver, AskResponse,
   AuditResponse, Catalogue, Conversation, ConversationDetail, CreateRevisionResult, DashboardResponse,
   DecideResult, DemoUser, HistoryItem,
@@ -169,6 +170,9 @@ export const Api = {
   /* The sign-in catalogue: Korean and English, Korean by default, and
      unauthenticated because the sign-in screen renders before anyone is in. */
   signinI18n: (lang: string) => api<SigninCatalogue>(`/i18n/signin?lang=${encodeURIComponent(lang)}`),
+  /* The workspace chrome. Unauthenticated like the other two: the shell draws
+     it before /me has resolved. */
+  adminI18n: (lang: string) => api<AdminCatalogue>(`/i18n/admin?lang=${encodeURIComponent(lang)}`),
   uploadOptions: () => api<UploadOptions>('/upload/options'),
 
   // approvals

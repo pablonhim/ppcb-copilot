@@ -20,6 +20,7 @@ import * as admin from './admin.js';
 import * as session from './session.js';
 import { catalogue as i18nCatalogue } from './i18n.js';
 import { signinCatalogue } from './i18n-signin.js';
+import { adminCatalogue } from './i18n-admin.js';
 
 // ---------------------------------------------------------------- auth
 // Hashing lives in ./hash.js so src/admin.js can use it too (api.js imports
@@ -522,6 +523,14 @@ export async function handleApi(req, res, url, body) {
    * sign-in card is itself translated, so the catalogue has to be readable
    * before anyone has signed in — and a 401 here would trip the clients' own
    * "401 means the session died" rule while drawing the login screen. */
+  /* Before the bare /i18n route below, which would otherwise swallow both of
+     these — the same ordering trap /me/password hit. */
+  if (seg[0] === 'i18n' && seg[1] === 'admin' && method === 'GET') {
+    /* Unauthenticated like the others. It carries no data — only the chrome of
+       a workspace whose every route checks its own permission key — and the
+       client fetches it while drawing the shell, before /me has resolved. */
+    return json(res, 200, adminCatalogue(qp.get('lang')));
+  }
   if (seg[0] === 'i18n' && seg[1] === 'signin' && method === 'GET') {
     /* Unauthenticated, like /i18n and /demo-users: the sign-in screen has to
      * render before anybody is signed in. Korean by default. */

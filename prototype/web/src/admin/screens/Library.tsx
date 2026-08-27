@@ -13,6 +13,7 @@ import type { IngestionJob, LibraryRow, Principal } from '../../types';
 import { can } from '../../shell/useSession';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import type { Nav, ReturnTo } from '../AdminApp';
+import { T } from '../../shell/adminI18n';
 
 const LIB_BACK: ReturnTo = { screen: 'lib', label: '← Back to Library' };
 
@@ -64,7 +65,7 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
         {/* Filters on EFFECTIVE date — when the rule started to apply, which is
             the date someone means when they ask what was in force. */}
         <span className="daterange">
-          <span className="lbl">EFFECTIVE</span>
+          <span className="lbl">{T('EFFECTIVE')}</span>
           <input type="date" aria-label="Effective from" value={from} max={to || undefined}
             onChange={(e) => setFrom(e.target.value)} />
           <span className="sep">→</span>
@@ -76,7 +77,7 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
           ) : null}
         </span>
         {can(user, 'DOC.UPLOAD')
-          ? <button className="btn gold" id="up" onClick={() => nav.go('upl')}>⬆ Upload document</button>
+          ? <button className="btn gold" id="up" onClick={() => nav.go('upl')}>{T('⬆ Upload document')}</button>
           : null}
       </div>
 
@@ -86,18 +87,18 @@ export function LibraryScreen({ user, nav }: { user: Principal; nav: Nav }) {
               absorbs a wide window. Leaving them all to the auto layout put the surplus in
               INDEX STATUS, whose pill is nowrap and cannot give it back — a 200px dead gap
               beside a 16-character badge. */}
-          <th>DOCUMENT</th><th style={{ width: '11%' }}>DEPARTMENT</th>
-          <th style={{ width: '11%' }}>TYPE</th><th style={{ width: '12%' }}>AUTHOR</th>
-          <th style={{ width: '9%' }}>EFFECTIVE</th><th style={{ width: '5%' }}>REV</th>
-          <th style={{ width: '12%' }}>INDEX STATUS</th><th style={{ width: '13%' }}>SEARCH ACCESS</th>
+          <th>{T('DOCUMENT')}</th><th style={{ width: '11%' }}>{T('DEPARTMENT')}</th>
+          <th style={{ width: '11%' }}>{T('TYPE')}</th><th style={{ width: '12%' }}>{T('AUTHOR')}</th>
+          <th style={{ width: '9%' }}>{T('EFFECTIVE')}</th><th style={{ width: '5%' }}>{T('REV')}</th>
+          <th style={{ width: '12%' }}>{T('INDEX STATUS')}</th><th style={{ width: '13%' }}>{T('SEARCH ACCESS')}</th>
           <th style={{ width: '8%' }} />
         </tr></thead>
         <tbody>
           {shown.length ? shown.map((d) => {
             const b = d.indexStatus;
             const j = d.job;
-            const label = b.badge === 'NEEDS_REVIEW' && d.canManage ? 'Review'
-              : b.badge === 'SUPERSEDED' ? 'History' : 'Details';
+            const label = T(b.badge === 'NEEDS_REVIEW' && d.canManage ? 'Review'
+              : b.badge === 'SUPERSEDED' ? 'History' : 'Details');
             return (
               <tr key={d.id} className="clickrow" data-row={d.id} title={`Open ${d.doc_code}`}
                 onClick={() => nav.openDocument(d.id, { from: LIB_BACK })}>

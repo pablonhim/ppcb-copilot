@@ -258,6 +258,16 @@ export interface RoleMenuItem {
   signature?: boolean;
 }
 
+/** GET /i18n/admin — the workspace chrome, keyed by its ENGLISH source text.
+ *  `strings` is empty for English, because the source text IS English. */
+export interface AdminCatalogue {
+  lang: string;
+  default: string;
+  reviewed: boolean;
+  langs: { code: string; label: string; name: string }[];
+  strings: Record<string, string>;
+}
+
 /** GET /i18n/signin — the sign-in screen in Korean or English. */
 export interface SigninCatalogue {
   lang: string;

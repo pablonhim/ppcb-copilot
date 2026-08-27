@@ -9,7 +9,8 @@
  *
  * WHAT IS TRANSLATED. The chat chrome: the shell, the composer, the empty
  * state, the source cards, the scope filter, the sign-in card. Roughly forty
- * strings. The admin workspace is NOT translated and stays English.
+ * strings. The admin workspace has its OWN catalogue now — Korean and English,
+ * see i18n-admin.js and the note there on why it is not folded into this one.
  *
  * WHAT IS NOT, AND CANNOT BE. The ANSWERS. The default provider is extractive —
  * it quotes clause sentences verbatim out of the source documents, which are

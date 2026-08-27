@@ -17,6 +17,7 @@ import { toast } from '../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import type { Nav } from '../AdminApp';
 import { statClass } from './Library';
+import { T } from '../../shell/adminI18n';
 
 const STAGES = ['PARSING', 'CHUNKING', 'SUMMARIZING', 'EMBEDDING', 'COMMIT'];
 
@@ -103,7 +104,7 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
           <div className="db"><div className="l">CLAUSES</div>
             <div className="v">{cur?.clause_count ?? 0} total
               {job?.scope === 'DIFF' && job.changedClauses != null ? ` · ${job.changedClauses} changed` : ''}</div></div>
-          <div className="db"><div className="l">SEARCH ACCESS</div>
+          <div className="db"><div className="l">{T('SEARCH ACCESS')}</div>
             <div className="v">{(d.access?.summary ?? '—').replace(/^Visible to:\s*/, '')}</div></div>
           {/* What this document has actually done, and what staff made of it.
               Counted across every revision, not just the one on show: an answer
@@ -189,10 +190,10 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
                 </div>
               ))}
               <div className="formgrid" style={{ marginTop: 10 }}>
-                <div className="ffield"><label>CLAUSE TO CORRECT</label>
+                <div className="ffield"><label>{T('CLAUSE TO CORRECT')}</label>
                   <input id="fixClause" value={fix.clauseNo} placeholder="e.g. Article 6"
                     onChange={(e) => setFix((v) => ({ ...v, clauseNo: e.target.value }))} /></div>
-                <div className="ffield"><label>CORRECTED TEXT</label>
+                <div className="ffield"><label>{T('CORRECTED TEXT')}</label>
                   <input id="fixText" value={fix.text} placeholder="Paste the correct clause text"
                     onChange={(e) => setFix((v) => ({ ...v, text: e.target.value }))} /></div>
               </div>
@@ -244,13 +245,13 @@ export function DocumentScreen({ documentId, focusClause, focusQuestion, user, n
 
         {d.clauses.length ? (
           <div className="panel" style={{ marginTop: 16 }}>
-            <div className="ph">CLAUSES IN THE ACTIVE REVISION
+            <div className="ph">{T('CLAUSES IN THE ACTIVE REVISION')}
               <span className="r">{d.clauses.length} LV3 UNITS{focusClause ? ` · SHOWING ${focusClause}` : ''}</span>
             </div>
             <table className="clausetbl">
               <thead><tr>
-                <th style={{ width: '14%' }}>CLAUSE</th><th style={{ width: '26%' }}>HEADING</th>
-                <th style={{ width: '8%' }}>TOKENS</th><th>EXCERPT</th>
+                <th style={{ width: '14%' }}>{T('CLAUSE')}</th><th style={{ width: '26%' }}>{T('HEADING')}</th>
+                <th style={{ width: '8%' }}>{T('TOKENS')}</th><th>{T('EXCERPT')}</th>
               </tr></thead>
               <tbody>
                 {d.clauses.map((c) => {

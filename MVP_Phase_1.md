@@ -54,7 +54,7 @@ The whole system exists to make those three things true at the same time.
 | **Questions** | free text from staff, optionally narrowed by department and document type, optionally including superseded versions. The scope is **one setting shared by both front ends**, so the same question cannot answer in one and refuse in the other |
 | **Administration** | users, role assignment, role→permission-key mapping, branches, departments, document types & code scheme |
 | **Configuration** | LLM provider and model, embedding model, retrieval widths, refusal threshold, cache TTL and similarity — by environment variable |
-| **Interface language** | the chat client in English, Khmer and Korean; the sign-in screen in **Korean and English, Korean by default** |
+| **Interface language** | the chat client in English, Khmer and Korean; the **sign-in screen and the admin workspace** in Korean and English, **Korean by default**, as one shared choice |
 
 ### Output
 
@@ -141,6 +141,15 @@ Three decisions worth naming, because each was a correction:
 
 - **Korean leads.** PPCBank is Korean-owned, so the screen renders in Korean with an English switch, remembered per browser. It is a **separate catalogue** from the chat's: that one is English/Khmer/Korean and requires a Khmer value for every key, which would have meant inventing Khmer for a screen nobody asked to be in Khmer. The Korean is marked unreviewed in the payload it is served in.
 
+**The workspace speaks the same language.** Picking English at sign-in lands you in an English workspace, and the switch is in the topbar as well — **one choice, two surfaces, one stored preference.** The whole of the chrome is translated: rail, breadcrumbs, screen titles, table headers, panel headings, buttons, form labels, empty states, the account menu. Verified by driving every screen in both languages and both clients and finding **nothing left in English**.
+
+Two things are deliberately *not* translated, and the reasons are worth having on the slide:
+
+- **The long explanatory tooltips.** This interface teaches as it goes — most controls carry a paragraph explaining the rule behind them, often naming a business rule. Machine-drafted Korean for a paragraph that explains a compliance guarantee is worse than English a reader can look up.
+- **The bank's own content.** Document titles, clause text, department names, audit detail, permission keys. The value of a policy answer is that it is the bank's wording, not a paraphrase of it.
+
+The catalogue is keyed by the **English source text** rather than by invented keys, which is what makes that split safe: an untranslated string renders as the English, never as a raw key. A test then extracts every string the two clients actually pass through the lookup and requires a Korean entry for each, so a new string added without a translation fails the suite rather than appearing as an English button in a Korean panel.
+
 Inside the workspace the same principle applies to the rail: screens above the line, your account below it. **Asking is the chat client's job** — the workspace had a second Ask screen, which meant two histories and two sets of scope chips to keep in step, so it is hidden from the menu (the route still works, and `ASK.QUERY` still guards it). My Profile and Sign out live in the avatar menu, the same control the chat client has, rather than being offered twice a hand-span apart.
 
 ### What is in the build today
@@ -156,7 +165,7 @@ Inside the workspace the same principle applies to the rail: screens above the l
 | Evidence | 680 questions logged · 2,411 audit rows · 32 golden-set items |
 | Cost | $2.0873 total, **$0.00307 per question**; 16.0% served from cache with no model call |
 | Retrieval | 65% of model-called answers were sent the full 5-clause cap; 293 prompt clause tokens on average |
-| Tests | **911 assertions, 0 failures**, plus three structural suites: 16 rail-parity checks, every React class defined in a shared stylesheet, and no single-element selector used as a list |
+| Tests | **911 assertions, 0 failures**, plus three structural suites: 16 rail-parity checks, 13 translation-coverage checks, every React class defined in a shared stylesheet, and no single-element selector used as a list |
 | Code | ~23,500 lines (server 8,700 · dependency-free clients 6,650 · React 8,100) + ~2,950 of tests, **zero runtime dependencies** (Node's built-in SQLite, pure-JS retrieval) |
 
 ---
@@ -170,7 +179,7 @@ Inside the workspace the same principle applies to the rail: screens above the l
 3. **Load test and security review** against the sizing estimate.
 4. **Automate the evaluation run** in CI — the CLI already exits non-zero on NO-GO, so it can gate a release today.
 5. **UAT with each department writing its own golden questions.** The people who know which clause is correct are the people who wrote the clause; a golden set assembled by engineers tests what engineers assumed.
-6. **Have a native speaker review the Korean and Khmer.** Both catalogues are machine-drafted and say so — they are served with `reviewed: false`, and the interface reports it rather than hiding it. The sign-in screen is the one that explains the permission model, so unreviewed wording there is worth an hour of somebody's time.
+6. **Have a native speaker review the Korean and Khmer.** All three catalogues are machine-drafted and say so — they are served with `reviewed: false`, and the interface reports it rather than hiding it. The sign-in screen is the one that explains the permission model, so unreviewed wording there is worth an hour of somebody's time.
 
 ### Before any real deployment
 
@@ -197,6 +206,8 @@ Khmer/Korean translation of policy *content* (the UI is already multilingual, an
 **Scope is one setting, not two.** The same question could answer in the chat and refuse in the workspace, because each screen kept its own filter. It is one shared preference now, and a refusal caused by a narrowed scope says so instead of reading as *"no such policy."*
 
 **The sign-in screen explains the permission model.** A panel per role, served by the same function that builds the real menu, with one chip bolded to say what the role exists for. Korean by default with an English switch. Clicking a card signs you in.
+
+**The workspace speaks Korean or English.** The whole of the chrome, sharing the sign-in screen's choice — pick EN there and the workspace comes up in English. Driven screen by screen in both clients and both languages with nothing left untranslated. The long teaching tooltips and the bank's own content stay English on purpose.
 
 **Your account lives in one place.** The avatar menu — name, roles, department, branch, and the actions on them — is the same control on both surfaces. It is how a member of Staff changes their own password, which before this was impossible for them: the only password route required an administration key.
 

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "seed": "node src/seed.js --reset",
-    "test": "node test/smoke.js && node test/classnames.mjs && node test/selectors.mjs && node test/rail.mjs",
+    "test": "node test/smoke.js && node test/classnames.mjs && node test/selectors.mjs && node test/rail.mjs && node test/i18n-admin.mjs",
     "eval": "node src/eval.js --run",
     "build:web": "npm --prefix web run build"
   },

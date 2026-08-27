@@ -794,6 +794,11 @@ tr.grouprow > td {
   background:var(--surface);border:1px solid var(--line);color:var(--ink-mute);}
 .slbtn:hover{border-color:var(--brass);color:var(--brass-dark);}
 .slbtn.on{background:var(--brass-soft);border-color:var(--brass-line);color:var(--brass-dark);font-weight:600;}
+/* The same control in the topbar. It keeps the .slbtn look on purpose — the
+   language you pick at sign-in IS the language of the workspace, one setting on
+   two surfaces, so it should not look like a second unrelated switch. Only the
+   layout differs: inline with the badges rather than right-aligned above a form. */
+.topbarlang{justify-content:flex-start;margin-bottom:0;flex:none;}
 
 .rolegrp{--role:var(--role-none);--role-soft:var(--role-none-soft);--role-line:var(--role-none-line);}
 .rolegrp[data-role="SUPER_ADMIN"]{--role:var(--role-super);--role-soft:var(--role-super-soft);--role-line:var(--role-super-line);}

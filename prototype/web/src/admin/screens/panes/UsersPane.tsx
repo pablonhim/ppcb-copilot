@@ -16,6 +16,7 @@ import type { DeptPick, Field, Option } from '../../../ui/Modal';
 import { ConfirmModal, FormModal } from '../../../ui/Modal';
 import { toast } from '../../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../../ui/useAsync';
+import { T } from '../../../shell/adminI18n';
 
 type Dialog =
   | { kind: 'addUser' }
@@ -91,7 +92,7 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
   return (
     <>
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">USERS
+        <div className="ph">{T('USERS')}
           <span className="r">A USER MAY HOLD SEVERAL ROLES — MENUS ARE THE UNION
             <button className="addbtn" id="addUser" onClick={() => setDialog({ kind: 'addUser' })}>
               + Add user
@@ -100,11 +101,11 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
         </div>
         <table>
           <thead><tr>
-            <th style={{ width: '15%' }}>USER</th><th style={{ width: '8%' }}>LOGIN</th>
-            <th style={{ width: '20%' }}>ROLES</th>
-            <th style={{ width: '16%' }}>DEPARTMENT · BRANCH</th><th style={{ width: '6%' }}>ASKED</th>
-            <th style={{ width: '11%' }}>LAST LOGIN</th><th style={{ width: '6%' }}>STATE</th>
-            <th style={{ width: '13%' }}>MANAGE</th>
+            <th style={{ width: '15%' }}>{T('USER')}</th><th style={{ width: '8%' }}>{T('LOGIN')}</th>
+            <th style={{ width: '20%' }}>{T('ROLES')}</th>
+            <th style={{ width: '16%' }}>{T('DEPARTMENT · BRANCH')}</th><th style={{ width: '6%' }}>{T('ASKED')}</th>
+            <th style={{ width: '11%' }}>{T('LAST LOGIN')}</th><th style={{ width: '6%' }}>{T('STATE')}</th>
+            <th style={{ width: '13%' }}>{T('MANAGE')}</th>
           </tr></thead>
           <tbody>
             {d.users.map((u) => (
@@ -130,7 +131,7 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
                   {roleLabelsOf(u).length
                     ? <span className="tagx role">◆ {roleLabelsOf(u)[0]}{
                       roleLabelsOf(u).length > 1 ? ` +${roleLabelsOf(u).length - 1}` : ''}</span>
-                    : <span className="mono" style={{ color: 'var(--ink-mute)' }}>none</span>}
+                    : <span className="mono" style={{ color: 'var(--ink-mute)' }}>{T('none')}</span>}
                 </td>
                 {/* One column, because it is one fact. BRANCH > DEPARTMENT >
                     EMPLOYEE means the branch is DERIVED from the department and
@@ -168,14 +169,14 @@ export function UsersPane({ onCount }: { onCount: (s: string) => void }) {
       </div>
 
       <div className="panel" style={{ maxWidth: 1240 }}>
-        <div className="ph">ROLES → PERMISSION KEYS
+        <div className="ph">{T('ROLES → PERMISSION KEYS')}
           <span className="r">READ FROM THE DATABASE ON EVERY REQUEST — A CHANGE TAKES EFFECT IMMEDIATELY</span>
         </div>
         <table>
           <thead><tr>
-            <th style={{ width: '16%' }}>ROLE</th><th style={{ width: '6%' }}>KEYS</th>
-            <th style={{ width: '7%' }}>MEMBERS</th><th>PERMISSION KEYS</th>
-            <th style={{ width: '11%' }}>MANAGE</th>
+            <th style={{ width: '16%' }}>{T('ROLE')}</th><th style={{ width: '6%' }}>{T('KEYS')}</th>
+            <th style={{ width: '7%' }}>{T('MEMBERS')}</th><th>{T('PERMISSION KEYS')}</th>
+            <th style={{ width: '11%' }}>{T('MANAGE')}</th>
           </tr></thead>
           <tbody>
             {d.roles.map((r) => {

@@ -19,6 +19,7 @@
  *     reports the name and size, with a way to take it back off.
  */
 import { useCallback, useId, useRef, useState } from 'react';
+import { T } from '../shell/adminI18n';
 
 export interface UploadOptions {
   maxBytes: number;
@@ -138,7 +139,7 @@ export function FileDrop({ options, picked, onPick, onClear, disabled }: {
             <span className="fsz">{prettyBytes(picked.bytes)} · READY TO SUBMIT · A CONTENT HASH IS
               {' '}COMPUTED ON UPLOAD (EC-07)</span>
           </span>
-          <button type="button" className="drop-x" onClick={open}>Replace</button>
+          <button type="button" className="drop-x" onClick={open}>{T('Replace')}</button>
           <button type="button" className="drop-x" onClick={() => { setError(null); onClear(); }}>Remove</button>
         </div>
       ) : (

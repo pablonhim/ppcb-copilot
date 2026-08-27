@@ -17,6 +17,7 @@ import { Modal } from '../../ui/Modal';
 import { toast } from '../../ui/Toasts';
 import { ErrorBox, Loading, useAsync } from '../../ui/useAsync';
 import type { Nav } from '../AdminApp';
+import { T } from '../../shell/adminI18n';
 
 type RuleType = AccessRule['rule_type'];
 
@@ -192,7 +193,7 @@ export function AccessScreen({ documentId, nav }: { documentId: number; nav: Nav
                 }}>{c.narrowed ? 'NARROWED' : 'UPDATED'}</span>
               </div>
             );
-          }) : <div className="empty">No access changes recorded yet.</div>}
+          }) : <div className="empty">{T('No access changes recorded yet.')}</div>}
         </div>
       </div>
 

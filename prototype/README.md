@@ -18,7 +18,7 @@ API key. It uses Node's built-in SQLite and pure-JS retrieval.
 cd prototype
 node src/seed.js --reset     # build the demo bank — 176 documents, users, history (~40s)
 node server.js               # http://localhost:4000
-npm test                     # 911 acceptance tests + 3 structural suites
+npm test                     # 911 acceptance tests + 4 structural suites
 ```
 
 Requires Node 22.5+ (built-in `node:sqlite`). Verified on Node 24.15 / Windows 11.
@@ -714,6 +714,7 @@ prototype/
   test/smoke.js          911 acceptance tests
   test/classnames.mjs    every React class must exist in the SHARED stylesheets
   test/selectors.mjs     no $() result used as a list -- that typo blanks a screen
+  test/i18n-admin.mjs    every string the workspace translates must have Korean
   test/rail.mjs          the two admin rails must offer the same screens, in order,
                          and neither may duplicate an account action
   data/                  created at runtime (SQLite + uploads)

@@ -24,6 +24,7 @@ import { useSharedScope } from '../../shell/scope';
 import { ScopeWas } from '../../ui/ScopeWas';
 import { toast } from '../../ui/Toasts';
 import type { Nav } from '../AdminApp';
+import { T } from '../../shell/adminI18n';
 
 const money = (n: number) => `$${Number(n || 0).toFixed(4)}`;
 const hhmm = (ts: string) => (ts && ts.length >= 16 ? ts.slice(11, 16) : '');
@@ -209,7 +210,7 @@ export function AskScreen({ user, nav, includeOld, onIncludeOldOff }: {
               onChange={(e) => { setHq(e.target.value); loadHistory(e.target.value); }} /></div>
             <div className="histlist" id="histList">
               {history.length ? <HistoryList rows={history} cur={curHist} onOpen={reopen} />
-                : <div className="empty">No questions yet.</div>}
+                : <div className="empty">{T('No questions yet.')}</div>}
               <div style={{ textAlign: 'center', marginTop: 4 }}>
                 <span className="linkish">
                   {history.length} QUESTION{history.length === 1 ? '' : 'S'} IN MY HISTORY

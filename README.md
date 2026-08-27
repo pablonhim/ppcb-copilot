@@ -11,7 +11,7 @@ Prepared by **KOSIGN — Development Team**.
 cd prototype
 node src/seed.js --reset     # build the demo bank — 176 documents (~40s)
 node server.js              # http://localhost:4000
-npm test                    # 911 acceptance tests + 3 structural suites
+npm test                    # 911 acceptance tests + 4 structural suites
 ```
 
 The server needs no Docker, no database server, no GPU and no API key. Requires
