@@ -18,8 +18,7 @@ API key. It uses Node's built-in SQLite and pure-JS retrieval.
 cd prototype
 node src/seed.js --reset     # build the demo bank — 176 documents, users, history (~40s)
 node server.js               # http://localhost:4000
-node test/smoke.js           # 324 acceptance tests
-npm test                     # the above, plus the shared-stylesheet class check
+npm test                     # 911 acceptance tests + 3 structural suites
 ```
 
 Requires Node 22.5+ (built-in `node:sqlite`). Verified on Node 24.15 / Windows 11.
@@ -31,7 +30,7 @@ Both clients render **the same approved mockup** and talk to the same API.
 | URL | UI | For |
 |---|---|---|
 | `/` | **Admin workspace** — library, upload, approvals, dashboard, audit, settings | Doc Managers, Approval Managers, Auditors, Super Admin |
-| `/chat` | **Policy Assistant** — a chat client: ask, cite, read sources | Staff. In production this is what most of the bank gets |
+| `/chat` | **Policy Assistant** — a chat client: ask, cite, read sources | **Everyone.** Staff land here directly; the four administration roles land in the workspace and its rail links across. Asking happens here whatever your role — the workspace has no Ask screen in its menu |
 
 They share the session, the API and every server-side guarantee. The chat client
 exposes only the staff surface (`ASK.*`, `DOC.VIEW`/`DOC.DOWNLOAD`) — it has no
@@ -84,8 +83,23 @@ keeping their own copy of that list and had drifted apart. See §3d.)*
 
 ## 1. Sign in as any of eight personas
 
-Password for all: `demo1234`. Each role sees a **different menu, a different
-library, and different answers** — that is the point of the demo.
+**Click the card.** The sign-in screen is a panel per role — what it may do, which
+surface it lands on, and every screen it gets there, with one chip bolded to say
+what the role exists *for* (Settings for Super Admin, Approvals for the Approval
+Manager, and so on; it is derived from the rarest permission the role holds, not
+from a list somebody maintains). Clicking a persona signs you in as them.
+
+The screen renders in **Korean by default** with an English switch, remembered per
+browser — PPCBank is Korean-owned. The Korean is machine-drafted and served with
+`reviewed: false`.
+
+The username/password form is folded behind a link. It is still there because the
+cards send the **seeded** password and this prototype can change one: an account
+whose password has moved on shows *"Type X's password"* on its card and opens the
+form with the username filled, rather than firing a request that can only fail.
+
+Password for all, if you need it: `demo1234`. Each role sees a **different menu, a
+different library, and different answers** — that is the point of the demo.
 
 | Login | Person | Role(s) | What to look at |
 |---|---|---|---|
@@ -100,8 +114,8 @@ library, and different answers** — that is the point of the demo.
 
 ## 2. A five-minute guided tour
 
-1. **Ask + citations.** As `rathana`, ask *"What is the maximum cash advance on a
-   credit card?"* → answer with `GDL-CRD-0001 Article 5`. Open **Retrieval
+1. **Ask + citations.** In the **Policy Assistant** (`/chat`) as `rathana`, ask
+   *"What is the maximum cash advance on a credit card?"* → answer with `GDL-CRD-0001 Article 5`. Open **Retrieval
    trace**: `LV1 105→8 · LV2 29→4 · LV3 → 5`, ~350 prompt clause tokens, ~`$0.005`.
    105 documents were in her permitted set; 8 reached LV2 and 5 clauses reached
    the model. That last number is the cost ceiling, and it does not move as the
@@ -169,10 +183,10 @@ library, and different answers** — that is the point of the demo.
 | D2, §8.5 | Golden-set runner with GO / NO-GO verdict and independent fabrication check | `src/eval.js` |
 | §10.5.5 | 3 × 👎 on one clause in 7 days → auto-escalation to the owning Doc Manager | `src/answer.js` |
 | EC-01 | Image-only PDF → OCR path → low-confidence flag → review, never invented text | `src/parse.js` |
-| Formats | `.txt`, `.md`, **`.docx`** (built-in ZIP reader), `.pdf` (text-operator extractor) | `src/parse.js` |
+| Formats | **Upload accepts `.docx` and `.pdf` only** — the format gate runs before the name and size checks. The parser also reads `.txt` and `.md`, which is how the seeded corpus is built | `src/config.js`, `src/parse.js` |
 | B2, §9.0 | **OPEN FILE opens a viewer popup in the app**, not a new browser tab: `ORIGINAL` frames the real file (PDF), `TEXT` shows the text the index extracted with the asked terms highlighted. A *view-in-app-only* document has no download but still opens in `TEXT` | `src/api.js` (`/documents/:id/text`), `public/app.js`, `public/chat.js` |
 
-`node test/smoke.js` proves each of these: **324 assertions, 0 failures**, every
+`node test/smoke.js` proves each of these: **911 assertions, 0 failures**, every
 test named after the rule it verifies.
 
 (The count moves by one or two between corpus revisions: two of the sections
@@ -335,6 +349,39 @@ clients get them:
   all, and the chips were crammed together. `test/classnames.mjs` catches a class
   that does not exist — it cannot catch one that exists but only under a
   different parent, which is why this needed the eye.
+
+## 3e. The rail is screens; the avatar is your account
+
+The workspace rail used to end in an ACCOUNT group — My Profile, Policy
+Assistant, Sign out — sitting directly on top of an avatar menu whose items are
+*My profile · Change password · Sign out*. Two of the three were offered twice,
+a hand-span apart, which is a question rather than a convenience.
+
+The avatar menu keeps them, on three counts: it already carries your name,
+username, roles, department and branch, so the actions sit next to what they act
+on; the chat client has the identical control, one component in `theme.css`
+rather than two rails that drift; and a password change lives there and nowhere
+else, which matters because Staff never reach the admin workspace at all and
+before this had no way to change their own password.
+
+- **My Profile is hidden, not deleted.** The server still declares it, so ⌘K
+  finds it and the avatar menu opens it. Two ways in, one list.
+- **Ask left the workspace menu** for the same reason — two Ask screens meant
+  two histories and two sets of scope chips to keep in step. The route still
+  works and `ASK.QUERY` still guards it.
+- That surfaced a stale landing: `STAFF` mapped to `'ask'`, which was true until
+  asking moved. It then named a screen the menu no longer offers, invisible only
+  because the chat redirect fires first. Staff land in `'chat'` now, and both
+  clients fall back to the library rather than to Ask.
+- **The chat link moved to the footer** and reads *"Policy Assistant (chat) →"*.
+  It leaves this workspace rather than moving inside it, so it takes nav-item
+  metrics but a muted colour and never the active treatment.
+
+`test/rail.mjs` holds all of it: 16 assertions that the two rails declare the
+same groups and the same screens in the same order, that Dashboard leads, and
+that neither nav duplicates an account action. Proven by re-introducing both
+bugs — My Profile back in the nav fails 4, dropping Settings from one client
+only fails 1.
 
 ## 4. Honest limitations — read this before demoing to the bank
 
@@ -656,13 +703,19 @@ prototype/
       ui/                Modal + FormModal, Toasts, FileViewer, Highlight, useAsync
       chat/              the staff Policy Assistant
       admin/             shell + ⌘K palette
-        screens/         Ask, Library, DocumentDetail, Access, Upload,
+        screens/         Library, DocumentDetail, Access, Upload,
                          Approvals, Dashboard, Audit, Settings, Profile
+                         (Ask.tsx is still here and still routed -- it is
+                          hidden from the RAIL, not deleted, so a bookmark
+                          keeps working; asking is the chat client’s job)
         screens/panes/   the four Settings detail panes (Users, Departments,
                          Doctypes, Llm) with the administration CRUD
     dist/                build output — absent is fine, see the top of this file
-  test/smoke.js          324 acceptance tests
+  test/smoke.js          911 acceptance tests
   test/classnames.mjs    every React class must exist in the SHARED stylesheets
+  test/selectors.mjs     no $() result used as a list -- that typo blanks a screen
+  test/rail.mjs          the two admin rails must offer the same screens, in order,
+                         and neither may duplicate an account action
   data/                  created at runtime (SQLite + uploads)
 ```
 

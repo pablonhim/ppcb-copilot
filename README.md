@@ -11,7 +11,7 @@ Prepared by **KOSIGN — Development Team**.
 cd prototype
 node src/seed.js --reset     # build the demo bank — 176 documents (~40s)
 node server.js              # http://localhost:4000
-node test/smoke.js          # 324 acceptance tests
+npm test                    # 911 acceptance tests + 3 structural suites
 ```
 
 The server needs no Docker, no database server, no GPU and no API key. Requires
@@ -36,9 +36,16 @@ absent, so `node server.js` works on a machine with nothing installed but Node.
 Both render the same approved mockup from the same stylesheets in
 `prototype/public/`, so they cannot drift. See `prototype/README.md`.
 
-Sign in as `sokha`, `rathana`, `dara`, `mealea`, `vichea`, `thida`, `sophea` or
-`admin` — password `demo1234` for all. Each role sees a different menu, a
-different library and different answers; that is the demonstration.
+**Click a persona card to sign in.** The sign-in screen lists all eight — `sokha`,
+`rathana`, `dara`, `mealea`, `vichea`, `thida`, `sophea`, `admin` — with what each
+role may do, which surface it lands on, and every screen it gets there, one chip
+bolded to show what the role exists *for*. Clicking a card signs you in as that
+person; the username/password form is folded behind a link for anyone who needs it
+(the password is `demo1234`). The screen renders in Korean by default, with an
+English switch.
+
+Each role sees a different menu, a different library and different answers; that
+is the demonstration.
 
 ---
 
@@ -132,9 +139,14 @@ volume** (Render, Railway, Fly, or the bank's own on-premise target per
    clauses actually retrieved, unmatched ones are dropped, and an answer left
    with no citation becomes a refusal (BR-01 / AC-05).
 2. **Cost per answer has a ceiling.** Retrieval narrows document → chapter →
-   clause and sends **at most five clauses** to the model. Measured average
-   **$0.00374** per answer over 176 documents, with 59% of questions already at
-   the cap — so adding the remaining documents cannot raise it.
+   clause and sends **at most five clauses** to the model. Measured over the
+   seeded demo history — 680 questions against 176 documents — the average is
+   **$0.00307 per question**, with **65%** of model-called answers already at the
+   five-clause cap, so adding the remaining documents cannot raise it. A further
+   **16%** were served from the semantic cache with no model call at all.
+   (`prototype/README.md` §4 reports the same measurement over the 32 golden
+   questions alone, where the average is $0.00374 — a smaller, harder population,
+   and the figure to quote when comparing against the golden set.)
 3. **Permissions are enforced before retrieval, not after.** A document you may
    not see is never retrieved, never cited, and returns *not found* rather than
    *access denied* — so its existence is not disclosed (BR-04 / EC-10).

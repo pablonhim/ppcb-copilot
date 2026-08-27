@@ -14,8 +14,10 @@ Two front ends over one API:
 
 | | Who it is for | Where |
 |---|---|---|
-| **Policy Assistant** | every member of staff — ask, read the source, nothing else | `/chat` |
-| **Admin Workspace** | Doc Managers, Approval Managers, Auditors, Super Admin | `/` |
+| **Policy Assistant** | **everyone** — ask, read the source, nothing else. This is where every question is asked, whatever your role | `/chat` |
+| **Admin Workspace** | Doc Managers, Approval Managers, Auditors, Super Admin — documents, approvals, audit, settings | `/` |
+
+Staff hold no administration key, so sign-in takes them straight to the chat; the four administration roles land in the workspace and its rail links across. One sign-in, and the role decides what you see.
 
 This is **P1 — Core System** in the phased plan (§14 of the requirement spec), delivered on top of the P0 proof of concept: full ingestion pipeline, RBAC, semantic cache, incremental re-index, and the admin dashboard.
 
@@ -45,19 +47,20 @@ The whole system exists to make those three things true at the same time.
 
 | | |
 |---|---|
-| **Documents** | `.docx` (built-in ZIP reader), `.pdf` (text-operator extractor), `.md`, `.txt` — max 50 MB, PPCBank's own CBS filename rules enforced verbatim |
-| **Upload route** | drag-and-drop or file picker, or a pick from the sample corpus |
+| **Documents** | **`.docx` and `.pdf` only** — the two formats the bank actually holds policy in. Max 50 MB, PPCBank's own CBS filename rules enforced verbatim. The parser also reads `.md` and `.txt`, which is how the seeded demonstration corpus is built, but neither can be uploaded |
+| **Upload route** | drag-and-drop or file picker, or a pick from the sample corpus. The format gate runs **before** the name and size checks, so a spreadsheet is refused for being the wrong kind of thing rather than for having the wrong filename |
 | **Document metadata** | title, owning department, document type, effective date, change summary, approval routing, search-access rules |
 | **Structure the parser looks for** | `Article N` · `មាត្រា` (Khmer) · `제N조` (Korean) · Roman numerals `I.`–`X.` for circulars |
-| **Questions** | free text from staff, optionally narrowed by department and document type, optionally including superseded versions |
+| **Questions** | free text from staff, optionally narrowed by department and document type, optionally including superseded versions. The scope is **one setting shared by both front ends**, so the same question cannot answer in one and refuse in the other |
 | **Administration** | users, role assignment, role→permission-key mapping, branches, departments, document types & code scheme |
 | **Configuration** | LLM provider and model, embedding model, retrieval widths, refusal threshold, cache TTL and similarity — by environment variable |
+| **Interface language** | the chat client in English, Khmer and Korean; the sign-in screen in **Korean and English, Korean by default** |
 
 ### Output
 
 | | |
 |---|---|
-| **An answer** | prose, with each claim carrying a clickable clause chip — or the standard refusal, which names the scope filter in force if one caused it |
+| **An answer** | **text — the clause itself, quoted** — with each claim carrying a clickable clause chip and the original file attached beside it. Or the standard refusal, which names the scope filter in force if one caused it |
 | **Sources** | document code, revision, department, type, effective date; `VIEW` opens the extracted text with the asked terms highlighted, `VIEW ORIGIN` frames the real file when the document is downloadable |
 | **A permanent identity per document** | `doc_code` = `TYPE-DEPT-NNNN` (e.g. `POL-CMP-0001`), never reissued, never rewritten |
 | **An audit trail** | append-only; SQLite triggers reject UPDATE and DELETE for everyone, Super Admin included; CSV exports watermarked with the exporter and timestamp |
@@ -118,19 +121,43 @@ Guards worth naming: no self-lockout, the last Super Admin cannot be removed, Su
 
 Append-only audit of every action. A golden-set "mystery shopper" exam scores TOP-1 clause accuracy, average clauses per answer, and fabricated citations, and returns an explicit **GO / NO-GO** — the exam is the go/no-go, not opinions (§8.5).
 
+### 9. The way in — a sign-in screen that teaches the permission model
+
+The permission model *is* the demonstration, so the sign-in screen explains it before anyone signs in. Each role gets a panel: what it may do in one sentence, which surface it lands on, and every screen it gets on each surface — **served by `menuFor()`, the same function that builds the real menu**, so the panel cannot promise a screen the role is redirected away from.
+
+Three decisions worth naming, because each was a correction:
+
+- **One chip per panel is bold: the screen that role exists for.** Read flat, five panels of four-to-six chips say the roles are much the same. They are not — the Approval Manager holds no upload key at all. The bold chip is *derived*, not listed: it is the screen gated by the rarest permission the role holds, counted across the roles that exist. A hand-written "strong point per role" table would be a second copy of the permission model, and a second copy drifts.
+
+  | Role | Is for |
+  |---|---|
+  | Super Admin | **Settings** |
+  | Auditor / Compliance | **Audit Logs** |
+  | Approval Manager | **Approvals** |
+  | Document Manager | **Document Library** |
+  | Staff / Employee | **Ask** (they have no workspace at all) |
+
+- **The card is the sign-in.** Clicking a persona signs you in; the username/password form is folded away behind a link. The card sends the seeded password *only while that account still has it* — an account whose password was changed opens the form with the username filled instead, because a shortcut list must not contain shortcuts that cannot work.
+
+- **Korean leads.** PPCBank is Korean-owned, so the screen renders in Korean with an English switch, remembered per browser. It is a **separate catalogue** from the chat's: that one is English/Khmer/Korean and requires a Khmer value for every key, which would have meant inventing Khmer for a screen nobody asked to be in Khmer. The Korean is marked unreviewed in the payload it is served in.
+
+Inside the workspace the same principle applies to the rail: screens above the line, your account below it. **Asking is the chat client's job** — the workspace had a second Ask screen, which meant two histories and two sets of scope chips to keep in step, so it is hidden from the menu (the route still works, and `ASK.QUERY` still guards it). My Profile and Sign out live in the avatar menu, the same control the chat client has, rather than being offered twice a hand-span apart.
+
 ### What is in the build today
 
-*Measured from the seeded demo database; the last three rows move as the system is used.*
+*Measured from the seeded demo database on 2026-08-27; the evidence rows move as the system is used.*
 
 | | |
 |---|---|
 | Documents · revisions | **176** · 186 (158 ACTIVE) |
-| Index | **1,490** LV3 clauses ACTIVE + 775 LV1/LV2 summaries; 124 clauses ARCHIVE |
+| Index | **1,490** LV3 clauses ACTIVE + 775 LV1/LV2 summaries; 82 clauses ARCHIVE |
 | Org | 12 branches · 19 departments · 5 document types |
 | Access | 8 users · 5 roles · 26 permission keys |
-| Evidence | 346 questions logged · 1,879 audit rows · 32 golden-set items |
-| Tests | **616 assertions, 0 failures** |
-| Code | ~12,800 lines, **zero runtime dependencies** (Node's built-in SQLite, pure-JS retrieval) |
+| Evidence | 680 questions logged · 2,411 audit rows · 32 golden-set items |
+| Cost | $2.0873 total, **$0.00307 per question**; 16.0% served from cache with no model call |
+| Retrieval | 65% of model-called answers were sent the full 5-clause cap; 293 prompt clause tokens on average |
+| Tests | **911 assertions, 0 failures**, plus three structural suites: 16 rail-parity checks, every React class defined in a shared stylesheet, and no single-element selector used as a list |
+| Code | ~23,500 lines (server 8,700 · dependency-free clients 6,650 · React 8,100) + ~2,950 of tests, **zero runtime dependencies** (Node's built-in SQLite, pure-JS retrieval) |
 
 ---
 
@@ -143,6 +170,7 @@ Append-only audit of every action. A golden-set "mystery shopper" exam scores TO
 3. **Load test and security review** against the sizing estimate.
 4. **Automate the evaluation run** in CI — the CLI already exits non-zero on NO-GO, so it can gate a release today.
 5. **UAT with each department writing its own golden questions.** The people who know which clause is correct are the people who wrote the clause; a golden set assembled by engineers tests what engineers assumed.
+6. **Have a native speaker review the Korean and Khmer.** Both catalogues are machine-drafted and say so — they are served with `reviewed: false`, and the interface reports it rather than hiding it. The sign-in screen is the one that explains the permission model, so unreviewed wording there is worth an hour of somebody's time.
 
 ### Before any real deployment
 
@@ -157,6 +185,32 @@ Full migration of 1,000+ documents, training, and handover. The sizing arithmeti
 ### Candidates for a later phase — not committed
 
 Khmer/Korean translation of policy *content* (the UI is already multilingual, and the Khmer and Korean catalogues are marked unreviewed); CBS and Groupware integration; a mobile client; per-clause change subscriptions for staff.
+
+---
+
+## What changed most recently
+
+*Since the last review. Grouped the way the work actually divided, for anyone building a deck from this.*
+
+**One question, one place to ask it.** The workspace had its own Ask screen alongside the chat client's — two histories, two sets of scope chips, and each rail linking to the other. Asking is now the chat's job alone. Hidden from the menu rather than deleted: the route and its permission key are unchanged.
+
+**Scope is one setting, not two.** The same question could answer in the chat and refuse in the workspace, because each screen kept its own filter. It is one shared preference now, and a refusal caused by a narrowed scope says so instead of reading as *"no such policy."*
+
+**The sign-in screen explains the permission model.** A panel per role, served by the same function that builds the real menu, with one chip bolded to say what the role exists for. Korean by default with an English switch. Clicking a card signs you in.
+
+**Your account lives in one place.** The avatar menu — name, roles, department, branch, and the actions on them — is the same control on both surfaces. It is how a member of Staff changes their own password, which before this was impossible for them: the only password route required an administration key.
+
+**Everything below is now measurable rather than asserted.**
+
+| | |
+|---|---|
+| Approvals | search, status and date filters, done server-side so they are correct past the page limit |
+| Upload | drag-and-drop; Word and PDF only, refused on format before name or size |
+| Dashboard | monthly usage and cost, split green for a model call and gold for a cache hit |
+| Small screens | the workspace rail becomes a strip rather than disappearing — below 900px it previously left no navigation at all |
+| Typography | aligned to the bank's sibling product, type scale included |
+
+**Accessibility is measured, not eyeballed.** Every new coloured surface was checked with a contrast script that walks to the first opaque ancestor. It caught three failures that looked fine: a hover strip at 2.37:1 in dark mode, a link at 3.61:1, and a chip painted in a role colour that only passed for one role out of five. All now sit above 4.5:1 in both themes.
 
 ---
 

@@ -275,7 +275,7 @@ Rule: approver ≠ uploader (system-enforced, BR-13a)
 2. **Multiple roles = union** — a user holding several roles (e.g., Doc Manager + Auditor) sees the union of both menus.
 3. **Scope inside a menu ≠ menu visibility** — e.g., everyone sees *Document Library*, but what's inside is filtered by document access rules (§9.1) and department scope.
 4. **Every menu item maps to a permission key** (§9.0) — frontend renders by key, backend enforces the same key on every API. UI hiding is convenience; **the API check is the real security boundary**.
-5. **Default landing page per role**: Staff → Ask · Doc Manager → Document Library · Approval Manager → Approvals · Auditor → Audit Logs · Super Admin → Admin Dashboard.
+5. **Default landing page per role**: Staff → Policy Assistant (chat) · Doc Manager → Document Library · Approval Manager → Approvals · Auditor → Audit Logs · Super Admin → Dashboard. A landing must name a screen that role's menu still offers — asserted per role, because when Ask moved to the chat surface `STAFF → Ask` silently became a landing on a screen the workspace no longer lists.
 6. **Approval Manager menu** = Staff menus (Ask, Library read) **plus** the ✔ Approvals menu below. It deliberately excludes upload/revise/access management — separation of duties (BR-13a).
 
 ```
@@ -287,6 +287,19 @@ Rule: approver ≠ uploader (system-enforced, BR-13a)
 ```
 
 ### 8.1 Full Menu Tree with Role Visibility
+
+> **Where Ask is delivered.** Every role below may ask, and does — but on the
+> **chat surface**, not in the admin workspace. Building it in both gave the same
+> question two screens, two histories and two sets of scope chips to keep in step;
+> the workspace's copy is hidden from its menu (the route and `ASK.QUERY` are
+> unchanged, so a bookmark still works). Staff therefore land in the chat rather
+> than on an Ask screen inside a workspace they hold no administration key for.
+> The permission model in this table is unaffected: it says who may ask, not which
+> client the box is in.
+>
+> **Where My Profile is delivered.** In the rail *footer*, from the avatar menu
+> that also holds Change password and Sign out — the same control on both
+> surfaces, which is what gives Staff a way to change their own password at all.
 
 ```
 LEFT MENU                                    STAFF   DOC MGR   AUDITOR   S.ADMIN
@@ -344,9 +357,11 @@ LEFT MENU                                    STAFF   DOC MGR   AUDITOR   S.ADMIN
 
 ### 8.2 What Each Role Experiences (Summary)
 
+*Landing pages are as delivered. Ask is on the chat surface (see the note in §8.1), so Staff — who hold no administration key — land there rather than inside the workspace.*
+
 | Role | Menus visible | Landing page | One-line description |
 |---|---|---|---|
-| **Staff** | Ask · Document Library (read) · Profile | Ask | Ask questions, review own history, read permitted documents |
+| **Staff** | Ask · Document Library (read) · Profile | Policy Assistant (chat) | Ask questions, review own history, read permitted documents |
 | **Document Manager** | Ask · Document Library (manage, own dept) · Admin Dashboard (own-dept indexing only) · Profile | Document Library | Everything Staff has + upload/revise/retire + access rules + re-index, limited to own department |
 | **Approval Manager** | Ask · Document Library (read) · ✔ Approvals (own dept) · Profile | Approvals | Reviews clause-level diffs and approves/rejects revisions flagged "approval required"; cannot upload or edit (four-eyes) |
 | **Auditor** | Ask · Document Library (read-all metadata) · Admin Dashboard (read) · Audit Logs · Profile | Audit Logs | Read-only oversight: all logs, costs, evaluation results, access history; can change nothing |
