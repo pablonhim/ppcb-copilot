@@ -2116,8 +2116,8 @@ const UI = {
     activityEmpty: "Nothing yet — start with step 1.",
     setupCancel: "Cancel",
     setupDoneTitle: "The Copilot is ready",
-    setupDoneSub: "Your documents are searchable and the access rules are in place. This console now opens on the dashboard.",
-    setupOpenDash: "Open dashboard",
+    setupDoneSub: "Your documents are searchable and the access rules are in place. The Copilot opens next; this console stays one click away in the role switcher.",
+    setupOpenDash: "Open the Copilot",
     setupRerun: "Re-run setup",
     tabDocuments: "Documents",
     tabConnectors: "Connectors",
@@ -2204,7 +2204,6 @@ const UI = {
     demoStepOf: "Task {n} of {total} ({pct}% complete)",
     demoAllDone: "All seven tasks complete",
     demoHide: "Hide the demo bar",
-    demoToast: "Step {n} verified",
     demoComponent: "Component",
     demoStepDone: "Task {n} verified by the application",
     demoNextTask: "Next task",
@@ -2301,8 +2300,8 @@ const UI = {
     rev_se4: "Customer data and transaction execution are outside the PoC",
     rev_se5: "Approval-controlled actions are separated from informational guidance",
 
-    setupSkip: "Skip to Dashboard",
-    setupSkipHint: "For a repeat demo — completes setup and opens the console on the seeded library",
+    setupSkip: "Skip to the Copilot",
+    setupSkipHint: "For a repeat demo — completes setup and opens the Copilot against the seeded library",
 
     /* ---- persona switcher and access scope ---- */
     personaSwitch: "Change role",
@@ -2553,8 +2552,8 @@ const UI = {
     activityEmpty: "아직 없습니다 — 1단계부터 시작하세요.",
     setupCancel: "취소",
     setupDoneTitle: "코파일럿이 준비되었습니다",
-    setupDoneSub: "문서를 검색할 수 있고 열람 권한도 적용되었습니다. 이제 이 화면은 대시보드로 시작합니다.",
-    setupOpenDash: "대시보드 열기",
+    setupDoneSub: "문서를 검색할 수 있고 열람 권한도 적용되었습니다. 이제 코파일럿으로 시작하며, 관리 콘솔은 역할 전환에서 바로 열 수 있습니다.",
+    setupOpenDash: "코파일럿 열기",
     setupRerun: "설정 다시 실행",
     tabDocuments: "문서",
     tabConnectors: "커넥터",
@@ -2641,7 +2640,6 @@ const UI = {
     demoStepOf: "{total}개 과제 중 {n}번째 ({pct}% 완료)",
     demoAllDone: "7개 과제 모두 완료",
     demoHide: "데모 바 숨기기",
-    demoToast: "{n}단계 확인 완료",
     demoComponent: "구성 요소",
     demoStepDone: "{n}단계가 시스템에서 확인되었습니다",
     demoNextTask: "다음 과제",
@@ -2738,8 +2736,8 @@ const UI = {
     rev_se4: "고객 데이터와 거래 실행은 PoC 범위 밖이다",
     rev_se5: "승인이 필요한 조치와 단순 안내가 구분된다",
 
-    setupSkip: "대시보드로 건너뛰기",
-    setupSkipHint: "반복 시연용 — 설정을 완료 처리하고 기본 문서가 준비된 콘솔을 엽니다",
+    setupSkip: "코파일럿으로 건너뛰기",
+    setupSkipHint: "반복 시연용 — 설정을 완료 처리하고 기본 문서가 준비된 코파일럿을 엽니다",
 
     /* ---- 역할 전환 및 접근 권한 ---- */
     personaSwitch: "역할 변경",
@@ -2921,7 +2919,7 @@ UI.km = {
   activityWorking: "កំពុងធ្វើការ",
   setupCancel: "បោះបង់",
   setupDoneTitle: "Copilot រួចរាល់",
-  setupOpenDash: "បើកផ្ទាំងគ្រប់គ្រង",
+  setupOpenDash: "បើក Copilot",
   setupRerun: "ដំឡើងឡើងវិញ",
   tabDocuments: "ឯកសារ",
   tabConnectors: "ឧបករណ៍ភ្ជាប់",
@@ -3909,6 +3907,7 @@ function Citation({ list, onOpen, activeKey }) {
     place();
     setHover(true);
   }, [place]);
+
   const hide = useCallback(() => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setHover(false), 160);
@@ -3940,6 +3939,15 @@ function Citation({ list, onOpen, activeKey }) {
   const extra = keys.length - 1;
   const step = (d) => setIdx((v) => (v + d + keys.length) % keys.length);
 
+  /* The badge is the switch for the panel: one click opens it on this source,
+     another closes it (openCite already toggles on a repeat key). While the
+     panel is showing this source the badge stops reacting to the cursor —
+     there is nothing left to preview — so its hover card is withheld. A badge
+     carrying several sources keeps its card even then, because that card is
+     the only way to reach the siblings. */
+  const inert = active && keys.length === 1;
+  const cardOpen = hover && !inert;
+
   return (
     <span
       className="relative inline-block align-baseline"
@@ -3952,17 +3960,18 @@ function Citation({ list, onOpen, activeKey }) {
         ref={btnRef}
         type="button"
         onClick={() => onOpen(ck)}
+        aria-expanded={active}
         data-demo="citation"
         title={`${c.label} · page ${c.page}`}
-        className={`ml-1 inline-block max-w-[210px] truncate rounded-md px-1.5 py-[2px] align-baseline font-mono text-[11px] leading-[1.35] transition-colors
+        className={`ml-1 inline-block max-w-[210px] truncate rounded-md px-1.5 py-[2px] align-baseline font-mono text-[11px] leading-[1.35] transition-[background-color,color,box-shadow] duration-150
           ${active
-            ? "bg-[var(--hover)] text-[var(--tx1)]"
+            ? "cursor-pointer bg-[var(--hover)] text-[var(--tx1)] shadow-[0_0_0_1px_var(--tx1),0_0_0_2.5px_var(--page),0_0_0_3.5px_var(--tx1)]"
             : "bg-[var(--sunken)] text-[var(--tx3)] hover:bg-[var(--hover)] hover:text-[var(--tx1)]"}
           focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]`}
       >
         {citeSlug(c)}
         {extra > 0 && <span className="ml-1 tabular-nums opacity-70">+{extra}</span>}
-        {active && <span aria-hidden="true" className="ml-0.5">↗</span>}
+        {active && <ArrowUpRight aria-hidden="true" className="ml-0.5 inline-block h-3 w-3 align-[-0.15em]" strokeWidth={2.75} />}
       </button>
 
       {/* hover detail — a peek at the passage before committing to the panel.
@@ -3971,7 +3980,7 @@ function Citation({ list, onOpen, activeKey }) {
       <span
         style={pos ? { left: pos.left, [pos.below ? "top" : "bottom"]: pos.y } : undefined}
         className={`fixed z-50 w-72 transition-all duration-150 ease-out ${pos && pos.below ? "origin-top-left pt-1.5" : "origin-bottom-left pb-1.5"}
-          ${hover && pos ? "pointer-events-auto translate-y-0 opacity-100" : `pointer-events-none opacity-0 ${pos && pos.below ? "-translate-y-1" : "translate-y-1"}`}`}
+          ${cardOpen && pos ? "pointer-events-auto translate-y-0 opacity-100" : `pointer-events-none opacity-0 ${pos && pos.below ? "-translate-y-1" : "translate-y-1"}`}`}
       >
         <span className="block rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-lg">
         <span className="flex items-center gap-1.5">
@@ -4007,7 +4016,7 @@ function Citation({ list, onOpen, activeKey }) {
           <button
             type="button"
             onClick={() => onOpen(ck)}
-            className="inline-flex flex-none items-center gap-1 rounded-full bg-[var(--sunken)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            className="inline-flex flex-none items-center gap-1 rounded-full bg-[var(--sunken)] px-2.5 py-1 font-sans text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
           >
             {t("seeDetails")}
             <ArrowUpRight className="h-3 w-3" strokeWidth={2.5} />
@@ -6475,17 +6484,23 @@ function AttachmentsView({ items, openId, setOpenId }) {
    the panel more room, which is the direction people actually want when they
    are reading a clause. Pointer capture rather than window listeners, so the
    drag survives the cursor leaving the 4px hit area. */
-function ResizeHandle({ width, setWidth }) {
+/* The source panel opens at 320px and resizes between 260 and 400. It is a
+   reading column for one clause, not a second workspace — past 400 the prose
+   starts competing with the answer it is meant to support. */
+const PANE_DEFAULT = 320;
+const PANE_MIN = 260;
+const PANE_MAX = 400;
+
+function ResizeHandle({ width, setWidth, onDragging }) {
   const { t } = useT();
   const drag = useRef(null);
 
-  const clamp = (n) => Math.round(Math.min(900, Math.max(380, n)));
+  const clamp = (n) => Math.round(Math.min(PANE_MAX, Math.max(PANE_MIN, n)));
 
   const onDown = (e) => {
     e.preventDefault();
-    /* the column starts as a percentage, so the first drag has to measure it */
-    const col = e.currentTarget.closest("div").previousElementSibling;
-    drag.current = { x: e.clientX, w: width == null && col ? col.getBoundingClientRect().width : width || 520 };
+    drag.current = { x: e.clientX, w: width };
+    if (onDragging) onDragging(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -6497,9 +6512,13 @@ function ResizeHandle({ width, setWidth }) {
 
   const onMove = (e) => {
     if (!drag.current) return;
-    setWidth(clamp(drag.current.w + (e.clientX - drag.current.x)));
+    /* the handle is on the panel's left edge, so dragging left widens it */
+    setWidth(clamp(drag.current.w - (e.clientX - drag.current.x)));
   };
 
+  /* The release is deliberately instant. The drag tracks the pointer 1:1 and
+     letting go leaves the pane exactly where it was put — no settle, no
+     overshoot, nothing to wait out before the next drag. */
   const stop = (e) => {
     if (!drag.current) return;
     drag.current = null;
@@ -6509,6 +6528,7 @@ function ResizeHandle({ width, setWidth }) {
       /* nothing to release */
     }
     if (typeof document !== "undefined") document.body.style.userSelect = "";
+    if (onDragging) onDragging(false);
   };
 
   useEffect(() => () => {
@@ -6527,11 +6547,10 @@ function ResizeHandle({ width, setWidth }) {
         onPointerMove={onMove}
         onPointerUp={stop}
         onPointerCancel={stop}
-        onDoubleClick={() => setWidth(null)}
+        onDoubleClick={() => setWidth(PANE_DEFAULT)}
         onKeyDown={(e) => {
-          const w = width == null ? 520 : width;
-          if (e.key === "ArrowLeft") { e.preventDefault(); setWidth(clamp(w - 24)); }
-          if (e.key === "ArrowRight") { e.preventDefault(); setWidth(clamp(w + 24)); }
+          if (e.key === "ArrowLeft") { e.preventDefault(); setWidth(clamp(width + 24)); }
+          if (e.key === "ArrowRight") { e.preventDefault(); setWidth(clamp(width - 24)); }
         }}
         className="group absolute inset-y-0 -left-2 -right-2 z-30 flex cursor-col-resize touch-none items-center justify-center focus:outline-none"
       >
@@ -6547,7 +6566,7 @@ function ResizeHandle({ width, setWidth }) {
 
 function Drawer({
   open, onClose, tab, setTab, activeCite, checklist, checked, onToggle, sources, onOpenCite,
-  activeForm, formState, onAttach, onSubmitForm, attachments, attOpen, setAttOpen, chips, onOpenFile, browsing,
+  activeForm, formState, onAttach, onSubmitForm, attachments, attOpen, setAttOpen, chips, onOpenFile, browsing, width, dragging,
 }) {
   const { t, L } = useT();
   /* One panel, one job: whatever was clicked. A form, a browsed file, an
@@ -6568,12 +6587,14 @@ function Drawer({
   return (
     <aside
       aria-hidden={!open}
+      data-demo="pane"
+      style={{ "--pane": (width || PANE_DEFAULT) + "px" }}
       className={`fixed inset-y-0 right-0 z-40 m-0 flex w-[min(500px,100vw)] flex-col overflow-hidden border-[var(--border)] bg-[var(--card)] p-0 text-left
-        transition-[transform,flex-grow,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-[transform,flex-grow]
-        lg:relative lg:inset-auto lg:z-auto lg:basis-0 lg:translate-x-0
+        ${dragging ? "" : "transition-[transform,width,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)]"} will-change-[transform,width]
+        lg:relative lg:inset-auto lg:z-auto lg:flex-none lg:grow-0 lg:translate-x-0
         ${open
-          ? "translate-x-0 border-l opacity-100 lg:w-auto lg:grow"
-          : "translate-x-full opacity-0 lg:w-0 lg:grow-0"}`}
+          ? "translate-x-0 border-l opacity-100 lg:w-[var(--pane)]"
+          : "translate-x-full opacity-0 lg:w-0"}`}
     >
       {/* the header never scrolls, so it is flex-none rather than sticky —
           same result without the scroll-container interplay */}
@@ -9271,76 +9292,65 @@ function DemoTasksDock({ tasks, active, running, open, setOpen, onRun, onResetTa
 
       <div className={`grid transition-all duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
-          <div className="max-h-[min(62vh,520px)] overflow-y-auto border-t border-[var(--border)] px-3.5 pb-3 pt-1">
+          {/* Every scenario is its own control: the whole row is the button,
+              full width of the dock, so a presenter clicks the thing they are
+              reading rather than hunting a small control inside it. The order
+              still holds — a row that is done or not yet reachable is inert. */}
+          <div className="max-h-[min(62vh,520px)] overflow-y-auto border-t border-[var(--border)] pb-3 pt-1">
             {DEMO_STEPS.map((x, i) => {
               const on = tasks[x.id];
               const current = i === active;
               const locked = i > active;
+              const live = !on && !locked;
               return (
-                <div
+                <button
                   key={x.id}
+                  type="button"
+                  onClick={() => onRun(i)}
+                  disabled={!live || running}
+                  title={live ? t("stepRun") : undefined}
                   data-task-row={i + 1}
                   data-task-done={on ? "1" : "0"}
                   data-task-locked={locked ? "1" : "0"}
-                  className={`flex gap-2.5 py-2.5 ${i ? "border-t border-[var(--border2)]" : ""} ${locked ? "opacity-45" : ""}`}
+                  {...(live ? { "data-demo": "run-step" } : {})}
+                  className={`flex w-full gap-2.5 px-3.5 py-2.5 text-left transition-colors
+                    ${i ? "border-t border-[var(--border2)]" : ""}
+                    ${locked ? "opacity-45" : ""}
+                    ${live && !running ? "cursor-pointer hover:bg-[var(--sunken)]" : "cursor-default"}
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]`}
                 >
                   {on
                     ? <CheckCircle2 className="mt-[2px] h-4 w-4 flex-none text-[var(--ok)]" strokeWidth={2.25} />
-                    : <span className={`mt-[2px] flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${current ? "bg-[var(--tx1)] text-[var(--page)]" : "bg-[var(--sunken)] text-[var(--tx5)]"}`}>{i + 1}</span>}
+                    : current && running
+                      ? <Loader2 className="mt-[2px] h-4 w-4 flex-none animate-spin text-[var(--tx1)]" strokeWidth={2.25} />
+                      : <span className={`mt-[2px] flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${current ? "bg-[var(--tx1)] text-[var(--page)]" : "bg-[var(--sunken)] text-[var(--tx5)]"}`}>{i + 1}</span>}
 
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-[12.5px] leading-[1.4] ${on ? "font-medium text-[var(--ok)]" : current ? "font-medium text-[var(--tx1)]" : "text-[var(--tx2)]"}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[12.5px] leading-[1.4] ${on ? "font-medium text-[var(--ok)]" : current ? "font-medium text-[var(--tx1)]" : "text-[var(--tx2)]"}`}>
                       {t("demo" + (i + 1) + "Task")}
-                    </p>
-                    <p className="mt-px text-[11px] leading-[1.4] text-[var(--tx5)]">{t("demo" + (i + 1) + "Where")}</p>
+                    </span>
+                    <span className="mt-px block text-[11px] leading-[1.4] text-[var(--tx5)]">{t("demo" + (i + 1) + "Where")}</span>
 
-                    {/* what to actually do — the instruction, or the exact
-                        words to type for the two prompt steps */}
-                    <p className={`mt-1.5 rounded-lg bg-[var(--sunken)] px-2.5 py-1.5 text-[11.5px] leading-[1.45] ${x.prompt ? "font-serif text-[var(--tx2)]" : "text-[var(--tx4)]"}`}>
+                    {/* what the step actually does — the instruction, or the
+                        exact words to type for the two prompt steps */}
+                    <span className={`mt-1.5 block rounded-lg bg-[var(--sunken)] px-2.5 py-1.5 text-[11.5px] leading-[1.45] ${x.prompt ? "font-serif text-[var(--tx2)]" : "text-[var(--tx4)]"}`}>
                       {x.prompt ? "\u201C" : ""}{t("demo" + (i + 1) + "Prompt")}{x.prompt ? "\u201D" : ""}
-                    </p>
+                    </span>
 
-                    {!on && !locked && (
-                      <button
-                        type="button"
-                        onClick={() => onRun(i)}
-                        disabled={running}
-                        data-demo="run-step"
-                        className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sunken)] px-3 py-1 text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-                      >
-                        {running
-                          ? <Loader2 className="h-3 w-3 flex-none animate-spin" strokeWidth={2.5} />
-                          : <Play className="h-3 w-3 flex-none text-[var(--tx4)]" strokeWidth={2.5} />}
+                    {live && (
+                      <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--tx1)]">
+                        <Play className="h-3 w-3 flex-none text-[var(--tx4)]" strokeWidth={2.5} />
                         {running ? t("stepRunning") : t("stepRun")}
-                      </button>
+                      </span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               );
             })}
           </div>
         </div>
       </div>
     </aside>
-  );
-}
-
-/* Confirms the step landed. Transient by design — it says what happened, the
-   popover beside the component says what it was. */
-function DemoToast({ n }) {
-  const { t } = useT();
-  return (
-    <div
-      role="status"
-      className="pointer-events-none fixed left-1/2 top-14 z-[80] -translate-x-1/2 animate-[fadeIn_200ms_ease-out]"
-    >
-      <span className="flex items-center gap-2 rounded-full bg-[var(--tx1)] px-4 py-2 text-[13px] font-medium text-[var(--page)] shadow-lg">
-        <span className="flex h-4 w-4 flex-none items-center justify-center rounded-full bg-[var(--ok)]">
-          <Check className="h-2.5 w-2.5 text-white" strokeWidth={4} />
-        </span>
-        {t("demoToast").replace("{n}", String(n))}
-      </span>
-    </div>
   );
 }
 
@@ -9393,7 +9403,12 @@ const writeSetupDone = (v) => {
 
 export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", defaultTheme = "light", defaultSetupDone = false, defaultAdminView = "overview" }) {
   const [lang, setLangRaw] = useState(defaultLang);
-  const [view, setView] = useState(() => readView(defaultView));
+  /* A reload of an installed Copilot comes back to the Copilot. The console is
+     somewhere you go from the role switcher, not somewhere a refresh drops you.
+     An explicit ?view= or a defaultView prop still wins — that is how the
+     verification harnesses address a screen directly. */
+  const [view, setView] = useState(() =>
+    readView(!defaultSetupDone && readSetupDone() ? "teller" : defaultView));
   const [theme, setTheme] = useState(defaultTheme);
   const [indexRows, setIndexRows] = useState(INDEX_QUEUE);
   /* setup progress lives here, not in AdminConsole — switching to the teller
@@ -9433,7 +9448,10 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
      in an answer's footer can open the same panel */
   const [dockOpen, setDockOpen] = useState(false);
   /* the conversation's width while the panel is open; the panel takes the rest */
-  const [convW, setConvW] = useState(null);
+  const [paneW, setPaneW] = useState(PANE_DEFAULT);
+  /* the panel animates its width open and shut, but must track the pointer
+     exactly while it is being dragged — so the transition comes off */
+  const [paneDrag, setPaneDrag] = useState(false);
   /* the escalation a supervisor has open, and the decisions already recorded */
   /* One trail, two kinds of event: a credential the guardrail stopped, and a
      retrieval a clearance level refused. Both are what an auditor asks for. */
@@ -9488,13 +9506,15 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
   /* the demo controller: the bar, the celebration, the explanation */
   const [demoRunning, setDemoRunning] = useState(false);
   const [demoCopied, setDemoCopied] = useState(null);
-  const [revOpen, setRevOpen] = useState(false);
+  /* The dock opens with its task list showing. Its run control is the first
+     thing a presenter reaches for, and a collapsed bar hides it behind a
+     click nobody in the room knows to make. */
+  const [revOpen, setRevOpen] = useState(true);
   /* which answer shapes the presenter has actually put on screen — a refusal
      and a conflict are review criteria, and only the answer that ran can
      testify that they work */
   const [seenAnswers, setSeenAnswers] = useState(() => new Set());
   const [attSeen, setAttSeen] = useState(false);
-  const [demoToast, setDemoToast] = useState(null);
   const [citeSeen, setCiteSeen] = useState(false);
   const [seenLangs, setSeenLangs] = useState(() => new Set([defaultLang]));
   /* answers staff have flagged; an unassigned report is the same as no report */
@@ -9580,7 +9600,7 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
     setActiveMsg(null);
     setDrawerOpen(false);
     setDockOpen(false);
-    setConvW(null);
+    setPaneW(PANE_DEFAULT);
     setSupCase(null);
     setTab("document");
     setDraft("");
@@ -9605,7 +9625,7 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
     setActiveCite("visa-3.2");
     setDrawerOpen(false);
     setDockOpen(false);
-    setConvW(null);
+    setPaneW(PANE_DEFAULT);
     setSupCase(null);
     setSupDecisions({});
     setTab("document");
@@ -9621,9 +9641,7 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
     setSeenLangs(new Set(["ko"]));
     setCiteSeen(false);
     /* the next presentation starts from an empty board */
-    setDemoToast(null);
-    demoPrev.current = null;
-    setRevOpen(false);
+    setRevOpen(true);
     setSeenAnswers(new Set());
     setAttSeen(false);
     libSeenRef.current = false;
@@ -9789,6 +9807,10 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
     setSetupAt(SETUP_STEPS.length);
     setSetupDone(true);
     writeSetupDone(true);
+    /* The demo opens on the Copilot. Administration is a later stop, reached
+       from the role switcher once the room has seen an answer come back. */
+    setView("teller");
+    later(() => { if (composerRef.current) composerRef.current.focus(); }, 40);
   }, []);
 
   const rerunSetup = useCallback(() => {
@@ -10307,25 +10329,12 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
     setCiteSeen(false);
     setIndexRows(INDEX_QUEUE);
     setSeenPersonas(new Set([persona]));
-    setDemoToast(null);
-    demoPrev.current = null;
     libSeenRef.current = false;
     setBusy(false);
     setDraft("");
     setDemoRunning(false);
     setDemoCopied(null);
   }, [persona]);
-
-  /* A task completing is an edge, not a state: fire once, on the transition. */
-  const demoPrev = useRef(null);
-  useEffect(() => {
-    if (!demoPrev.current) { demoPrev.current = { ...demoState }; return; }
-    const justDone = DEMO_STEPS.findIndex((x) => demoState[x.id] && !demoPrev.current[x.id]);
-    demoPrev.current = { ...demoState };
-    if (justDone < 0) return;
-    setDemoToast(justDone);
-    later(() => setDemoToast((cur) => (cur === justDone ? null : cur)), 3600);
-  }, [demoState]);
 
   const turns = useMemo(() => {
     const out = [];
@@ -10435,9 +10444,8 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
       )}
 
       <div
-        style={view === "teller" && drawerOpen && convW != null ? { "--conv": convW + "px" } : undefined}
         data-demo="conv"
-        className={`flex min-w-0 flex-1 flex-col overflow-hidden ${view === "teller" && drawerOpen && convW != null ? "lg:w-[var(--conv)] lg:flex-none" : ""}`}
+        className="flex min-w-0 flex-1 flex-col overflow-hidden"
       >
       <Header
         theme={theme}
@@ -10517,7 +10525,9 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
         ) : (
           <>
         <div ref={streamRef} className="h-full overflow-y-auto">
-          <div className={`mx-auto pb-44 pt-6 ${drawerOpen ? "max-w-full px-8" : "max-w-3xl px-4"}`}>
+          {/* the same max-w-3xl and the same padding switch the composer uses,
+              so an answer is never wider than the box that asked for it */}
+          <div className={`mx-auto w-full max-w-3xl pb-44 pt-6 ${drawerOpen ? "px-8" : "px-4"}`}>
             {turns.map((t, i) => (
               <section key={t.q ? t.q.id : t.a.id} className={i > 0 ? "mt-8" : ""}>
                 {t.q && (
@@ -10574,7 +10584,7 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
       )}
       </div>
 
-      {view === "teller" && drawerOpen && <ResizeHandle width={convW} setWidth={setConvW} />}
+      {view === "teller" && drawerOpen && <ResizeHandle width={paneW} setWidth={setPaneW} onDragging={setPaneDrag} />}
 
       {view === "teller" && drawerOpen && (
         <div onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-30 bg-[#000000]/60 lg:hidden" aria-hidden="true" />
@@ -10582,6 +10592,8 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
 
       {view === "teller" && (
       <Drawer
+        width={paneW}
+        dragging={paneDrag}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         tab={tab}
@@ -10618,8 +10630,6 @@ export default function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultVie
           onResetTasks={resetTasks}
         />
       )}
-
-      {setupDone && demoToast !== null && <DemoToast n={demoToast + 1} />}
 
     </div>
     </IndexCtx.Provider>

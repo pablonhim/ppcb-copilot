@@ -365,10 +365,9 @@ accessible name.
 46  floating task list        ← above the panel, below any dialog
 50  modals
 60  menus, tooltips, anchored overlays
-80  toasts
 ```
 
-Eight levels, all of them in use. Add to this list rather than inventing a
+Seven levels, all of them in use. Add to this list rather than inventing a
 value between two of them.
 
 ### 5.8 Scrollbars

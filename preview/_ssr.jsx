@@ -25,7 +25,7 @@ t("no dashboard before setup", !dark.includes("Document Ingestion &amp; Pipeline
 /* reversed 25 Aug 2026: a presenter running the same demo repeatedly needs a
    way past the four steps. Promoted to a prominent button on request — solid
    dark rather than accent, so it does not compete with step 1's own action. */
-t("setup offers a skip for a repeat demo", dark.includes("Skip to Dashboard") && dark.includes('data-demo="skip-setup"'));
+t("setup offers a skip for a repeat demo", dark.includes("Skip to the Copilot") && dark.includes('data-demo="skip-setup"'));
 const skipTag = dark.slice(dark.indexOf('data-demo="skip-setup"'), dark.indexOf('data-demo="skip-setup"') + 500);
 t("the skip is prominent but not the brand accent", skipTag.includes("bg-[var(--tx1)]") && !skipTag.includes("bg-[var(--accent)]"));
 /* the button's own className is long enough to push the icon past a 500-char
@@ -284,8 +284,9 @@ t("reset lives inside the task list", (src.match(/data-demo="reset-tasks"/g) || 
 t("the Korean task list is translated", r({ defaultSetupDone: true }).includes("라이브 데모 실행 흐름"));
 t("the task list is fully opaque", !demo.includes("opacity-40") || !/data-demo="review"[^>]*opacity-40/.test(demo));
 t("the citation badge sits on grey, not white", src.includes('bg-[var(--sunken)] text-[var(--tx3)] hover:bg-[var(--hover)]'));
-t("the split is even by default", src.includes("drawerOpen && convW != null") && src.includes("lg:grow"));
-t("only transform and grow are animated on the panel", src.includes("transition-[transform,flex-grow,opacity]"));
+t("the source panel opens at its own fixed width", src.includes("PANE_DEFAULT = 320") && src.includes("lg:w-[var(--pane)]"));
+t("the panel resizes only between 260 and 400", src.includes("PANE_MIN = 260") && src.includes("PANE_MAX = 400"));
+t("the panel width is animated, not its flex grow", src.includes("transition-[transform,width,opacity]"));
 t("response prose runs at a single size and rhythm", (src.match(/text-\[15\.5px\] leading-\[1\.55\]/g) || []).length >= 4);
 t("nothing in the response is still set loose", !src.includes("leading-[1.7]"));
 t("the section gap is the largest gap", src.includes("mt-9 mb-1.5 font-serif text-[17.5px]"));

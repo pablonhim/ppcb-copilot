@@ -31,7 +31,9 @@ const head = (s) => console.log("\n" + s + "\n" + "-".repeat(s.length));
 const browser = await chromium.launch();
 
 const english = async (page) => {
-  const gear = page.locator('[aria-haspopup="menu"]').first();
+  /* :visible matters — the Copilot has a menu trigger inside the collapsed
+     sidebar that resolves first but cannot be clicked */
+  const gear = page.locator('[aria-haspopup="menu"]:visible').first();
   if (await gear.count()) {
     await gear.click();
     await page.waitForTimeout(250);
@@ -55,6 +57,14 @@ const run = async (label, viewport) => {
   await page.evaluate(() => localStorage.setItem("ppcb-copilot.setup-done", "1"));
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForTimeout(600);
+  t("a reload of an installed Copilot returns to the Copilot",
+    (await page.locator("form textarea").count()) === 1);
+
+  /* The walkthrough opens in the console, which is no longer where a reload
+     lands. ?view= addresses a screen directly, so the seven tasks below run
+     unchanged without depending on what the default happens to be. */
+  await page.goto(`${BASE}?view=admin`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
   await english(page);
 
   const dock = page.locator('[data-demo="review"]');
@@ -66,8 +76,9 @@ const run = async (label, viewport) => {
   t("no guidance popover remains", (await page.locator('[data-demo="popover"]').count()) === 0);
   t("the list is fully opaque", Number(await dock.evaluate((el) => getComputedStyle(el).opacity)) === 1);
 
-  await dock.locator("[aria-expanded]").first().click();
-  await page.waitForTimeout(400);
+  /* the dock now lands expanded, so there is nothing to open first */
+  t("the task list is open on arrival",
+    (await dock.locator("[data-task-row]").count()) === 7);
   const dockText = (await dock.innerText()).replace(/\s+/g, " ");
   t("the header counts the tasks", dockText.includes("0/7 complete"), `"${dockText.slice(0, 44)}…"`);
   t("seven tasks are listed", (await dock.locator("[data-task-row]").count()) === 7);
@@ -91,7 +102,7 @@ const run = async (label, viewport) => {
   await page.getByRole("button", { name: /Ingest Groupware HTML/ }).first().click();
   await page.waitForTimeout(3600);
   t("task 1 completes on live indexing", (await ticks()) === 1);
-  t("a completion toast fires", (await page.getByText(/Step 1 verified/).count()) > 0);
+  t("the row itself reports the task done", (await dock.locator('[data-task-row="1"][data-task-done="1"]').count()) === 1);
   await shot(1, "task1-ingest");
 
   /* ---------- 2 tag ---------- */
@@ -167,11 +178,19 @@ const run = async (label, viewport) => {
   const badgeBg = await cite.evaluate((el) => getComputedStyle(el).backgroundColor);
   t("the citation badge sits on grey, not white", badgeBg !== "rgb(255, 255, 255)" && badgeBg !== "rgba(0, 0, 0, 0)", badgeBg);
 
+  /* The badge is no longer the trigger — it reveals a card, and the card's
+     button opens the panel. Hover is what a presenter does; the click is the
+     touch equivalent, and either one reveals the same control. */
+  await cite.hover();
+  const seeDetails = page.locator("button", { hasText: "See details" }).first();
+  await seeDetails.waitFor({ state: "visible", timeout: 2000 });
+  t("hovering the badge offers See details", (await seeDetails.count()) > 0);
+
   /* sample the panel width while it opens: smooth means several distinct
      intermediate widths, not one jump from nothing to everything */
-  await cite.click();
+  await seeDetails.click();
   const frames = await page.evaluate(() => new Promise((res) => {
-    const el = document.querySelector("aside.lg\\:basis-0");
+    const el = document.querySelector('aside[data-demo="pane"]');
     const out = [];
     let n = 0;
     const tick = () => {
@@ -187,15 +206,17 @@ const run = async (label, viewport) => {
   t("task 6 completes when the panel opens", (await ticks()) === 6);
 
   const split = await page.evaluate(() => {
-    const panel = document.querySelector("aside.lg\\:basis-0");
+    const panel = document.querySelector('aside[data-demo="pane"]');
     /* not previousElementSibling — that is the mobile scrim, zero-wide here */
     const conv = document.querySelector('[data-demo="conv"]');
     return panel && conv ? { conv: conv.getBoundingClientRect().width, panel: panel.getBoundingClientRect().width } : null;
   });
-  t("conversation and panel split evenly", split && Math.abs(split.conv - split.panel) <= 2,
-    split ? `${Math.round(split.conv)} / ${Math.round(split.panel)}` : "no split");
+  t("the panel opens at its 320px default", split && Math.abs(split.panel - 320) <= 1,
+    split ? `panel ${Math.round(split.panel)}px, conversation ${Math.round(split.conv)}px` : "no split");
+  t("the conversation keeps the rest of the width", split && split.conv > split.panel,
+    split ? `${Math.round(split.conv)} vs ${Math.round(split.panel)}` : "no split");
 
-  const panelText = await page.locator("aside.lg\\:basis-0").innerText();
+  const panelText = await page.locator('aside[data-demo="pane"]').innerText();
   t("the panel shows only the cited document", !/Checklist|Sources|Attachments/.test(panelText));
   t("it shows the clause and its metadata", /v\d+\.\d+/.test(panelText) && panelText.includes("effective"));
   await shot(5, "task6-citation");
@@ -227,15 +248,25 @@ const skip = async (viewport) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForTimeout(600);
-  await english(page);
 
-  t("a fresh install opens on the setup guide", (await page.getByText(/Get the Copilot ready/).count()) > 0);
+  t("a fresh browser opens on the Copilot, not the wizard",
+    (await page.locator("form textarea").count()) === 1);
+
+  /* The install story is still demonstrable — it just is not what a reload
+     lands on any more. Re-run setup is the way back to it. */
+  await page.goto(`${BASE}?view=admin`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  await english(page);
+  await page.getByRole("button", { name: /Re-run setup/ }).first().click();
+  await page.waitForTimeout(700);
+  t("re-run setup brings the wizard back", (await page.getByText(/Get the Copilot ready/).count()) > 0);
   const btn = page.locator('[data-demo="skip-setup"]');
   t("the setup stage offers a skip", (await btn.count()) === 1);
   t("the task list is not on the setup screen", (await page.locator('[data-demo="review"]').count()) === 0);
   await btn.click();
   await page.waitForTimeout(900);
-  t("skipping lands on the console", (await page.locator('[data-demo="review"]').count()) === 1);
+  t("skipping lands on the Copilot, not the console", (await page.locator("form textarea").count()) === 1);
+  t("the demo dock comes up with it", (await page.locator('[data-demo="review"]').count()) === 1);
   t("skipping marks setup complete",
     (await page.evaluate(() => localStorage.getItem("ppcb-copilot.setup-done"))) === "1");
   await page.screenshot({ path: path.join(SHOTS, `${viewport.width}-8-skip.png`) });

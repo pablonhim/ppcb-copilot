@@ -31,7 +31,7 @@ const CLAIMS = [
   ["ink fill", "bg-[var(--tx1)] px-3.5 py-2 text-[13.5px] font-medium text-[var(--page)]"],
   ["dock geometry", "fixed bottom-4 right-4 z-[46] flex w-[min(360px,92vw)]"],
   ["composer", "rounded-2xl bg-[var(--card)] p-1.5 shadow-[0_0_0_1px_var(--border)]"],
-  ["panel transition", "transition-[transform,flex-grow,opacity] duration-[260ms]"],
+  ["panel transition", "transition-[transform,width,opacity] duration-[260ms]"],
   ["disclosure easing", "duration-[220ms] ease-[cubic-bezier(0.32,0.72,0,1)]"],
   ["grid disclosure", 'grid-rows-[1fr]" : "grid-rows-[0fr]'],
   ["fixed anchoring", "getBoundingClientRect()"],
@@ -58,7 +58,7 @@ t("rounded-full is the default", count("rounded-full") > count("rounded-xl") + c
   `${count("rounded-full")} vs ${count("rounded-xl")} + ${count("rounded-lg")}`);
 
 /* the z-index ladder */
-for (const z of ["z-10", "z-20", "z-30", "z-40", "z-\\[46\\]", "z-50", "z-\\[60\\]", "z-\\[80\\]"]) {
+for (const z of ["z-10", "z-20", "z-30", "z-40", "z-\\[46\\]", "z-50", "z-\\[60\\]"]) {
   t("z ladder " + z.replace(/\\\\/g, ""), count(z) > 0);
 }
 

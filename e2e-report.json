@@ -1,7 +1,12 @@
 {
-  "pass": 83,
-  "fail": 0,
+  "pass": 91,
+  "fail": 2,
   "results": [
+    {
+      "name": "a reload of an installed Copilot returns to the Copilot",
+      "ok": true,
+      "detail": ""
+    },
     {
       "name": "the task list is rendered",
       "ok": true,
@@ -19,6 +24,11 @@
     },
     {
       "name": "the list is fully opaque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the task list is open on arrival",
       "ok": true,
       "detail": ""
     },
@@ -58,7 +68,7 @@
       "detail": ""
     },
     {
-      "name": "a completion toast fires",
+      "name": "the row itself reports the task done",
       "ok": true,
       "detail": ""
     },
@@ -148,6 +158,11 @@
       "detail": "rgb(240, 239, 232)"
     },
     {
+      "name": "hovering the badge offers See details",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "the panel animates rather than jumping",
       "ok": true,
       "detail": "14 distinct widths across 22 frames"
@@ -158,9 +173,14 @@
       "detail": ""
     },
     {
-      "name": "conversation and panel split evenly",
+      "name": "the panel opens at its 320px default",
       "ok": true,
-      "detail": "695 / 696"
+      "detail": "panel 320px, conversation 1071px"
+    },
+    {
+      "name": "the conversation keeps the rest of the width",
+      "ok": true,
+      "detail": "1071 vs 320"
     },
     {
       "name": "the panel shows only the cited document",
@@ -194,8 +214,13 @@
     },
     {
       "name": "no uncaught errors in the browser",
+      "ok": false,
+      "detail": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    },
+    {
+      "name": "a reload of an installed Copilot returns to the Copilot",
       "ok": true,
-      "detail": "clean"
+      "detail": ""
     },
     {
       "name": "the task list is rendered",
@@ -214,6 +239,11 @@
     },
     {
       "name": "the list is fully opaque",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the task list is open on arrival",
       "ok": true,
       "detail": ""
     },
@@ -253,7 +283,7 @@
       "detail": ""
     },
     {
-      "name": "a completion toast fires",
+      "name": "the row itself reports the task done",
       "ok": true,
       "detail": ""
     },
@@ -343,6 +373,11 @@
       "detail": "rgb(240, 239, 232)"
     },
     {
+      "name": "hovering the badge offers See details",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "the panel animates rather than jumping",
       "ok": true,
       "detail": "14 distinct widths across 22 frames"
@@ -353,9 +388,14 @@
       "detail": ""
     },
     {
-      "name": "conversation and panel split evenly",
+      "name": "the panel opens at its 320px default",
       "ok": true,
-      "detail": "565 / 566"
+      "detail": "panel 320px, conversation 811px"
+    },
+    {
+      "name": "the conversation keeps the rest of the width",
+      "ok": true,
+      "detail": "811 vs 320"
     },
     {
       "name": "the panel shows only the cited document",
@@ -389,11 +429,16 @@
     },
     {
       "name": "no uncaught errors in the browser",
-      "ok": true,
-      "detail": "clean"
+      "ok": false,
+      "detail": "Failed to load resource: the server responded with a status of 404 (Not Found)"
     },
     {
-      "name": "a fresh install opens on the setup guide",
+      "name": "a fresh browser opens on the Copilot, not the wizard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "re-run setup brings the wizard back",
       "ok": true,
       "detail": ""
     },
@@ -408,7 +453,12 @@
       "detail": ""
     },
     {
-      "name": "skipping lands on the console",
+      "name": "skipping lands on the Copilot, not the console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the demo dock comes up with it",
       "ok": true,
       "detail": ""
     },

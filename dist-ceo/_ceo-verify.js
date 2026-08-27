@@ -33,7 +33,7 @@ dom.window.Element.prototype.hasPointerCapture = function() {
 dom.window.localStorage.setItem("ppcb-copilot.tour-done", "1");
 var { createRoot } = await import("react-dom/client");
 var { act } = await import("react");
-var App = (await import("./assets/PPCBank_Copilot_Workspace-DoY2Ily5.js")).default;
+var App = (await import("./assets/PPCBank_Copilot_Workspace-CAoU9RIa.js")).default;
 var results = [];
 var current = null;
 var item = (n, title) => {
@@ -174,6 +174,13 @@ await click(badge);
 await wait(200);
 var panel = text();
 check("the inspection panel opens", panel.includes("Checklist") && panel.includes("Sources"));
+check("the badge reports the panel is open", badge.getAttribute("aria-expanded") === "true");
+await click(badge);
+await wait(200);
+check("the same badge again puts the panel away", badge.getAttribute("aria-expanded") === "false");
+await click(badge);
+await wait(200);
+check("a further click brings it back", badge.getAttribute("aria-expanded") === "true");
 check("the cited clause text is shown", panel.includes("E-Type") || panel.includes("visa"));
 check("version information is present", /v\d+\.\d+/.test(panel));
 check("effective date and owning department are present", panel.includes("effective") && panel.includes("Department"));
@@ -258,7 +265,6 @@ await render({
 	defaultLang: "en"
 });
 await wait(300);
-var lastPopover = "";
 for (let i = 0; i < 4; i += 1) {
 	await click(document.querySelector("[data-demo=\"run-step\"]"));
 	await wait([
@@ -267,12 +273,10 @@ for (let i = 0; i < 4; i += 1) {
 		1200,
 		1600
 	][i]);
-	const toast = byText("[role=\"status\"]", "verified");
-	if (toast) lastPopover = toast.textContent || "";
 	await wait(250);
 }
 check("performing the tasks in order completes them", all("[data-demo=\"review\"] [data-task-done=\"1\"]").length === 4);
-check("each completion is confirmed", lastPopover.includes("verified"));
+check("each completed task is marked on its own row", all("[data-demo=\"review\"] [data-task-done=\"1\"]").every((r) => !r.hasAttribute("data-demo")));
 note("The demo flow was expanded from five tasks to the CEO's seven, adding metadata tagging and maker-checker publishing as their own gated steps. Completion is strictly sequential: a task performed out of order records its evidence but does not tick until every task before it has.");
 dom.window.localStorage.setItem("ppcb-copilot.tour-done", "1");
 item(8, "Bilingual interface and source-language indicators");

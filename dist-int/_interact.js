@@ -33,7 +33,7 @@ dom.window.Element.prototype.hasPointerCapture = function() {
 dom.window.localStorage.setItem("ppcb-copilot.tour-done", "1");
 var { createRoot } = await import("react-dom/client");
 var { act } = await import("react");
-var App = (await import("./assets/PPCBank_Copilot_Workspace-DoY2Ily5.js")).default;
+var App = (await import("./assets/PPCBank_Copilot_Workspace-CAoU9RIa.js")).default;
 var pass = 0;
 var fail = 0;
 var t = (name, cond) => {

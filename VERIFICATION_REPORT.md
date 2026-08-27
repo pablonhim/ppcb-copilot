@@ -5,7 +5,7 @@
 | Subject | `PPCBank_Copilot_Workspace.jsx` |
 | Method | jsdom + react-dom/client, driving the real component |
 | Checklist items | 8 / 8 PASS |
-| Individual assertions | 91 / 91 PASS |
+| Individual assertions | 94 / 94 PASS |
 
 ## Summary
 
@@ -14,7 +14,7 @@
 | 1 | Role Switcher — Staff / Supervisor / Knowledge Admin | **PASS** | 11/11 |
 | 2 | Credential Interception — sensitive input is blocked | **PASS** | 10/10 |
 | 3 | 9-Part Operational Response Structure | **PASS** | 13/13 |
-| 4 | Citation badge opens the split-view source panel | **PASS** | 10/10 |
+| 4 | Citation badge opens the split-view source panel | **PASS** | 13/13 |
 | 5 | Conflict and supersession warnings | **PASS** | 9/9 |
 | 6 | Admin ingestion, indexing queue and maker-checker | **PASS** | 18/18 |
 | 7 | Interactive Audit Checklist — the sequential demo controller | **PASS** | 12/12 |
@@ -71,6 +71,9 @@
 
 - PASS — citation badges render inline in the answer
 - PASS — the inspection panel opens
+- PASS — the badge reports the panel is open
+- PASS — the same badge again puts the panel away
+- PASS — a further click brings it back
 - PASS — the cited clause text is shown
 - PASS — version information is present
 - PASS — effective date and owning department are present
@@ -126,7 +129,7 @@
 - PASS — performing a task out of order still runs the real control
 - PASS — but it does not tick out of order
 - PASS — performing the tasks in order completes them
-- PASS — each completion is confirmed
+- PASS — each completed task is marked on its own row
 
 > **Note.** The demo flow was expanded from five tasks to the CEO's seven, adding metadata tagging and maker-checker publishing as their own gated steps. Completion is strictly sequential: a task performed out of order records its evidence but does not tick until every task before it has.
 

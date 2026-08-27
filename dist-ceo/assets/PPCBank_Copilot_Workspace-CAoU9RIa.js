@@ -4009,8 +4009,8 @@ var UI = {
 		activityEmpty: "Nothing yet — start with step 1.",
 		setupCancel: "Cancel",
 		setupDoneTitle: "The Copilot is ready",
-		setupDoneSub: "Your documents are searchable and the access rules are in place. This console now opens on the dashboard.",
-		setupOpenDash: "Open dashboard",
+		setupDoneSub: "Your documents are searchable and the access rules are in place. The Copilot opens next; this console stays one click away in the role switcher.",
+		setupOpenDash: "Open the Copilot",
 		setupRerun: "Re-run setup",
 		tabDocuments: "Documents",
 		tabConnectors: "Connectors",
@@ -4161,7 +4161,6 @@ var UI = {
 		demoStepOf: "Task {n} of {total} ({pct}% complete)",
 		demoAllDone: "All seven tasks complete",
 		demoHide: "Hide the demo bar",
-		demoToast: "Step {n} verified",
 		demoComponent: "Component",
 		demoStepDone: "Task {n} verified by the application",
 		demoNextTask: "Next task",
@@ -4247,8 +4246,8 @@ var UI = {
 		rev_se3: "Audit and accountability are included",
 		rev_se4: "Customer data and transaction execution are outside the PoC",
 		rev_se5: "Approval-controlled actions are separated from informational guidance",
-		setupSkip: "Skip to Dashboard",
-		setupSkipHint: "For a repeat demo — completes setup and opens the console on the seeded library",
+		setupSkip: "Skip to the Copilot",
+		setupSkipHint: "For a repeat demo — completes setup and opens the Copilot against the seeded library",
 		personaSwitch: "Change role",
 		personaStaff: "Staff",
 		personaSupervisor: "Supervisor",
@@ -4499,8 +4498,8 @@ var UI = {
 		activityEmpty: "아직 없습니다 — 1단계부터 시작하세요.",
 		setupCancel: "취소",
 		setupDoneTitle: "코파일럿이 준비되었습니다",
-		setupDoneSub: "문서를 검색할 수 있고 열람 권한도 적용되었습니다. 이제 이 화면은 대시보드로 시작합니다.",
-		setupOpenDash: "대시보드 열기",
+		setupDoneSub: "문서를 검색할 수 있고 열람 권한도 적용되었습니다. 이제 코파일럿으로 시작하며, 관리 콘솔은 역할 전환에서 바로 열 수 있습니다.",
+		setupOpenDash: "코파일럿 열기",
 		setupRerun: "설정 다시 실행",
 		tabDocuments: "문서",
 		tabConnectors: "커넥터",
@@ -4651,7 +4650,6 @@ var UI = {
 		demoStepOf: "{total}개 과제 중 {n}번째 ({pct}% 완료)",
 		demoAllDone: "7개 과제 모두 완료",
 		demoHide: "데모 바 숨기기",
-		demoToast: "{n}단계 확인 완료",
 		demoComponent: "구성 요소",
 		demoStepDone: "{n}단계가 시스템에서 확인되었습니다",
 		demoNextTask: "다음 과제",
@@ -4737,8 +4735,8 @@ var UI = {
 		rev_se3: "감사와 책임 추적이 포함되어 있다",
 		rev_se4: "고객 데이터와 거래 실행은 PoC 범위 밖이다",
 		rev_se5: "승인이 필요한 조치와 단순 안내가 구분된다",
-		setupSkip: "대시보드로 건너뛰기",
-		setupSkipHint: "반복 시연용 — 설정을 완료 처리하고 기본 문서가 준비된 콘솔을 엽니다",
+		setupSkip: "코파일럿으로 건너뛰기",
+		setupSkipHint: "반복 시연용 — 설정을 완료 처리하고 기본 문서가 준비된 코파일럿을 엽니다",
 		personaSwitch: "역할 변경",
 		personaStaff: "영업점 직원",
 		personaSupervisor: "지점장 승인자",
@@ -4956,7 +4954,7 @@ UI.km = {
 	activityWorking: "កំពុងធ្វើការ",
 	setupCancel: "បោះបង់",
 	setupDoneTitle: "Copilot រួចរាល់",
-	setupOpenDash: "បើកផ្ទាំងគ្រប់គ្រង",
+	setupOpenDash: "បើក Copilot",
 	setupRerun: "ដំឡើងឡើងវិញ",
 	tabDocuments: "ឯកសារ",
 	tabConnectors: "ឧបករណ៍ភ្ជាប់",
@@ -5779,6 +5777,8 @@ function Citation({ list, onOpen, activeKey }) {
 	const active = keys.includes(activeKey);
 	const extra = keys.length - 1;
 	const step = (d) => setIdx((v) => (v + d + keys.length) % keys.length);
+	const inert = active && keys.length === 1;
+	const cardOpen = hover && !inert;
 	return /* @__PURE__ */ jsxs("span", {
 		className: "relative inline-block align-baseline",
 		onMouseEnter: show,
@@ -5789,10 +5789,11 @@ function Citation({ list, onOpen, activeKey }) {
 			ref: btnRef,
 			type: "button",
 			onClick: () => onOpen(ck),
+			"aria-expanded": active,
 			"data-demo": "citation",
 			title: `${c.label} · page ${c.page}`,
-			className: `ml-1 inline-block max-w-[210px] truncate rounded-md px-1.5 py-[2px] align-baseline font-mono text-[11px] leading-[1.35] transition-colors
-          ${active ? "bg-[var(--hover)] text-[var(--tx1)]" : "bg-[var(--sunken)] text-[var(--tx3)] hover:bg-[var(--hover)] hover:text-[var(--tx1)]"}
+			className: `ml-1 inline-block max-w-[210px] truncate rounded-md px-1.5 py-[2px] align-baseline font-mono text-[11px] leading-[1.35] transition-[background-color,color,box-shadow] duration-150
+          ${active ? "cursor-pointer bg-[var(--hover)] text-[var(--tx1)] shadow-[0_0_0_1px_var(--tx1),0_0_0_2.5px_var(--page),0_0_0_3.5px_var(--tx1)]" : "bg-[var(--sunken)] text-[var(--tx3)] hover:bg-[var(--hover)] hover:text-[var(--tx1)]"}
           focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]`,
 			children: [
 				citeSlug(c),
@@ -5800,10 +5801,10 @@ function Citation({ list, onOpen, activeKey }) {
 					className: "ml-1 tabular-nums opacity-70",
 					children: ["+", extra]
 				}),
-				active && /* @__PURE__ */ jsx("span", {
+				active && /* @__PURE__ */ jsx(ArrowUpRight, {
 					"aria-hidden": "true",
-					className: "ml-0.5",
-					children: "↗"
+					className: "ml-0.5 inline-block h-3 w-3 align-[-0.15em]",
+					strokeWidth: 2.75
 				})
 			]
 		}), /* @__PURE__ */ jsx("span", {
@@ -5812,7 +5813,7 @@ function Citation({ list, onOpen, activeKey }) {
 				[pos.below ? "top" : "bottom"]: pos.y
 			} : void 0,
 			className: `fixed z-50 w-72 transition-all duration-150 ease-out ${pos && pos.below ? "origin-top-left pt-1.5" : "origin-bottom-left pb-1.5"}
-          ${hover && pos ? "pointer-events-auto translate-y-0 opacity-100" : `pointer-events-none opacity-0 ${pos && pos.below ? "-translate-y-1" : "translate-y-1"}`}`,
+          ${cardOpen && pos ? "pointer-events-auto translate-y-0 opacity-100" : `pointer-events-none opacity-0 ${pos && pos.below ? "-translate-y-1" : "translate-y-1"}`}`,
 			children: /* @__PURE__ */ jsxs("span", {
 				className: "block rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-lg",
 				children: [
@@ -5871,7 +5872,7 @@ function Citation({ list, onOpen, activeKey }) {
 						}), /* @__PURE__ */ jsxs("button", {
 							type: "button",
 							onClick: () => onOpen(ck),
-							className: "inline-flex flex-none items-center gap-1 rounded-full bg-[var(--sunken)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
+							className: "inline-flex flex-none items-center gap-1 rounded-full bg-[var(--sunken)] px-2.5 py-1 font-sans text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
 							children: [t("seeDetails"), /* @__PURE__ */ jsx(ArrowUpRight, {
 								className: "h-3 w-3",
 								strokeWidth: 2.5
@@ -9042,17 +9043,20 @@ function AttachmentsView({ items, openId, setOpenId }) {
 		})]
 	});
 }
-function ResizeHandle({ width, setWidth }) {
+var PANE_DEFAULT = 320;
+var PANE_MIN = 260;
+var PANE_MAX = 400;
+function ResizeHandle({ width, setWidth, onDragging }) {
 	const { t } = useT();
 	const drag = useRef(null);
-	const clamp = (n) => Math.round(Math.min(900, Math.max(380, n)));
+	const clamp = (n) => Math.round(Math.min(PANE_MAX, Math.max(PANE_MIN, n)));
 	const onDown = (e) => {
 		e.preventDefault();
-		const col = e.currentTarget.closest("div").previousElementSibling;
 		drag.current = {
 			x: e.clientX,
-			w: width == null && col ? col.getBoundingClientRect().width : width || 520
+			w: width
 		};
+		if (onDragging) onDragging(true);
 		try {
 			e.currentTarget.setPointerCapture(e.pointerId);
 		} catch {}
@@ -9060,7 +9064,7 @@ function ResizeHandle({ width, setWidth }) {
 	};
 	const onMove = (e) => {
 		if (!drag.current) return;
-		setWidth(clamp(drag.current.w + (e.clientX - drag.current.x)));
+		setWidth(clamp(drag.current.w - (e.clientX - drag.current.x)));
 	};
 	const stop = (e) => {
 		if (!drag.current) return;
@@ -9069,6 +9073,7 @@ function ResizeHandle({ width, setWidth }) {
 			e.currentTarget.releasePointerCapture(e.pointerId);
 		} catch {}
 		if (typeof document !== "undefined") document.body.style.userSelect = "";
+		if (onDragging) onDragging(false);
 	};
 	useEffect(() => () => {
 		if (typeof document !== "undefined") document.body.style.userSelect = "";
@@ -9085,16 +9090,15 @@ function ResizeHandle({ width, setWidth }) {
 			onPointerMove: onMove,
 			onPointerUp: stop,
 			onPointerCancel: stop,
-			onDoubleClick: () => setWidth(null),
+			onDoubleClick: () => setWidth(PANE_DEFAULT),
 			onKeyDown: (e) => {
-				const w = width == null ? 520 : width;
 				if (e.key === "ArrowLeft") {
 					e.preventDefault();
-					setWidth(clamp(w - 24));
+					setWidth(clamp(width + 24));
 				}
 				if (e.key === "ArrowRight") {
 					e.preventDefault();
-					setWidth(clamp(w + 24));
+					setWidth(clamp(width - 24));
 				}
 			},
 			className: "group absolute inset-y-0 -left-2 -right-2 z-30 flex cursor-col-resize touch-none items-center justify-center focus:outline-none",
@@ -9105,7 +9109,7 @@ function ResizeHandle({ width, setWidth }) {
 		})
 	});
 }
-function Drawer({ open, onClose, tab, setTab, activeCite, checklist, checked, onToggle, sources, onOpenCite, activeForm, formState, onAttach, onSubmitForm, attachments, attOpen, setAttOpen, chips, onOpenFile, browsing }) {
+function Drawer({ open, onClose, tab, setTab, activeCite, checklist, checked, onToggle, sources, onOpenCite, activeForm, formState, onAttach, onSubmitForm, attachments, attOpen, setAttOpen, chips, onOpenFile, browsing, width, dragging }) {
 	const { t, L } = useT();
 	const cite = CITATIONS[activeCite];
 	const citeDoc = cite ? DOCS[cite.doc] : null;
@@ -9114,10 +9118,12 @@ function Drawer({ open, onClose, tab, setTab, activeCite, checklist, checked, on
 	const heading = tab === "document" && citeSec ? L(citeSec.crumb[citeSec.crumb.length - 1] || citeDoc.title) : eyebrow;
 	return /* @__PURE__ */ jsxs("aside", {
 		"aria-hidden": !open,
+		"data-demo": "pane",
+		style: { "--pane": (width || PANE_DEFAULT) + "px" },
 		className: `fixed inset-y-0 right-0 z-40 m-0 flex w-[min(500px,100vw)] flex-col overflow-hidden border-[var(--border)] bg-[var(--card)] p-0 text-left
-        transition-[transform,flex-grow,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-[transform,flex-grow]
-        lg:relative lg:inset-auto lg:z-auto lg:basis-0 lg:translate-x-0
-        ${open ? "translate-x-0 border-l opacity-100 lg:w-auto lg:grow" : "translate-x-full opacity-0 lg:w-0 lg:grow-0"}`,
+        ${dragging ? "" : "transition-[transform,width,opacity] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)]"} will-change-[transform,width]
+        lg:relative lg:inset-auto lg:z-auto lg:flex-none lg:grow-0 lg:translate-x-0
+        ${open ? "translate-x-0 border-l opacity-100 lg:w-[var(--pane)]" : "translate-x-full opacity-0 lg:w-0"}`,
 		children: [
 			/* @__PURE__ */ jsxs("div", {
 				className: "flex flex-none items-start justify-between gap-2 px-8 pt-5",
@@ -12541,51 +12547,57 @@ function DemoTasksDock({ tasks, active, running, open, setOpen, onRun, onResetTa
 			children: /* @__PURE__ */ jsx("div", {
 				className: "overflow-hidden",
 				children: /* @__PURE__ */ jsx("div", {
-					className: "max-h-[min(62vh,520px)] overflow-y-auto border-t border-[var(--border)] px-3.5 pb-3 pt-1",
+					className: "max-h-[min(62vh,520px)] overflow-y-auto border-t border-[var(--border)] pb-3 pt-1",
 					children: DEMO_STEPS.map((x, i) => {
 						const on = tasks[x.id];
 						const current = i === active;
 						const locked = i > active;
-						return /* @__PURE__ */ jsxs("div", {
+						const live = !on && !locked;
+						return /* @__PURE__ */ jsxs("button", {
+							type: "button",
+							onClick: () => onRun(i),
+							disabled: !live || running,
+							title: live ? t("stepRun") : void 0,
 							"data-task-row": i + 1,
 							"data-task-done": on ? "1" : "0",
 							"data-task-locked": locked ? "1" : "0",
-							className: `flex gap-2.5 py-2.5 ${i ? "border-t border-[var(--border2)]" : ""} ${locked ? "opacity-45" : ""}`,
+							...live ? { "data-demo": "run-step" } : {},
+							className: `flex w-full gap-2.5 px-3.5 py-2.5 text-left transition-colors
+                    ${i ? "border-t border-[var(--border2)]" : ""}
+                    ${locked ? "opacity-45" : ""}
+                    ${live && !running ? "cursor-pointer hover:bg-[var(--sunken)]" : "cursor-default"}
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]`,
 							children: [on ? /* @__PURE__ */ jsx(CheckCircle2, {
 								className: "mt-[2px] h-4 w-4 flex-none text-[var(--ok)]",
+								strokeWidth: 2.25
+							}) : current && running ? /* @__PURE__ */ jsx(Loader2, {
+								className: "mt-[2px] h-4 w-4 flex-none animate-spin text-[var(--tx1)]",
 								strokeWidth: 2.25
 							}) : /* @__PURE__ */ jsx("span", {
 								className: `mt-[2px] flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${current ? "bg-[var(--tx1)] text-[var(--page)]" : "bg-[var(--sunken)] text-[var(--tx5)]"}`,
 								children: i + 1
-							}), /* @__PURE__ */ jsxs("div", {
+							}), /* @__PURE__ */ jsxs("span", {
 								className: "min-w-0 flex-1",
 								children: [
-									/* @__PURE__ */ jsx("p", {
-										className: `text-[12.5px] leading-[1.4] ${on ? "font-medium text-[var(--ok)]" : current ? "font-medium text-[var(--tx1)]" : "text-[var(--tx2)]"}`,
+									/* @__PURE__ */ jsx("span", {
+										className: `block text-[12.5px] leading-[1.4] ${on ? "font-medium text-[var(--ok)]" : current ? "font-medium text-[var(--tx1)]" : "text-[var(--tx2)]"}`,
 										children: t("demo" + (i + 1) + "Task")
 									}),
-									/* @__PURE__ */ jsx("p", {
-										className: "mt-px text-[11px] leading-[1.4] text-[var(--tx5)]",
+									/* @__PURE__ */ jsx("span", {
+										className: "mt-px block text-[11px] leading-[1.4] text-[var(--tx5)]",
 										children: t("demo" + (i + 1) + "Where")
 									}),
-									/* @__PURE__ */ jsxs("p", {
-										className: `mt-1.5 rounded-lg bg-[var(--sunken)] px-2.5 py-1.5 text-[11.5px] leading-[1.45] ${x.prompt ? "font-serif text-[var(--tx2)]" : "text-[var(--tx4)]"}`,
+									/* @__PURE__ */ jsxs("span", {
+										className: `mt-1.5 block rounded-lg bg-[var(--sunken)] px-2.5 py-1.5 text-[11.5px] leading-[1.45] ${x.prompt ? "font-serif text-[var(--tx2)]" : "text-[var(--tx4)]"}`,
 										children: [
 											x.prompt ? "“" : "",
 											t("demo" + (i + 1) + "Prompt"),
 											x.prompt ? "”" : ""
 										]
 									}),
-									!on && !locked && /* @__PURE__ */ jsxs("button", {
-										type: "button",
-										onClick: () => onRun(i),
-										disabled: running,
-										"data-demo": "run-step",
-										className: "mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--sunken)] px-3 py-1 text-[11.5px] font-medium text-[var(--tx1)] transition-colors hover:bg-[var(--hover)] disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
-										children: [running ? /* @__PURE__ */ jsx(Loader2, {
-											className: "h-3 w-3 flex-none animate-spin",
-											strokeWidth: 2.5
-										}) : /* @__PURE__ */ jsx(Play, {
+									live && /* @__PURE__ */ jsxs("span", {
+										className: "mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--tx1)]",
+										children: [/* @__PURE__ */ jsx(Play, {
 											className: "h-3 w-3 flex-none text-[var(--tx4)]",
 											strokeWidth: 2.5
 										}), running ? t("stepRunning") : t("stepRun")]
@@ -12597,23 +12609,6 @@ function DemoTasksDock({ tasks, active, running, open, setOpen, onRun, onResetTa
 				})
 			})
 		})]
-	});
-}
-function DemoToast({ n }) {
-	const { t } = useT();
-	return /* @__PURE__ */ jsx("div", {
-		role: "status",
-		className: "pointer-events-none fixed left-1/2 top-14 z-[80] -translate-x-1/2 animate-[fadeIn_200ms_ease-out]",
-		children: /* @__PURE__ */ jsxs("span", {
-			className: "flex items-center gap-2 rounded-full bg-[var(--tx1)] px-4 py-2 text-[13px] font-medium text-[var(--page)] shadow-lg",
-			children: [/* @__PURE__ */ jsx("span", {
-				className: "flex h-4 w-4 flex-none items-center justify-center rounded-full bg-[var(--ok)]",
-				children: /* @__PURE__ */ jsx(Check, {
-					className: "h-2.5 w-2.5 text-white",
-					strokeWidth: 4
-				})
-			}), t("demoToast").replace("{n}", String(n))]
-		})
 	});
 }
 var uid = 5;
@@ -12652,7 +12647,7 @@ var writeSetupDone = (v) => {
 };
 function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", defaultTheme = "light", defaultSetupDone = false, defaultAdminView = "overview" }) {
 	const [lang, setLangRaw] = useState(defaultLang);
-	const [view, setView] = useState(() => readView(defaultView));
+	const [view, setView] = useState(() => readView(!defaultSetupDone && readSetupDone() ? "teller" : defaultView));
 	const [theme, setTheme] = useState(defaultTheme);
 	const [indexRows, setIndexRows] = useState(INDEX_QUEUE);
 	const [setupAt, setSetupAt] = useState(() => defaultSetupDone || readSetupDone() ? SETUP_STEPS.length : 0);
@@ -12685,7 +12680,8 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 	const [busy, setBusy] = useState(false);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [dockOpen, setDockOpen] = useState(false);
-	const [convW, setConvW] = useState(null);
+	const [paneW, setPaneW] = useState(PANE_DEFAULT);
+	const [paneDrag, setPaneDrag] = useState(false);
 	const [audit, setAudit] = useState([]);
 	const [liveData, setLiveData] = useState({
 		documents: false,
@@ -12738,10 +12734,9 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 	const auditUid = useRef(1);
 	const [demoRunning, setDemoRunning] = useState(false);
 	const [demoCopied, setDemoCopied] = useState(null);
-	const [revOpen, setRevOpen] = useState(false);
+	const [revOpen, setRevOpen] = useState(true);
 	const [seenAnswers, setSeenAnswers] = useState(() => /* @__PURE__ */ new Set());
 	const [attSeen, setAttSeen] = useState(false);
-	const [demoToast, setDemoToast] = useState(null);
 	const [citeSeen, setCiteSeen] = useState(false);
 	const [seenLangs, setSeenLangs] = useState(() => /* @__PURE__ */ new Set([defaultLang]));
 	const [reports, setReports] = useState(REPORTED_ANSWERS);
@@ -12823,7 +12818,7 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 		setActiveMsg(null);
 		setDrawerOpen(false);
 		setDockOpen(false);
-		setConvW(null);
+		setPaneW(PANE_DEFAULT);
 		setSupCase(null);
 		setTab("document");
 		setDraft("");
@@ -12848,7 +12843,7 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 		setActiveCite("visa-3.2");
 		setDrawerOpen(false);
 		setDockOpen(false);
-		setConvW(null);
+		setPaneW(PANE_DEFAULT);
 		setSupCase(null);
 		setSupDecisions({});
 		setTab("document");
@@ -12863,9 +12858,7 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 		setLang("ko");
 		setSeenLangs(/* @__PURE__ */ new Set(["ko"]));
 		setCiteSeen(false);
-		setDemoToast(null);
-		demoPrev.current = null;
-		setRevOpen(false);
+		setRevOpen(true);
 		setSeenAnswers(/* @__PURE__ */ new Set());
 		setAttSeen(false);
 		libSeenRef.current = false;
@@ -13035,6 +13028,10 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 		setSetupAt(SETUP_STEPS.length);
 		setSetupDone(true);
 		writeSetupDone(true);
+		setView("teller");
+		later(() => {
+			if (composerRef.current) composerRef.current.focus();
+		}, 40);
 	}, []);
 	const rerunSetup = useCallback(() => {
 		writeSetupDone(false);
@@ -13551,26 +13548,12 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 		setCiteSeen(false);
 		setIndexRows(INDEX_QUEUE);
 		setSeenPersonas(/* @__PURE__ */ new Set([persona]));
-		setDemoToast(null);
-		demoPrev.current = null;
 		libSeenRef.current = false;
 		setBusy(false);
 		setDraft("");
 		setDemoRunning(false);
 		setDemoCopied(null);
 	}, [persona]);
-	const demoPrev = useRef(null);
-	useEffect(() => {
-		if (!demoPrev.current) {
-			demoPrev.current = { ...demoState };
-			return;
-		}
-		const justDone = DEMO_STEPS.findIndex((x) => demoState[x.id] && !demoPrev.current[x.id]);
-		demoPrev.current = { ...demoState };
-		if (justDone < 0) return;
-		setDemoToast(justDone);
-		later(() => setDemoToast((cur) => cur === justDone ? null : cur), 3600);
-	}, [demoState]);
 	const turns = useMemo(() => {
 		const out = [];
 		messages.forEach((m) => {
@@ -13680,9 +13663,8 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 								setPersona
 							}),
 							/* @__PURE__ */ jsxs("div", {
-								style: view === "teller" && drawerOpen && convW != null ? { "--conv": convW + "px" } : void 0,
 								"data-demo": "conv",
-								className: `flex min-w-0 flex-1 flex-col overflow-hidden ${view === "teller" && drawerOpen && convW != null ? "lg:w-[var(--conv)] lg:flex-none" : ""}`,
+								className: "flex min-w-0 flex-1 flex-col overflow-hidden",
 								children: [/* @__PURE__ */ jsx(Header, {
 									theme,
 									setTheme,
@@ -13777,7 +13759,7 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 										ref: streamRef,
 										className: "h-full overflow-y-auto",
 										children: /* @__PURE__ */ jsx("div", {
-											className: `mx-auto pb-44 pt-6 ${drawerOpen ? "max-w-full px-8" : "max-w-3xl px-4"}`,
+											className: `mx-auto w-full max-w-3xl pb-44 pt-6 ${drawerOpen ? "px-8" : "px-4"}`,
 											children: turns.map((t, i) => /* @__PURE__ */ jsxs("section", {
 												className: i > 0 ? "mt-8" : "",
 												children: [
@@ -13856,8 +13838,9 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 								})]
 							}),
 							view === "teller" && drawerOpen && /* @__PURE__ */ jsx(ResizeHandle, {
-								width: convW,
-								setWidth: setConvW
+								width: paneW,
+								setWidth: setPaneW,
+								onDragging: setPaneDrag
 							}),
 							view === "teller" && drawerOpen && /* @__PURE__ */ jsx("div", {
 								onClick: () => setDrawerOpen(false),
@@ -13865,6 +13848,8 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 								"aria-hidden": "true"
 							}),
 							view === "teller" && /* @__PURE__ */ jsx(Drawer, {
+								width: paneW,
+								dragging: paneDrag,
 								open: drawerOpen,
 								onClose: () => setDrawerOpen(false),
 								tab,
@@ -13896,8 +13881,7 @@ function PPCBankCopilotWorkspace({ defaultLang = "ko", defaultView = "admin", de
 						open: revOpen,
 						setOpen: setRevOpen,
 						onResetTasks: resetTasks
-					}),
-					setupDone && demoToast !== null && /* @__PURE__ */ jsx(DemoToast, { n: demoToast + 1 })
+					})
 				]
 			})
 		})
